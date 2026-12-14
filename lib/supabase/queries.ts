@@ -1,0 +1,612 @@
+import "server-only"
+
+import type { SupabaseClient } from "@supabase/supabase-js"
+
+import { generateClinicalId } from "@/lib/format"
+import type { ServerSession } from "@/lib/supabase/session"
+import type {
+  Appointment,
+  AuditLog,
+  BookedSlotSummary,
+  Branch,
+  ClinicSettings,
+  Consultation,
+  Doctor,
+  HealthPulseDatabaseState,
+  Icd10Entry,
+  MedicalRecord,
+  MedicationFormularyItem,
+  Message,
+  Patient,
+  Prescription,
+  PrescriptionItem,
+  SymptomCatalogItem,
+  TriageAssessment,
+  User,
+} from "@/types/domain"
+
+interface DbMedicationRow {
+  medication_id: string
+  name: string
+  generic_class: string
+  default_dosage: string
+  default_frequency: string
+  default_duration: number
+  default_qty: number
+  default_instructions: string
+}
+
+interface DbClinicSettingRow {
+  key: string
+  value_json: Record<string, unknown>
+}
+
+const FALLBACK_CLINIC_SETTINGS: ClinicSettings = {
+  emergency_contact: {
+    hospitalName: "Hospital Sultanah Nora Ismail",
+    hospitalShort: "HSNI",
+    phone: "07-436 3000",
+    emergencyNumber: "999",
+    region: "Batu Pahat, Johor",
+  },
+  pdpa_policy: {
+    version: "PDPA-2026.1",
+    retentionYears: 7,
+    consentNotice:
+      "Explicit opt-in required under Malaysia Personal Data Protection Act 2010",
+  },
+  operating_hours: {
+    defaultHours: "8:00 AM - 10:00 PM Daily",
+    timezone: "Asia/Kuala_Lumpur",
+  },
+}
+
+export function parseClinicSettingsRows(
+  rows: DbClinicSettingRow[] | null | undefined
+): ClinicSettings {
+  const byKey = new Map<string, Record<string, unknown>>()
+  for (const r of rows ?? []) {
+    if (r && typeof r.key === "string" && r.value_json) {
+      byKey.set(r.key, r.value_json)
+    }
+  }
+
+  const emergency = byKey.get("emergency_contact")
+  const pdpa = byKey.get("pdpa_policy")
+  const hours = byKey.get("operating_hours")
+
+  return {
+    emergency_contact: {
+      hospitalName:
+        typeof emergency?.hospitalName === "string"
+          ? emergency.hospitalName
+          : FALLBACK_CLINIC_SETTINGS.emergency_contact.hospitalName,
+      hospitalShort:
+        typeof emergency?.hospitalShort === "string"
+          ? emergency.hospitalShort
+          : FALLBACK_CLINIC_SETTINGS.emergency_contact.hospitalShort,
+      phone:
+        typeof emergency?.phone === "string"
+          ? emergency.phone
+          : FALLBACK_CLINIC_SETTINGS.emergency_contact.phone,
+      emergencyNumber:
+        typeof emergency?.emergencyNumber === "string"
+          ? emergency.emergencyNumber
+          : FALLBACK_CLINIC_SETTINGS.emergency_contact.emergencyNumber,
+      region:
+        typeof emergency?.region === "string"
+          ? emergency.region
+          : FALLBACK_CLINIC_SETTINGS.emergency_contact.region,
+    },
+    pdpa_policy: {
+      version:
+        typeof pdpa?.version === "string"
+          ? pdpa.version
+          : FALLBACK_CLINIC_SETTINGS.pdpa_policy.version,
+      retentionYears:
+        typeof pdpa?.retentionYears === "number"
+          ? pdpa.retentionYears
+          : FALLBACK_CLINIC_SETTINGS.pdpa_policy.retentionYears,
+      consentNotice:
+        typeof pdpa?.consentNotice === "string"
+          ? pdpa.consentNotice
+          : FALLBACK_CLINIC_SETTINGS.pdpa_policy.consentNotice,
+    },
+    operating_hours: {
+      defaultHours:
+        typeof hours?.defaultHours === "string"
+          ? hours.defaultHours
+          : FALLBACK_CLINIC_SETTINGS.operating_hours.defaultHours,
+      timezone:
+        typeof hours?.timezone === "string"
+          ? hours.timezone
+          : FALLBACK_CLINIC_SETTINGS.operating_hours.timezone,
+    },
+  }
+}
+
+export async function fetchClinicSettings(
+  sb: SupabaseClient
+): Promise<ClinicSettings> {
+  const { data } = await sb.from("clinic_settings").select("key, value_json")
+  return parseClinicSettingsRows(data as DbClinicSettingRow[] | null)
+}
+
+/**
+ * Unauthenticated safe metadata for the public Sign In / Register screen:
+ * returns ONLY public branch directory & clinic contact settings (ZERO patient/staff PII).
+ */
+export async function fetchPublicClinicMetadata(sb: SupabaseClient): Promise<{
+  branches: Branch[]
+  clinicSettings: ClinicSettings
+}> {
+  const [branchesRes, settingsRes] = await Promise.all([
+    sb.from("branches").select("*").order("is_pilot", { ascending: false }),
+    sb.from("clinic_settings").select("key, value_json"),
+  ])
+  if (branchesRes.error) {
+    throw new Error(`Failed to load clinic branches: ${branchesRes.error.message}`)
+  }
+  return {
+    branches: (branchesRes.data ?? []) as Branch[],
+    clinicSettings: parseClinicSettingsRows(
+      settingsRes.data as DbClinicSettingRow[] | null
+    ),
+  }
+}
+
+function hydrateDoctors(rows: unknown[] | null): Doctor[] {
+  return ((rows ?? []) as Doctor[]).map((d) => ({
+    ...d,
+    consult_fee_rm: Number(d.consult_fee_rm),
+    available_slots: Array.isArray(d.available_slots) ? d.available_slots : [],
+  }))
+}
+
+function hydrateAppointments(rows: unknown[] | null): Appointment[] {
+  return ((rows ?? []) as Appointment[]).map((a) => ({
+    ...a,
+    fee_rm: Number(a.fee_rm),
+  }))
+}
+
+function hydratePatients(rows: unknown[] | null): Patient[] {
+  return ((rows ?? []) as Patient[]).map((pt) => ({
+    ...pt,
+    age: Number(pt.age),
+    allergies: Array.isArray(pt.allergies) ? pt.allergies : [],
+  }))
+}
+
+function hydrateTriages(rows: unknown[] | null): TriageAssessment[] {
+  return ((rows ?? []) as TriageAssessment[]).map((tr) => ({
+    ...tr,
+    latency_ms: Number(tr.latency_ms),
+    pii_fields_scrubbed: Number(tr.pii_fields_scrubbed),
+    symptom_chips: Array.isArray(tr.symptom_chips) ? tr.symptom_chips : [],
+    red_flag_reasons: Array.isArray(tr.red_flag_reasons)
+      ? tr.red_flag_reasons
+      : [],
+    scrubbed_categories: Array.isArray(tr.scrubbed_categories)
+      ? tr.scrubbed_categories
+      : [],
+  }))
+}
+
+function hydratePrescriptions(
+  rxRows: unknown[] | null,
+  itemRows: unknown[] | null
+): Prescription[] {
+  const itemsByRx = new Map<string, PrescriptionItem[]>()
+  for (const rawItem of (itemRows ?? []) as PrescriptionItem[]) {
+    const list = itemsByRx.get(rawItem.prescription_id) ?? []
+    list.push({
+      ...rawItem,
+      duration_days: Number(rawItem.duration_days),
+      quantity: Number(rawItem.quantity),
+    })
+    itemsByRx.set(rawItem.prescription_id, list)
+  }
+
+  return ((rxRows ?? []) as Omit<Prescription, "items">[]).map((rx) => ({
+    ...rx,
+    items: itemsByRx.get(rx.prescription_id) ?? [],
+  }))
+}
+
+function hydrateFormulary(rows: unknown[] | null): MedicationFormularyItem[] {
+  return ((rows ?? []) as DbMedicationRow[]).map((row) => ({
+    medication_id: row.medication_id,
+    name: row.name,
+    genericClass: row.generic_class,
+    defaultDosage: row.default_dosage,
+    defaultFrequency: row.default_frequency,
+    defaultDuration: Number(row.default_duration),
+    defaultQty: Number(row.default_qty),
+    defaultInstructions: row.default_instructions,
+  }))
+}
+
+/**
+ * Strictly RBAC-scoped database hydration per authenticated session (PDPA 2010 data minimization):
+ * - PATIENT: receives ONLY their own clinical record, appointments, messages, prescriptions,
+ *            plus anonymized occupied slot times for booking conflict checks.
+ * - DOCTOR: receives cross-branch care records & their own clinical message threads.
+ * - PHARMACIST: receives prescription queue, allergy verification profiles, and formulary.
+ * - ADMIN: receives branch operational KPIs, schedules, and append-only PDPA audit ledger.
+ */
+export async function fetchScopedHealthPulseState(
+  sb: SupabaseClient,
+  session: ServerSession
+): Promise<HealthPulseDatabaseState> {
+  // Always load shared non-PHI clinic catalogs
+  const [branchesRes, doctorsRes, settingsRes, icd10Res, formularyRes, symptomsRes] =
+    await Promise.all([
+      sb.from("branches").select("*").order("is_pilot", { ascending: false }),
+      sb.from("doctors").select("*").order("doctor_id", { ascending: true }),
+      sb.from("clinic_settings").select("key, value_json"),
+      sb.from("icd10_catalog").select("code, title, plain_label").order("code"),
+      sb.from("medication_formulary").select("*").order("medication_id"),
+      sb
+        .from("symptom_catalog")
+        .select("*")
+        .order("sort_order", { ascending: true })
+        .order("symptom_id", { ascending: true }),
+    ])
+
+  for (const r of [
+    branchesRes,
+    doctorsRes,
+    settingsRes,
+    icd10Res,
+    formularyRes,
+    symptomsRes,
+  ]) {
+    if (r.error) throw new Error(`Supabase query failed: ${r.error.message}`)
+  }
+
+  const baseCatalogs = {
+    version: 4,
+    branches: (branchesRes.data ?? []) as Branch[],
+    doctors: hydrateDoctors(doctorsRes.data),
+    icd10Catalog: (icd10Res.data ?? []) as Icd10Entry[],
+    medicationFormulary: hydrateFormulary(formularyRes.data),
+    symptomCatalog: ((symptomsRes.data ?? []) as SymptomCatalogItem[]).map(
+      (row) => ({
+        ...row,
+        is_urgent: Boolean(row.is_urgent),
+        sort_order: Number(row.sort_order),
+      })
+    ),
+    clinicSettings: parseClinicSettingsRows(
+      settingsRes.data as DbClinicSettingRow[] | null
+    ),
+  }
+
+  if (session.role === "PATIENT" && session.patientId) {
+    const ptId = session.patientId
+    const [
+      userRes,
+      ptRes,
+      apptsRes,
+      bookedSlotsRes,
+      triageRes,
+      consultRes,
+      recRes,
+      msgRes,
+      rxRes,
+    ] = await Promise.all([
+      sb
+        .from("users")
+        .select(
+          "user_id, branch_id, email, full_name, role, phone, mfa_required, is_active, created_at"
+        )
+        .eq("user_id", session.userId),
+      sb.from("patients").select("*").eq("patient_id", ptId),
+      sb
+        .from("appointments")
+        .select("*")
+        .eq("patient_id", ptId)
+        .order("created_at", { ascending: false }),
+      sb
+        .from("appointments")
+        .select("doctor_id, scheduled_date, scheduled_time")
+        .eq("status", "BOOKED"),
+      sb
+        .from("triage_assessments")
+        .select("*")
+        .eq("patient_id", ptId)
+        .order("created_at", { ascending: false }),
+      sb
+        .from("consultations")
+        .select("*")
+        .eq("patient_id", ptId)
+        .order("started_at", { ascending: false }),
+      sb
+        .from("medical_records")
+        .select("*")
+        .eq("patient_id", ptId)
+        .order("created_at", { ascending: false }),
+      sb
+        .from("messages")
+        .select("*")
+        .eq("patient_id", ptId)
+        .order("sent_at", { ascending: true }),
+      sb
+        .from("prescriptions")
+        .select("*")
+        .eq("patient_id", ptId)
+        .order("issued_at", { ascending: false }),
+    ])
+
+    for (const r of [
+      userRes,
+      ptRes,
+      apptsRes,
+      bookedSlotsRes,
+      triageRes,
+      consultRes,
+      recRes,
+      msgRes,
+      rxRes,
+    ]) {
+      if (r.error) throw new Error(`Supabase query failed: ${r.error.message}`)
+    }
+
+    const rxIds = ((rxRes.data ?? []) as Array<{ prescription_id: string }>).map(
+      (r) => r.prescription_id
+    )
+    const rxItemsRes =
+      rxIds.length > 0
+        ? await sb
+            .from("prescription_items")
+            .select("*")
+            .in("prescription_id", rxIds)
+            .order("item_id", { ascending: true })
+        : { data: [], error: null }
+    if (rxItemsRes.error) {
+      throw new Error(`Supabase query failed: ${rxItemsRes.error.message}`)
+    }
+
+    return {
+      ...baseCatalogs,
+      users: (userRes.data ?? []) as User[],
+      patients: hydratePatients(ptRes.data),
+      appointments: hydrateAppointments(apptsRes.data),
+      bookedSlots: (bookedSlotsRes.data ?? []) as BookedSlotSummary[],
+      triageAssessments: hydrateTriages(triageRes.data),
+      consultations: (consultRes.data ?? []) as Consultation[],
+      medicalRecords: (recRes.data ?? []) as MedicalRecord[],
+      messages: (msgRes.data ?? []) as Message[],
+      prescriptions: hydratePrescriptions(rxRes.data, rxItemsRes.data),
+      auditLogs: [],
+    }
+  }
+
+  if (session.role === "DOCTOR") {
+    const [
+      userRes,
+      patientsRes,
+      apptsRes,
+      triageRes,
+      consultsRes,
+      recordsRes,
+      messagesRes,
+      rxRes,
+      rxItemsRes,
+    ] = await Promise.all([
+      sb
+        .from("users")
+        .select(
+          "user_id, branch_id, email, full_name, role, phone, mfa_required, is_active, created_at"
+        )
+        .eq("user_id", session.userId),
+      sb.from("patients").select("*").order("patient_id", { ascending: true }),
+      sb
+        .from("appointments")
+        .select("*")
+        .order("created_at", { ascending: false }),
+      sb
+        .from("triage_assessments")
+        .select("*")
+        .order("created_at", { ascending: false }),
+      sb
+        .from("consultations")
+        .select("*")
+        .order("started_at", { ascending: false }),
+      sb
+        .from("medical_records")
+        .select("*")
+        .order("created_at", { ascending: false }),
+      session.doctorId
+        ? sb
+            .from("messages")
+            .select("*")
+            .eq("doctor_id", session.doctorId)
+            .order("sent_at", { ascending: true })
+        : Promise.resolve({ data: [], error: null }),
+      sb
+        .from("prescriptions")
+        .select("*")
+        .order("issued_at", { ascending: false }),
+      sb
+        .from("prescription_items")
+        .select("*")
+        .order("item_id", { ascending: true }),
+    ])
+
+    for (const r of [
+      userRes,
+      patientsRes,
+      apptsRes,
+      triageRes,
+      consultsRes,
+      recordsRes,
+      messagesRes,
+      rxRes,
+      rxItemsRes,
+    ]) {
+      if (r.error) throw new Error(`Supabase query failed: ${r.error.message}`)
+    }
+
+    const appointments = hydrateAppointments(apptsRes.data)
+    return {
+      ...baseCatalogs,
+      users: (userRes.data ?? []) as User[],
+      patients: hydratePatients(patientsRes.data),
+      appointments,
+      bookedSlots: appointments
+        .filter((a) => a.status === "BOOKED")
+        .map((a) => ({
+          doctor_id: a.doctor_id,
+          scheduled_date: a.scheduled_date,
+          scheduled_time: a.scheduled_time,
+        })),
+      triageAssessments: hydrateTriages(triageRes.data),
+      consultations: (consultsRes.data ?? []) as Consultation[],
+      medicalRecords: (recordsRes.data ?? []) as MedicalRecord[],
+      messages: (messagesRes.data ?? []) as Message[],
+      prescriptions: hydratePrescriptions(rxRes.data, rxItemsRes.data),
+      auditLogs: [],
+    }
+  }
+
+  if (session.role === "PHARMACIST") {
+    const [userRes, patientsRes, rxRes, rxItemsRes] = await Promise.all([
+      sb
+        .from("users")
+        .select(
+          "user_id, branch_id, email, full_name, role, phone, mfa_required, is_active, created_at"
+        )
+        .eq("user_id", session.userId),
+      sb.from("patients").select("*").order("patient_id", { ascending: true }),
+      sb
+        .from("prescriptions")
+        .select("*")
+        .order("issued_at", { ascending: false }),
+      sb
+        .from("prescription_items")
+        .select("*")
+        .order("item_id", { ascending: true }),
+    ])
+
+    for (const r of [userRes, patientsRes, rxRes, rxItemsRes]) {
+      if (r.error) throw new Error(`Supabase query failed: ${r.error.message}`)
+    }
+
+    return {
+      ...baseCatalogs,
+      users: (userRes.data ?? []) as User[],
+      patients: hydratePatients(patientsRes.data),
+      appointments: [],
+      bookedSlots: [],
+      triageAssessments: [],
+      consultations: [],
+      medicalRecords: [],
+      messages: [],
+      prescriptions: hydratePrescriptions(rxRes.data, rxItemsRes.data),
+      auditLogs: [],
+    }
+  }
+
+  // ADMIN role: full operational analytics, schedules, prescriptions & append-only PDPA audit log (no private messages)
+  const [
+    usersRes,
+    patientsRes,
+    apptsRes,
+    triageRes,
+    rxRes,
+    rxItemsRes,
+    auditsRes,
+  ] = await Promise.all([
+    sb
+      .from("users")
+      .select(
+        "user_id, branch_id, email, full_name, role, phone, mfa_required, is_active, created_at"
+      )
+      .eq("is_active", true)
+      .order("created_at", { ascending: true }),
+    sb.from("patients").select("*").order("patient_id", { ascending: true }),
+    sb
+      .from("appointments")
+      .select("*")
+      .order("created_at", { ascending: false }),
+    sb
+      .from("triage_assessments")
+      .select("*")
+      .order("created_at", { ascending: false }),
+    sb
+      .from("prescriptions")
+      .select("*")
+      .order("issued_at", { ascending: false }),
+    sb
+      .from("prescription_items")
+      .select("*")
+      .order("item_id", { ascending: true }),
+    sb
+      .from("audit_logs")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(200),
+  ])
+
+  for (const r of [
+    usersRes,
+    patientsRes,
+    apptsRes,
+    triageRes,
+    rxRes,
+    rxItemsRes,
+    auditsRes,
+  ]) {
+    if (r.error) throw new Error(`Supabase query failed: ${r.error.message}`)
+  }
+
+  const appointments = hydrateAppointments(apptsRes.data)
+  return {
+    ...baseCatalogs,
+    users: (usersRes.data ?? []) as User[],
+    patients: hydratePatients(patientsRes.data),
+    appointments,
+    bookedSlots: appointments
+      .filter((a) => a.status === "BOOKED")
+      .map((a) => ({
+        doctor_id: a.doctor_id,
+        scheduled_date: a.scheduled_date,
+        scheduled_time: a.scheduled_time,
+      })),
+    triageAssessments: hydrateTriages(triageRes.data),
+    consultations: [],
+    medicalRecords: [],
+    messages: [],
+    prescriptions: hydratePrescriptions(rxRes.data, rxItemsRes.data),
+    auditLogs: (auditsRes.data ?? []) as AuditLog[],
+  }
+}
+
+export async function insertAuditLog(
+  sb: SupabaseClient,
+  entry: Omit<AuditLog, "audit_id" | "created_at"> & {
+    audit_id?: string
+    created_at?: string
+  }
+): Promise<AuditLog> {
+  const row: AuditLog = {
+    audit_id: entry.audit_id ?? generateClinicalId("aud"),
+    actor_user_id: entry.actor_user_id,
+    actor_name: entry.actor_name,
+    actor_role: entry.actor_role,
+    branch_id: entry.branch_id,
+    action: entry.action,
+    target_entity: entry.target_entity,
+    target_id: entry.target_id,
+    details: entry.details,
+    created_at: entry.created_at ?? new Date().toISOString(),
+  }
+
+  const { error } = await sb.from("audit_logs").insert(row)
+  if (error) {
+    throw new Error(`Failed to write PDPA audit log: ${error.message}`)
+  }
+  return row
+}

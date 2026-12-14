@@ -1,39 +1,60 @@
-# dependencies
-/node_modules
-/.pnp
-.pnp.*
-.yarn/*
-!.yarn/patches
-!.yarn/plugins
-!.yarn/releases
-!.yarn/versions
+# HealthPulse - Production .gitignore (Next.js + Supabase + Vercel)
 
-# testing
-/coverage
-
-# next.js
+# Dependencies & Build Outputs
+node_modules/
 /.next/
 /out/
-
-# production
-/build
-
-# misc
-.DS_Store
-*.pem
-
-# debug
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-
-# env files (can opt-in for committing if needed)
-.env*
-
-# vercel
-.vercel
-
-# typescript
+/build/
+/dist/
+/.turbo/
+/.vercel/
+/.swc/
+.eslintcache
 *.tsbuildinfo
 next-env.d.ts
+
+# Environment Secrets (keep safe template tracked)
+.env
+.env.*
+!.env.example
+.envrc
+*.key
+*.pem
+*.cert
+*.crt
+*.p12
+*.pfx
+
+# Test Reports & Logs
+/coverage/
+/playwright-report/
+/test-results/
+npm-debug.log*
+*.log
+
+# Local Tooling, Course Docs & Non-Web Artifacts (kept locally only)
+AGENTS.md
+CLAUDE.md
+DESIGN.md
+PRODUCT.md
+.agents/
+.impeccable/
+.gemini/
+.claude/
+.cursor/
+.antigravity/
+.mcp.json
+/docs/
+/packaging/
+
+# OS & Editor Files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+*.tmp
+*.bak
+~$*

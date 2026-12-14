@@ -1,0 +1,912 @@
+"use client"
+
+import * as React from "react"
+import {
+  ArrowRightIcon,
+  CheckCircleIcon,
+  CopyIcon,
+  PrinterIcon,
+  ShieldCheckIcon,
+  ShieldWarningIcon,
+  TranslateIcon,
+} from "@phosphor-icons/react"
+import { toast } from "sonner"
+
+import type {
+  PharmacyCounselingOutput,
+  PharmacyInteractionCheckOutput,
+} from "@/lib/groq/clinical-assist-schemas"
+import type { ClinicalAssistTelemetry } from "@/lib/groq/clinical-assist-service"
+
+import { AllergyBanner } from "@/components/shared/allergy-banner"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent } from "@/components/ui/card"
+import { Skeleton } from "@/components/ui/skeleton"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import { useHealthPulse } from "@/hooks/use-healthpulse"
+import {
+  formatFrequencyBm,
+  formatFrequencyPlain,
+  formatShortName,
+  formatShortTimestamp,
+  translateMedicationInstructionBm,
+} from "@/lib/format"
+import type { Patient, Prescription, PrescriptionStatus } from "@/types/domain"
+
+function buildInstantCounselingDraft(
+  rx: Prescription,
+  patient: Patient
+): PharmacyCounselingOutput {
+  const enLines = rx.items.map(
+    (item) =>
+      `${item.medication_name} (${item.dosage}, ${formatFrequencyPlain(item.frequency)} for ${item.duration_days} days): ${item.instructions}`
+  )
+  const bmLines = rx.items.map(
+    (item) =>
+      `${item.medication_name} (${item.dosage}, ${formatFrequencyBm(item.frequency)} selama ${item.duration_days} hari): ${translateMedicationInstructionBm(item.medication_name, item.instructions)}`
+  )
+  const precautions: string[] = [
+    "Verify patient identity (full name & masked NRIC) and explain dosage timing before\u00A0handover.",
+    patient.allergies.length > 0
+      ? `Recorded drug allergies: ${patient.allergies.map((a) => a.allergen).join(", ")}. Confirm zero\u00A0cross-sensitivity.`
+      : "No known drug allergies recorded (NKA). Advise patient to report any new rash or swelling\u00A0promptly.",
+  ]
+  if (rx.allergy_override_reason) {
+    precautions.unshift(
+      `Doctor allergy override documented: "${rx.allergy_override_reason}". Confirm patient monitoring plan before release.`
+    )
+  }
+  return {
+    summaryEn: enLines.join(" "),
+    summaryBm: bmLines.join(" "),
+    keyPrecautions: precautions,
+    missedDoseEn:
+      "If you miss a dose, take it as soon as you remember. Skip if the next dose is nearly due and never double the dose.",
+    missedDoseBm:
+      "Jika terlupa satu dos, ambil segera sebaik teringat. Langkau jika hampir waktu dos seterusnya dan jangan gandakan dos.",
+  }
+}
+
+const FILTER_OPTIONS: Array<{
+  value: "ALL" | PrescriptionStatus
+  label: string
+}> = [
+  { value: "ALL", label: "All" },
+  { value: "PENDING", label: "Pending" },
+  { value: "DISPENSED", label: "Dispensed" },
+]
+
+/**
+ * Pharmacist Balanced 2-Column Fulfillment Workspace (v3)
+ * - Top horizontal Rx queue bar (eliminates empty vertical left column)
+ * - Single-row flush AllergyBanner
+ * - Left (col-span-7): Medication verification table + 3-Point Safety Checklist + Flush Confirm Dispense
+ * - Right (col-span-5): Always-visible BM/EN Counseling Label Card with 1-click Step 3 verification
+ */
+export function PharmacistQueueView() {
+  const {
+    state,
+    dispensePrescription,
+    handleSessionExpired,
+  } = useHealthPulse()
+
+  const [statusFilter, setStatusFilter] = React.useState<
+    "ALL" | PrescriptionStatus
+  >("ALL")
+
+  // Prioritize the newest PENDING prescription automatically upon entering Pharmacy Queue
+  const [selectedRxId, setSelectedRxId] = React.useState<string>(
+    () =>
+      state.prescriptions.find((p) => p.status === "PENDING")
+        ?.prescription_id ??
+      state.prescriptions[0]?.prescription_id ??
+      ""
+  )
+
+  // Mandatory 3-Point Pharmacist Verification Checklist
+  const [checkAllergy, setCheckAllergy] = React.useState(false)
+  const [checkDosage, setCheckDosage] = React.useState(false)
+  const [checkCounseling, setCheckCounseling] = React.useState(false)
+
+  // Feature B: Zero-PII Bilingual (BM + EN) Medication Counseling Label Guide
+  const [loadingGuide, setLoadingGuide] = React.useState(false)
+  const [counselingGuide, setCounselingGuide] = React.useState<{
+    data: PharmacyCounselingOutput
+    telemetry: ClinicalAssistTelemetry
+  } | null>(null)
+  const [loadingInteraction, setLoadingInteraction] = React.useState(false)
+  const [interactionCheck, setInteractionCheck] =
+    React.useState<PharmacyInteractionCheckOutput | null>(null)
+
+  const filteredRx = state.prescriptions.filter((rx) =>
+    statusFilter === "ALL" ? true : rx.status === statusFilter
+  )
+
+  const selectedRx =
+    filteredRx.find((r) => r.prescription_id === selectedRxId) ??
+    filteredRx.find((r) => r.status === "PENDING") ??
+    filteredRx[0] ??
+    null
+
+  const patient = selectedRx
+    ? state.patients.find((p) => p.patient_id === selectedRx.patient_id)
+    : null
+
+  const resetInspectionState = React.useCallback(() => {
+    setCheckAllergy(false)
+    setCheckDosage(false)
+    setCheckCounseling(false)
+    setCounselingGuide(null)
+    setInteractionCheck(null)
+  }, [])
+
+  const handleSelectRx = (rxId: string) => {
+    if (rxId === selectedRx?.prescription_id) return
+    setSelectedRxId(rxId)
+    resetInspectionState()
+  }
+
+  const handleFilterChange = (nextFilter: "ALL" | PrescriptionStatus) => {
+    setStatusFilter(nextFilter)
+    resetInspectionState()
+  }
+
+  const handleRunInteractionCheck = async () => {
+    if (!selectedRx || loadingInteraction) return
+    setLoadingInteraction(true)
+    try {
+      const res = await fetch("/api/clinical-assist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "pharmacy-interaction-check",
+          prescriptionId: selectedRx.prescription_id,
+        }),
+      })
+      if (res.status === 401) {
+        handleSessionExpired()
+        return
+      }
+      if (!res.ok) throw new Error("Interaction check failed")
+      const json = (await res.json()) as {
+        data: PharmacyInteractionCheckOutput
+      }
+      setInteractionCheck(json.data)
+      toast.success("Drug interaction and meal-timing check completed.")
+    } catch {
+      toast.error("Unable to run interaction check right now.")
+    } finally {
+      setLoadingInteraction(false)
+    }
+  }
+
+  const handleGenerateCounselingGuide = async () => {
+    if (!selectedRx || !patient) return
+    setLoadingGuide(true)
+    try {
+      const res = await fetch("/api/clinical-assist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "pharmacy-counseling",
+          prescriptionId: selectedRx.prescription_id,
+          items: selectedRx.items.map((item) => ({
+            medicationName: item.medication_name,
+            genericClass: item.generic_class,
+            dosage: item.dosage,
+            frequency: item.frequency,
+            durationDays: item.duration_days,
+            instructions: item.instructions,
+          })),
+          allergyClasses: patient.allergies.map((a) => a.allergen),
+        }),
+      })
+      if (res.status === 401) {
+        handleSessionExpired()
+        return
+      }
+      if (!res.ok) throw new Error("Counseling guide request failed")
+      const json = (await res.json()) as {
+        data: PharmacyCounselingOutput
+        telemetry: ClinicalAssistTelemetry
+      }
+      setCounselingGuide(json)
+      toast.success(
+        `BM/EN patient counseling label ready (${json.telemetry.latencyMs} ms).`
+      )
+    } catch {
+      toast.error("Unable to generate counseling label right now.")
+    } finally {
+      setLoadingGuide(false)
+    }
+  }
+
+  const getBranchName = (id: string) =>
+    state.branches.find((b) => b.branch_id === id)?.name || id
+
+  const pendingTotal = state.prescriptions.filter(
+    (p) => p.status === "PENDING"
+  ).length
+  const completedChecksCount =
+    Number(checkAllergy) + Number(checkDosage) + Number(checkCounseling)
+  const allChecksPassed = completedChecksCount === 3
+
+  // Instant deterministic BM/EN draft so the right pane is immediately ready without empty space (F15)
+  const activeCounselingData = React.useMemo(() => {
+    if (counselingGuide) return counselingGuide.data
+    if (!selectedRx || !patient) return null
+    return buildInstantCounselingDraft(selectedRx, patient)
+  }, [counselingGuide, selectedRx, patient])
+
+  return (
+    <div className="space-y-2.5">
+      <h1 className="sr-only">
+        Pharmacist Prescription Verification and Dispensing Queue
+      </h1>
+
+      {/* 1. TOP HORIZONTAL RX QUEUE BAR (With Mobile Scroll Fade Cue) */}
+      <div className="no-print flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+        <div
+          role="group"
+          aria-label="Filter prescription queue"
+          className="inline-flex w-fit shrink-0 items-center gap-1 rounded-md border border-border bg-secondary p-1"
+        >
+          {FILTER_OPTIONS.map((opt) => (
+            <button
+              key={opt.value}
+              type="button"
+              aria-pressed={statusFilter === opt.value}
+              onClick={() => handleFilterChange(opt.value)}
+              className={`min-h-11 cursor-pointer rounded px-3 text-[13px] font-medium transition-all focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:min-h-8 ${
+                statusFilter === opt.value
+                  ? "bg-card text-foreground shadow-xs"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {opt.label}
+              {opt.value === "PENDING" && pendingTotal > 0
+                ? ` (${pendingTotal})`
+                : ""}
+            </button>
+          ))}
+        </div>
+
+        <div className="relative min-w-0 flex-1">
+          <div className="flex items-center gap-2 overflow-x-auto pb-0.5 pr-6 sm:pr-0">
+            {filteredRx.length === 0 ? (
+              <span className="text-[13px] text-muted-foreground">
+                No prescriptions match this filter.
+              </span>
+            ) : (
+              filteredRx.map((rx) => {
+                const active = rx.prescription_id === selectedRx?.prescription_id
+                return (
+                  <button
+                    key={rx.prescription_id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => handleSelectRx(rx.prescription_id)}
+                    className={`flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-md border px-3 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:min-h-9 ${
+                      active
+                        ? "border-primary bg-accent"
+                        : "border-border bg-card hover:border-input"
+                    }`}
+                  >
+                    <span
+                      className={`size-2 shrink-0 rounded-full ${
+                        rx.status === "DISPENSED"
+                          ? "bg-clinical-emerald"
+                          : "bg-clinical-amber"
+                      }`}
+                    />
+                    <span className="clinical-code text-xs font-semibold whitespace-nowrap text-foreground">
+                      {rx.rx_code}
+                    </span>
+                    <span className="text-[13px] font-medium whitespace-nowrap text-foreground">
+                      {formatShortName(rx.patient_name)}
+                    </span>
+                    <span
+                      className={`text-xs font-medium whitespace-nowrap ${
+                        rx.status === "DISPENSED"
+                          ? "text-clinical-emerald"
+                          : "text-clinical-amber"
+                      }`}
+                    >
+                      · {rx.status === "DISPENSED" ? "Dispensed" : "Pending"}
+                    </span>
+                  </button>
+                )
+              })
+            )}
+          </div>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-background to-transparent sm:hidden"
+          />
+        </div>
+      </div>
+
+      {selectedRx && patient ? (
+        <>
+          {/* Print-Only Official Clinic Letterhead */}
+          <div className="hidden items-baseline justify-between border-b-2 border-foreground pb-2 print:flex">
+            <div>
+              <p className="text-base font-semibold text-foreground">
+                Harmoni Care Polyclinic Network (Batu Pahat)
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Official bilingual patient medication &amp; counseling slip ·{" "}
+                {getBranchName(selectedRx.branch_id)}
+              </p>
+            </div>
+            <p className="clinical-code text-xs font-semibold text-foreground">
+              {selectedRx.rx_code} · PDPA protected
+            </p>
+          </div>
+
+          {/* 2. SINGLE-ROW FLUSH ALLERGY SAFETY BANNER */}
+          <AllergyBanner
+            patient={patient}
+            branchName={getBranchName(selectedRx.branch_id)}
+          />
+
+          {/* 3. UNIFIED SPLIT-PANE VERIFICATION + COUNSELING SHEET (xl:1280px Split So 1024px Table Never Clips) */}
+          <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-border bg-card xl:grid-cols-12 xl:divide-x xl:divide-divider print:grid-cols-1 print:divide-x-0">
+            {/* LEFT (col-span-7): Verification Items + Hairline Safety Checklist + Confirm Footer */}
+            <div className="flex min-w-0 flex-col xl:col-span-7 print:col-span-1">
+              <div className="flex items-start justify-between gap-3 border-b border-divider px-4 py-2.5 sm:px-5">
+                <div className="min-w-0">
+                  <h2 className="text-[15.5px] font-semibold text-foreground">
+                    Prescription{" "}
+                    <span className="clinical-code whitespace-nowrap">
+                      {selectedRx.rx_code}
+                    </span>
+                  </h2>
+                  <p className="mt-0.5 text-[13px] text-muted-foreground">
+                    {selectedRx.doctor_name} ·{" "}
+                    {getBranchName(selectedRx.branch_id)} ·{" "}
+                    <span className="clinical-code text-xs">
+                      {formatShortTimestamp(selectedRx.issued_at)}
+                    </span>
+                  </p>
+                </div>
+                <Badge
+                  variant={
+                    selectedRx.status === "DISPENSED" ? "dispensed" : "pending"
+                  }
+                  className="shrink-0 whitespace-nowrap"
+                >
+                  {selectedRx.status === "DISPENSED" ? "Dispensed" : "Pending"}
+                </Badge>
+              </div>
+
+              {/* Closed-Loop Doctor Allergy Override Visibility Alert */}
+              {selectedRx.allergy_override_reason && (
+                <div
+                  role="alert"
+                  className="mx-5 mt-3 flex items-start gap-2.5 rounded-lg border border-clinical-danger-border bg-clinical-danger-soft px-3.5 py-2.5 text-[13px] text-clinical-danger"
+                >
+                  <ShieldWarningIcon
+                    className="mt-0.5 size-4.5 shrink-0"
+                    weight="fill"
+                  />
+                  <div>
+                    <p className="font-semibold">
+                      Doctor allergy override recorded — pharmacist verification
+                      required
+                    </p>
+                    <p className="mt-0.5 text-foreground">
+                      Clinician justification:{" "}
+                      <span className="font-medium">
+                        &ldquo;{selectedRx.allergy_override_reason}&rdquo;
+                      </span>
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {/* F13: Responsive Stacked Dispensing Cards (< md) + Crisp Table (>= md) */}
+              <div className="divide-y divide-divider px-4 py-2 sm:px-5 md:hidden print:hidden">
+                {selectedRx.items.map((item) => (
+                  <div key={item.item_id} className="space-y-2 py-3 first:pt-1.5">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="break-words text-sm font-semibold text-foreground">
+                          {item.medication_name}
+                        </p>
+                        <p className="mt-0.5 text-xs leading-relaxed text-pretty text-muted-foreground">
+                          {item.instructions.replace(
+                            /(\S+)\s+(\S+)$/,
+                            "$1\u00A0$2"
+                          )}
+                        </p>
+                      </div>
+                      <span className="clinical-code shrink-0 rounded-md bg-accent px-2 py-1 text-xs font-semibold text-primary">
+                        Qty {item.quantity}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-3 gap-2 rounded-md bg-surface-subtle px-2.5 py-2 text-xs">
+                      <div className="min-w-0">
+                        <p className="text-muted-foreground">Dosage</p>
+                        <p className="break-words font-medium text-foreground">
+                          {item.dosage}
+                        </p>
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-muted-foreground">Frequency</p>
+                        <p className="break-words font-medium text-foreground">
+                          {formatFrequencyPlain(item.frequency)}
+                        </p>
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-muted-foreground">Duration</p>
+                        <p className="break-words font-medium text-foreground">
+                          {item.duration_days} days
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="hidden px-4 py-1.5 sm:px-5 md:block print:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="h-8 px-2.5">Medication</TableHead>
+                      <TableHead className="h-8 px-2.5">Dosage</TableHead>
+                      <TableHead className="h-8 px-2.5">Frequency</TableHead>
+                      <TableHead className="h-8 px-2.5">Duration</TableHead>
+                      <TableHead className="h-8 px-2.5">Qty</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {selectedRx.items.map((item) => (
+                      <TableRow key={item.item_id}>
+                        <TableCell className="px-2.5 py-2">
+                          <p className="font-medium text-foreground">
+                            {item.medication_name}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {item.instructions}
+                          </p>
+                        </TableCell>
+                        <TableCell className="px-2.5 py-2 whitespace-nowrap">
+                          {item.dosage}
+                        </TableCell>
+                        <TableCell className="px-2.5 py-2">
+                          {formatFrequencyPlain(item.frequency)}
+                        </TableCell>
+                        <TableCell className="px-2.5 py-2 whitespace-nowrap">
+                          {item.duration_days} days
+                        </TableCell>
+                        <TableCell className="clinical-code px-2.5 py-2 font-semibold text-primary">
+                          {item.quantity}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+
+              {selectedRx.status === "PENDING" ? (
+                <>
+                  {/* Hairline 3-Point Safety Checklist (Responsive Wrap on Narrow Mobile) */}
+                  <div className="no-print space-y-2 border-t border-divider px-4 py-2.5 sm:px-5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+                        <span className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold whitespace-nowrap text-foreground">
+                          <ShieldCheckIcon className="size-4 shrink-0 text-primary" />
+                          Safety verification
+                        </span>
+                        <span className="clinical-code text-xs whitespace-nowrap text-muted-foreground">
+                          {completedChecksCount}/3 verified
+                        </span>
+                      </div>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={loadingInteraction}
+                        onClick={() => void handleRunInteractionCheck()}
+                        className="min-h-10 shrink-0 whitespace-nowrap sm:min-h-8"
+                      >
+                        <ShieldCheckIcon className="size-3.5 text-primary" />
+                        {loadingInteraction
+                          ? "Checking..."
+                          : "Interaction check"}
+                      </Button>
+                    </div>
+
+                    {interactionCheck && (
+                      <div
+                        className={`space-y-2 rounded-lg border p-3 text-xs ${
+                          interactionCheck.overallRisk === "ALERT"
+                            ? "border-clinical-danger-border bg-clinical-danger-soft text-foreground"
+                            : interactionCheck.overallRisk === "CAUTION"
+                              ? "border-clinical-amber-border bg-clinical-amber-soft text-foreground"
+                              : "border-clinical-emerald-border bg-clinical-emerald-soft text-foreground"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold">
+                            {interactionCheck.overallRisk === "ALERT"
+                              ? "Safety alert"
+                              : interactionCheck.overallRisk === "CAUTION"
+                                ? "Counseling caution"
+                                : "Interaction check clear"}
+                            :{" "}
+                            <span className="font-normal">
+                              {interactionCheck.headline}
+                            </span>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setInteractionCheck(null)}
+                            className="inline-flex min-h-9 shrink-0 cursor-pointer items-center rounded px-2 text-xs text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-7 sm:px-1.5"
+                          >
+                            Hide
+                          </button>
+                        </div>
+                        <ul className="list-disc space-y-0.5 pl-4 text-foreground/90">
+                          {interactionCheck.allergyFindings.map((f) => (
+                            <li key={f}>{f}</li>
+                          ))}
+                        </ul>
+                        <div className="divide-y divide-divider rounded-md border border-border bg-card">
+                          {interactionCheck.interactionAndTiming.map((row) => (
+                            <div
+                              key={row.medication}
+                              className="flex flex-col gap-0.5 px-2.5 py-1.5 sm:flex-row sm:items-baseline sm:justify-between"
+                            >
+                              <span className="font-medium text-foreground">
+                                {row.medication}
+                              </span>
+                              <span className="text-muted-foreground sm:text-right">
+                                <strong className="font-medium text-primary">
+                                  {row.timingRule}
+                                </strong>{" "}
+                                · {row.note}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="divide-y divide-divider">
+                      {[
+                        {
+                          id: "chk-allergy",
+                          checked: checkAllergy,
+                          setChecked: setCheckAllergy,
+                          text: selectedRx.allergy_override_reason
+                            ? "Reviewed doctor's allergy override justification and confirmed patient safety."
+                            : "Cross-checked medications against recorded patient allergies.",
+                          hint: selectedRx.allergy_override_reason
+                            ? "Override logged"
+                            : null,
+                        },
+                        {
+                          id: "chk-dosage",
+                          checked: checkDosage,
+                          setChecked: setCheckDosage,
+                          text: "Confirmed dosage, frequency, and quantity match guidelines.",
+                          hint: null as string | null,
+                        },
+                        {
+                          id: "chk-counseling",
+                          checked: checkCounseling,
+                          setChecked: setCheckCounseling,
+                          text: "Prepared and reviewed BM/EN dosage handover slip.",
+                          hint: activeCounselingData ? "BM/EN ready" : null,
+                        },
+                      ].map((row) => (
+                        <label
+                          key={row.id}
+                          htmlFor={row.id}
+                          className="flex min-h-11 cursor-pointer items-center justify-between gap-3 py-1.5 text-[13.5px] text-foreground transition-colors hover:text-primary lg:min-h-8 lg:py-1"
+                        >
+                          <span className="flex items-center gap-3">
+                            <input
+                              id={row.id}
+                              type="checkbox"
+                              checked={row.checked}
+                              onChange={(e) => row.setChecked(e.target.checked)}
+                              className="size-4 shrink-0 cursor-pointer accent-primary"
+                            />
+                            <span
+                              className={
+                                row.checked
+                                  ? "font-medium text-foreground"
+                                  : "text-muted-foreground"
+                              }
+                            >
+                              {row.text}
+                            </span>
+                          </span>
+                          {row.hint && (
+                            <span
+                              className={`shrink-0 whitespace-nowrap text-xs font-medium ${
+                                row.hint === "Override logged"
+                                  ? "text-clinical-danger"
+                                  : "text-clinical-emerald"
+                              }`}
+                            >
+                              {row.hint}
+                            </span>
+                          )}
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Flush Confirm Footer Directly Below Checklist (Always Above 800px Fold) */}
+                  <div className="no-print flex flex-wrap items-center justify-between gap-2.5 border-y border-divider bg-surface-subtle px-4 py-2.5 sm:px-5">
+                    <span className="text-[13px] text-muted-foreground">
+                      {allChecksPassed
+                        ? "3 of 3 checks completed — ready to dispense."
+                        : `${completedChecksCount} of 3 checks completed.`}
+                    </span>
+                    <Button
+                      variant="clinical"
+                      className="min-h-11 sm:min-h-9"
+                      disabled={!allChecksPassed}
+                      onClick={() =>
+                        dispensePrescription(selectedRx.prescription_id)
+                      }
+                    >
+                      <CheckCircleIcon className="size-4" />
+                      Confirm &amp; dispense
+                    </Button>
+                  </div>
+                </>
+              ) : (
+                /* Post-Dispense Inline Handoff Banner */
+                <div className="border-y border-clinical-emerald-border bg-clinical-emerald-soft px-5 py-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-2 text-sm font-medium text-clinical-emerald">
+                      <CheckCircleIcon
+                        className="size-4 shrink-0"
+                        weight="fill"
+                      />
+                      <span>
+                        Dispensed{" "}
+                        {selectedRx.dispensed_at
+                          ? formatShortTimestamp(selectedRx.dispensed_at)
+                          : "and logged"}{" "}
+                        · Synced to patient EMR &amp; PDPA audit trail.
+                      </span>
+                    </div>
+                    <div className="no-print flex flex-wrap items-center gap-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="min-h-11 sm:min-h-8.5"
+                        onClick={() => window.print()}
+                      >
+                        <PrinterIcon className="size-3.5" />
+                        Print slip
+                      </Button>
+                      {state.prescriptions.some(
+                        (p) =>
+                          p.status === "PENDING" &&
+                          p.prescription_id !== selectedRx.prescription_id
+                      ) && (
+                        <Button
+                          size="sm"
+                          variant="clinical"
+                          className="min-h-11 sm:min-h-8.5"
+                          onClick={() => {
+                            const nextPending = state.prescriptions.find(
+                              (p) =>
+                                p.status === "PENDING" &&
+                                p.prescription_id !== selectedRx.prescription_id
+                            )
+                            if (nextPending) {
+                              setSelectedRxId(nextPending.prescription_id)
+                              resetInspectionState()
+                            }
+                          }}
+                        >
+                          Next pending Rx
+                          <ArrowRightIcon className="size-3.5" />
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* RIGHT (col-span-5): Always-Populated Bilingual Counseling Pane */}
+            <div className="print-slip-card flex min-w-0 flex-col border-t border-divider bg-surface-subtle/50 xl:col-span-5 xl:border-t-0 print:col-span-1 print:bg-white">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-divider px-4 py-3 sm:px-5">
+                <div className="flex items-center gap-2">
+                  <TranslateIcon className="size-4.5 text-primary" />
+                  <div>
+                    <h2 className="text-[15.5px] font-semibold text-foreground">
+                      Counseling slip (BM / EN)
+                    </h2>
+                    <p className="text-xs text-muted-foreground">
+                      {counselingGuide
+                        ? `Refined zero-PII slip (${counselingGuide.telemetry.latencyMs} ms)`
+                        : "Ready-to-handover bilingual draft"}
+                    </p>
+                  </div>
+                </div>
+
+                {activeCounselingData && (
+                  <div className="no-print flex flex-wrap items-center gap-1.5">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="min-h-10 sm:min-h-8"
+                      disabled={loadingGuide}
+                      onClick={handleGenerateCounselingGuide}
+                    >
+                      <TranslateIcon className="size-3.5 text-primary" />
+                      {loadingGuide ? "Refining..." : "Refine slip"}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="min-h-10 sm:min-h-8"
+                      onClick={() => {
+                        const txt = [
+                          `[EN] ${activeCounselingData.summaryEn}`,
+                          `[BM] ${activeCounselingData.summaryBm}`,
+                          `Precautions: ${activeCounselingData.keyPrecautions.join(" ; ")}`,
+                          `Missed Dose (EN): ${activeCounselingData.missedDoseEn}`,
+                          `Dos Terlepas (BM): ${activeCounselingData.missedDoseBm}`,
+                        ].join("\n")
+                        void navigator.clipboard?.writeText(txt)
+                        if (selectedRx.status === "PENDING") {
+                          setCheckCounseling(true)
+                        }
+                        toast.success(
+                          "Bilingual counseling label copied & Step 3 checked."
+                        )
+                      }}
+                    >
+                      <CopyIcon className="size-3.5" />
+                      Copy
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="min-h-10 sm:min-h-8"
+                      onClick={() => {
+                        if (selectedRx.status === "PENDING") {
+                          setCheckCounseling(true)
+                        }
+                        window.print()
+                      }}
+                    >
+                      <PrinterIcon className="size-3.5 text-primary" />
+                      Print
+                    </Button>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex flex-1 flex-col gap-3 p-4">
+                {loadingGuide ? (
+                  <div className="space-y-3">
+                    <div className="space-y-1.5 rounded-md bg-background p-3">
+                      <Skeleton className="h-3.5 w-32" />
+                      <Skeleton className="h-4 w-full" />
+                      <Skeleton className="h-4 w-5/6" />
+                    </div>
+                    <div className="space-y-1.5 rounded-md bg-accent p-3">
+                      <Skeleton className="h-3.5 w-36" />
+                      <Skeleton className="h-4 w-full" />
+                      <Skeleton className="h-4 w-4/5" />
+                    </div>
+                  </div>
+                ) : (
+                  activeCounselingData && (
+                    <div className="divide-y divide-divider">
+                      <div className="space-y-1 pb-3">
+                        <p className="text-[13px] font-semibold text-foreground">
+                          English patient guidance
+                        </p>
+                        <p className="max-w-[54ch] text-sm leading-relaxed text-pretty text-foreground/90">
+                          {activeCounselingData.summaryEn.replace(
+                            /(\S+)\s+(\S+)$/,
+                            "$1\u00A0$2"
+                          )}
+                        </p>
+                        <p className="max-w-[54ch] pt-0.5 text-[13px] text-pretty text-muted-foreground">
+                          <strong className="font-medium text-foreground">
+                            Missed dose:
+                          </strong>{" "}
+                          {activeCounselingData.missedDoseEn.replace(
+                            /(\S+)\s+(\S+)$/,
+                            "$1\u00A0$2"
+                          )}
+                        </p>
+                      </div>
+
+                      <div className="space-y-1 py-3">
+                        <p className="text-[13px] font-semibold text-primary">
+                          Panduan Bahasa Melayu
+                        </p>
+                        <p className="max-w-[54ch] text-sm leading-relaxed text-pretty text-foreground/90">
+                          {activeCounselingData.summaryBm.replace(
+                            /(\S+)\s+(\S+)$/,
+                            "$1\u00A0$2"
+                          )}
+                        </p>
+                        <p className="max-w-[54ch] pt-0.5 text-[13px] text-pretty text-muted-foreground">
+                          <strong className="font-medium text-foreground">
+                            Jika terlupa dos:
+                          </strong>{" "}
+                          {activeCounselingData.missedDoseBm.replace(
+                            /(\S+)\s+(\S+)$/,
+                            "$1\u00A0$2"
+                          )}
+                        </p>
+                      </div>
+
+                      <div className="space-y-1 pt-3">
+                        <p className="text-[13px] font-semibold text-foreground">
+                          Key safety &amp; interaction precautions
+                        </p>
+                        <ul className="list-disc space-y-1 pl-4 text-[13px] leading-snug text-pretty text-muted-foreground">
+                          {activeCounselingData.keyPrecautions.map(
+                            (tip, idx) => (
+                              <li key={idx}>
+                                {tip.replace(/(\S+)\s+(\S+)$/, "$1\u00A0$2")}
+                              </li>
+                            )
+                          )}
+                        </ul>
+                      </div>
+                    </div>
+                  )
+                )}
+              </div>
+            </div>
+          </div>
+        </>
+      ) : (
+        <Card size="sm">
+          <CardContent className="flex flex-col items-center justify-center gap-2.5 py-8 text-center">
+            <div className="flex size-10 items-center justify-center rounded-full bg-clinical-emerald-soft text-clinical-emerald">
+              <CheckCircleIcon className="size-5" weight="fill" />
+            </div>
+            <p className="text-[15px] font-semibold text-foreground">
+              {statusFilter === "PENDING"
+                ? "All pending prescriptions dispensed"
+                : "No prescriptions match this filter"}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              {statusFilter === "PENDING"
+                ? "Every e-prescription across Harmoni Care branches has completed 3-point safety sign-off."
+                : "Switch the queue filter above to inspect another prescription."}
+            </p>
+            {statusFilter !== "ALL" && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="min-h-10 sm:min-h-8.5"
+                onClick={() => handleFilterChange("ALL")}
+              >
+                Show all prescriptions ({state.prescriptions.length})
+              </Button>
+            )}
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  )
+}
