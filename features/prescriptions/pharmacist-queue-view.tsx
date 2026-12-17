@@ -240,11 +240,11 @@ export function PharmacistQueueView() {
   const allChecksPassed = completedChecksCount === 3
 
   // Instant deterministic BM/EN draft so the right pane is immediately ready without empty space (F15)
-  const activeCounselingData = React.useMemo(() => {
-    if (counselingGuide) return counselingGuide.data
-    if (!selectedRx || !patient) return null
-    return buildInstantCounselingDraft(selectedRx, patient)
-  }, [counselingGuide, selectedRx, patient])
+  const activeCounselingData = counselingGuide
+    ? counselingGuide.data
+    : selectedRx && patient
+      ? buildInstantCounselingDraft(selectedRx, patient)
+      : null
 
   return (
     <div className="space-y-2.5">
@@ -359,7 +359,7 @@ export function PharmacistQueueView() {
           />
 
           {/* 3. UNIFIED SPLIT-PANE VERIFICATION + COUNSELING SHEET (xl:1280px Split So 1024px Table Never Clips) */}
-          <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-border bg-card xl:grid-cols-12 xl:divide-x xl:divide-divider print:grid-cols-1 print:divide-x-0">
+          <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-border bg-card shadow-xs xl:grid-cols-12 xl:divide-x xl:divide-divider print:grid-cols-1 print:divide-x-0">
             {/* LEFT (col-span-7): Verification Items + Hairline Safety Checklist + Confirm Footer */}
             <div className="flex min-w-0 flex-col xl:col-span-7 print:col-span-1">
               <div className="flex items-start justify-between gap-3 border-b border-divider px-4 py-2.5 sm:px-5">

@@ -258,7 +258,7 @@ export function HealthPulseProvider({
     () => initialState ?? createEmptyState(publicBranches, publicClinicSettings)
   )
   const stateRef = React.useRef<HealthPulseDatabaseState>(state)
-  const [hydrated, setHydrated] = React.useState(true)
+  const hydrated = true
 
   const activeRole: UserRole = currentUser?.role ?? "PATIENT"
   const [activeSection, setActiveSectionState] =
@@ -384,7 +384,6 @@ export function HealthPulseProvider({
 
   // Real cross-browser / multi-device live synchronization (focus + visibility + 8s gentle poll)
   React.useEffect(() => {
-    setHydrated(true)
     if (!currentUser || typeof window === "undefined") return
 
     const onFocusOrVisible = () => {
@@ -414,7 +413,7 @@ export function HealthPulseProvider({
     const params = new URLSearchParams(window.location.search)
     const qSection = params.get("section") as WorkspaceSection | null
     if (qSection && ROLE_ALLOWED_SECTIONS[currentUser.role].includes(qSection)) {
-      setActiveSectionState(qSection)
+      queueMicrotask(() => setActiveSectionState(qSection))
     }
   }, [currentUser])
 
@@ -680,6 +679,7 @@ export function HealthPulseProvider({
   const signOut = React.useCallback(
     async (scope: "current" | "all" = "current") => {
       const leavingName = currentUser?.fullName ?? "current account"
+      // eslint-disable-next-line react-hooks/immutability -- ref flag tracks in-flight sign-out across async callbacks
       signingOutRef.current = true
       bootstrapAbortRef.current?.abort()
       bootstrapAbortRef.current = null

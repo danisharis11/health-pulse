@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { useTheme } from "next-themes"
 import {
   CheckCircleIcon,
   EyeIcon,
@@ -8,14 +9,17 @@ import {
   HeartbeatIcon,
   LockKeyIcon,
   MapPinIcon,
+  MoonIcon,
   PhoneCallIcon,
   ShieldCheckIcon,
   SignInIcon,
+  SunIcon,
   UserPlusIcon,
   WarningCircleIcon,
 } from "@phosphor-icons/react"
 import { toast } from "sonner"
 
+import { MotionReveal } from "@/components/shared/motion-reveal"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
@@ -32,6 +36,7 @@ const ROLE_LABELS: Record<UserRole, string> = {
 }
 
 export function AuthLandingView() {
+  const { resolvedTheme, setTheme } = useTheme()
   const {
     publicBranches,
     publicClinicSettings,
@@ -75,7 +80,8 @@ export function AuthLandingView() {
   const [regBloodType, setRegBloodType] = React.useState<
     "O+" | "O-" | "A+" | "A-" | "B+" | "B-" | "AB+" | "AB-" | "Unknown"
   >("Unknown")
-  const [regBranchId, setRegBranchId] = React.useState(pilotBranchId)
+  const [regBranchId, setRegBranchId] = React.useState("")
+  const effectiveRegBranchId = regBranchId || pilotBranchId
   const [regAllergy, setRegAllergy] = React.useState("")
   const [regPassword, setRegPassword] = React.useState("")
   const [showRegPwd, setShowRegPwd] = React.useState(false)
@@ -83,12 +89,6 @@ export function AuthLandingView() {
   const [regConsentTriage, setRegConsentTriage] = React.useState(false)
   const [regConsentSms, setRegConsentSms] = React.useState(false)
   const [regError, setRegError] = React.useState<string | null>(null)
-
-  React.useEffect(() => {
-    if (!regBranchId && pilotBranchId) {
-      setRegBranchId(pilotBranchId)
-    }
-  }, [pilotBranchId, regBranchId])
 
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -192,7 +192,7 @@ export function AuthLandingView() {
         email: regEmail.trim(),
         phone: regPhone.trim(),
         password: regPassword.trim(),
-        branchId: regBranchId || pilotBranchId || undefined,
+        branchId: effectiveRegBranchId || undefined,
         dateOfBirth: regDob,
         gender: regGender,
         bloodType: regBloodType,
@@ -215,16 +215,16 @@ export function AuthLandingView() {
   const emergency = publicClinicSettings.emergency_contact
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      {/* Quiet Top Bar */}
-      <header className="border-b border-border bg-card/80 backdrop-blur-xs">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-dvh bg-muted/35 text-foreground dark:bg-background">
+      {/* Architectural Top Bar (UTHM-Go Inspired) */}
+      <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur-xs">
+        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 px-4 sm:h-16 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+            <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-navy text-navy-foreground shadow-xs dark:bg-brand-blue dark:text-white">
               <HeartbeatIcon className="size-4.5" weight="bold" />
             </div>
             <div className="min-w-0">
-              <p className="truncate text-[15px] leading-tight font-semibold tracking-[-0.02em] text-foreground">
+              <p className="truncate text-[15px] leading-tight font-bold tracking-tight text-primary">
                 HealthPulse
               </p>
               <p className="truncate text-xs text-muted-foreground">
@@ -233,97 +233,166 @@ export function AuthLandingView() {
             </div>
           </div>
 
-          <a
-            href={`tel:${emergency.emergencyNumber}`}
-            className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-clinical-danger-border bg-clinical-danger-soft px-3 text-xs font-medium whitespace-nowrap text-clinical-danger transition-colors hover:bg-[#FAE6E6] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-9"
-          >
-            <PhoneCallIcon className="size-3.5 shrink-0" weight="fill" />
-            <span>Emergency: {emergency.emergencyNumber}</span>
-          </a>
+          <div className="flex shrink-0 items-center gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="size-9 cursor-pointer"
+              onClick={() =>
+                setTheme(resolvedTheme === "dark" ? "light" : "dark")
+              }
+              aria-label="Toggle light or dark display theme"
+            >
+              <SunIcon className="hidden size-4 dark:block" />
+              <MoonIcon className="size-4 dark:hidden" />
+            </Button>
+
+            <a
+              href={`tel:${emergency.emergencyNumber}`}
+              className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-clinical-danger-border bg-clinical-danger-soft px-3 text-xs font-semibold whitespace-nowrap text-clinical-danger transition-colors hover:bg-clinical-danger-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-9"
+            >
+              <PhoneCallIcon className="size-3.5 shrink-0" weight="fill" />
+              <span>Emergency: {emergency.emergencyNumber}</span>
+            </a>
+          </div>
         </div>
       </header>
 
-      {/* Main Split Editorial Layout (Mobile puts Sign-In first above fold; Desktop keeps Directory Left / Sign-In Right) */}
-      <main className="mx-auto grid max-w-6xl grid-cols-1 gap-8 px-4 py-6 sm:px-6 lg:grid-cols-12 lg:items-start lg:gap-12 lg:px-8 lg:py-12">
-        {/* Left on Desktop / Second on Mobile: Calm Clinical Identity & Live Batu Pahat Branches */}
-        <section className="order-2 space-y-6 lg:order-1 lg:col-span-5 lg:pt-2">
-          <div className="space-y-3">
-            <p className="inline-flex items-center gap-1.5 text-xs font-medium text-clinical-emerald">
-              <ShieldCheckIcon className="size-4" weight="fill" />
-              Malaysia PDPA 2010 Protected · Encrypted Clinic Sessions
-            </p>
-            <h1 className="text-2xl leading-tight font-semibold tracking-[-0.025em] text-balance text-foreground">
-              Unified care across Harmoni Care Batu Pahat
-            </h1>
-            <p className="max-w-[65ch] text-sm leading-relaxed text-pretty text-muted-foreground">
-              Sign in with your Harmoni Care patient or staff credentials to
-              access pre-triage symptom screening, transparent clinic &amp;
-              video appointments, cross-branch health records, and pharmacy
-              dispensing.
-            </p>
-          </div>
+      {/* Main Split Architectural Layout (Mobile: Sign-In First; Desktop: Navy Network Panel Left / Auth Card Right) */}
+      <main className="mx-auto grid max-w-7xl grid-cols-1 gap-8 px-4 py-6 sm:px-6 sm:py-10 lg:grid-cols-12 lg:items-start lg:gap-10 lg:px-8 lg:py-12">
+        {/* Left on Desktop / Second on Mobile: Deep Architectural Navy Framing Panel (UTHM-Go Signature) */}
+        <MotionReveal className="order-2 lg:order-1 lg:col-span-6">
+          <section
+            className="relative overflow-hidden rounded-2xl border border-[#64B5F6]/25 bg-[#0B1929] p-6 text-white shadow-xl shadow-[#071322]/15 sm:p-8 dark:shadow-black/45"
+            style={{
+              backgroundImage:
+                "linear-gradient(135deg, #071322 0%, #0B1929 52%, #102A43 100%)",
+            }}
+          >
+            {/* Subtle architectural grid & single ambient blue luminance (Max 2 GPU layers) */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 opacity-50"
+              style={{
+                backgroundImage:
+                  "linear-gradient(to right, rgba(100, 181, 246, 0.08) 1px, transparent 1px), linear-gradient(to bottom, rgba(100, 181, 246, 0.08) 1px, transparent 1px)",
+                backgroundSize: "40px 40px",
+                maskImage:
+                  "radial-gradient(ellipse 85% 85% at 85% 15%, black 18%, transparent 88%)",
+                WebkitMaskImage:
+                  "radial-gradient(ellipse 85% 85% at 85% 15%, black 18%, transparent 88%)",
+              }}
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-24 -right-24 h-72 w-72 rounded-full blur-3xl"
+              style={{
+                background:
+                  "radial-gradient(circle, rgba(25, 118, 210, 0.34) 0%, rgba(100, 181, 246, 0.1) 50%, transparent 74%)",
+              }}
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent via-[#64B5F6]/50 to-transparent"
+            />
 
-          {/* Live Clinic Network Directory from Supabase */}
-          <div className="space-y-2.5">
-            <p className="text-xs font-medium text-muted-foreground">
-              Connected clinics ({publicBranches.length})
-            </p>
-            <div className="divide-y divide-divider rounded-xl border border-border bg-card">
-              {publicBranches.map((branch) => (
-                <div key={branch.branch_id} className="space-y-1 p-3.5">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <p className="flex items-center gap-1.5 text-[13.5px] font-semibold text-foreground">
-                      <MapPinIcon className="size-3.5 shrink-0 text-primary" />
-                      <span>{branch.name}</span>
-                    </p>
-                    <span className="clinical-code text-xs text-muted-foreground">
-                      {branch.code}
-                    </span>
-                  </div>
-                  <p className="text-xs text-pretty text-muted-foreground">
-                    {branch.address}
-                  </p>
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 text-xs text-muted-foreground">
-                    <span className="clinical-code text-foreground">
-                      {branch.phone}
-                    </span>
-                    <span>{branch.operating_hours}</span>
-                  </div>
+            <div className="relative z-10 space-y-6">
+              <div className="space-y-3">
+                <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#4ADE80]">
+                  <ShieldCheckIcon className="size-4 shrink-0" weight="fill" />
+                  <span>
+                    Malaysia PDPA 2010 Protected · Encrypted Clinic Sessions
+                  </span>
+                </p>
+                <h1 className="text-2xl leading-tight font-bold tracking-tight text-balance text-white sm:text-3xl">
+                  Unified care across Harmoni Care Batu Pahat
+                </h1>
+                <p className="max-w-[62ch] text-sm leading-relaxed text-pretty text-white/80">
+                  Sign in with your Harmoni Care patient or staff credentials to
+                  access anonymized symptom pre-triage, transparent clinic and
+                  video appointments, cross-branch health records, and pharmacy
+                  dispensing.
+                </p>
+              </div>
+
+              {/* Live Clinic Network Directory from Supabase */}
+              <div className="space-y-2.5">
+                <p className="text-xs font-semibold text-[#64B5F6]">
+                  Connected Batu Pahat clinics ({publicBranches.length})
+                </p>
+                <div className="divide-y divide-white/10 rounded-xl border border-white/15 bg-white/[0.04] backdrop-blur-xs">
+                  {publicBranches.map((branch) => (
+                    <div key={branch.branch_id} className="space-y-1 p-4">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <p className="flex items-center gap-1.5 text-[13.5px] font-semibold text-white">
+                          <MapPinIcon className="size-3.5 shrink-0 text-[#64B5F6]" />
+                          <span>{branch.name}</span>
+                        </p>
+                        <span className="clinical-code rounded bg-[#64B5F6]/15 px-1.5 py-0.5 text-xs font-semibold text-[#64B5F6]">
+                          {branch.code}
+                        </span>
+                      </div>
+                      <p className="text-xs text-pretty text-white/75">
+                        {branch.address}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 text-xs text-white/75">
+                        <span className="clinical-code font-medium text-white">
+                          {branch.phone}
+                        </span>
+                        <span>{branch.operating_hours}</span>
+                      </div>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
-          </div>
+              </div>
 
-          {/* Emergency & Privacy Notice */}
-          <div className="rounded-xl border border-border bg-surface-subtle p-4 text-xs leading-relaxed text-muted-foreground">
-            <p className="font-semibold text-foreground">
-              24/7 Emergency Department Referral
-            </p>
-            <p className="mt-1">
-              For chest pain, severe breathing difficulty, or sudden weakness,
-              do not wait for an online slot — call{" "}
-              <strong className="clinical-code text-clinical-danger">
-                {emergency.emergencyNumber}
-              </strong>{" "}
-              or go directly to {emergency.hospitalName} (
-              {emergency.hospitalShort} ·{" "}
-              <span className="clinical-code">{emergency.phone}</span>).
-            </p>
-          </div>
-        </section>
+              {/* Emergency & Privacy Notice */}
+              <div className="rounded-xl border border-[#F87171]/30 bg-[#3B1219]/65 p-4 text-xs leading-relaxed text-white/85">
+                <p className="font-semibold text-[#FCA5A5]">
+                  24/7 Emergency Department Referral
+                </p>
+                <p className="mt-1">
+                  For chest pain, severe breathing difficulty, or sudden
+                  weakness, do not wait for an online slot. Call{" "}
+                  <strong className="clinical-code text-[#FCA5A5]">
+                    {emergency.emergencyNumber}
+                  </strong>{" "}
+                  or go directly to {emergency.hospitalName} (
+                  {emergency.hospitalShort} ·{" "}
+                  <span className="clinical-code text-white">
+                    {emergency.phone}
+                  </span>
+                  ).
+                </p>
+              </div>
+            </div>
+          </section>
+        </MotionReveal>
 
         {/* Right on Desktop / First on Mobile: Real Authentication & Patient Registration Card */}
-        <section className="order-1 lg:order-2 lg:col-span-7">
-          <div className="rounded-xl border border-border bg-card p-5 shadow-[0_1px_3px_rgba(24,24,27,0.04)] sm:p-7">
-            <div className="mb-5 flex items-center gap-2">
-              <LockKeyIcon className="size-4.5 text-primary" weight="bold" />
-              <h2 className="text-base font-semibold tracking-[-0.015em] text-foreground">
-                {pendingMfa
-                  ? "Two-factor verification"
-                  : tab === "login"
-                    ? "Sign in to HealthPulse"
-                    : "Create patient account"}
-              </h2>
+        <MotionReveal delay={0.05} className="order-1 lg:order-2 lg:col-span-6">
+          <div className="rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-8">
+            <div className="mb-5 flex items-center gap-2.5 border-b border-divider pb-4">
+              <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent text-primary">
+                <LockKeyIcon className="size-4.5" weight="bold" />
+              </div>
+              <div>
+                <h2 className="text-lg font-bold tracking-tight text-primary">
+                  {pendingMfa
+                    ? "Two-factor verification"
+                    : tab === "login"
+                      ? "Sign in to HealthPulse"
+                      : "Create patient account"}
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  {pendingMfa
+                    ? "Single-use 6-digit staff verification code"
+                    : tab === "login"
+                      ? "Role-based access for patients and Harmoni Care staff"
+                      : "Malaysia PDPA 2010 opt-in registration"}
+                </p>
+              </div>
             </div>
 
             <Tabs
@@ -711,7 +780,7 @@ export function AuthLandingView() {
                       </label>
                       <select
                         id="landing-reg-branch"
-                        value={regBranchId}
+                        value={effectiveRegBranchId}
                         onChange={(e) => setRegBranchId(e.target.value)}
                         className="h-11 w-full rounded-md border border-input bg-card px-2.5 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 sm:h-9.5"
                       >
@@ -905,7 +974,7 @@ export function AuthLandingView() {
               </TabsContent>
             </Tabs>
           </div>
-        </section>
+        </MotionReveal>
       </main>
     </div>
   )

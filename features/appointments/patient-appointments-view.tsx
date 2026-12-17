@@ -113,12 +113,9 @@ export function PatientAppointmentsView() {
 
   React.useEffect(() => {
     if (videoRoomAppt) {
-      setPatientMicOn(true)
-      setPatientCamOn(true)
       void localMedia.start({ audio: true, video: true })
     } else {
       localMedia.stop()
-      setAudioCheckPassed(false)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [videoRoomAppt])
@@ -268,10 +265,10 @@ export function PatientAppointmentsView() {
     state.doctors.find((d) => d.doctor_id === id)?.full_name || id
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       {/* Page Header */}
       <div>
-        <h1 className="text-[22px] leading-tight font-semibold tracking-[-0.025em] text-foreground">
+        <h1 className="text-[22px] leading-tight font-bold tracking-tight text-primary">
           Appointments
         </h1>
         <p className="mt-1 text-sm text-pretty text-muted-foreground">
@@ -304,7 +301,7 @@ export function PatientAppointmentsView() {
           <div className="flex flex-wrap items-center gap-2">
             <a
               href="tel:999"
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-md bg-destructive px-3.5 text-sm font-medium text-white hover:bg-clinical-danger focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:min-h-9.5"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-md bg-destructive px-3.5 text-sm font-semibold text-white hover:bg-destructive/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:min-h-9.5"
             >
               <PhoneCallIcon className="size-4" weight="fill" />
               Call 999 now
@@ -389,6 +386,8 @@ export function PatientAppointmentsView() {
                         variant="clinical"
                         className="min-h-11 sm:min-h-8.5"
                         onClick={() => {
+                          setPatientMicOn(true)
+                          setPatientCamOn(true)
                           setAudioCheckPassed(false)
                           setVideoRoomAppt(appt)
                         }}
@@ -640,7 +639,7 @@ export function PatientAppointmentsView() {
             </CardContent>
           </Card>
         ) : (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
             {filteredDoctors.map((doc) => {
               const branch = state.branches.find(
                 (b) => b.branch_id === doc.branch_id
@@ -649,7 +648,12 @@ export function PatientAppointmentsView() {
               const openSlots = getOpenSlotsForDoctor(doc, selectedDate)
               const dateMeta = getDateMeta(selectedDate)
               return (
-                <Card key={doc.doctor_id} size="sm" className="justify-between">
+                <Card
+                  key={doc.doctor_id}
+                  size="sm"
+                  interactive
+                  className="justify-between"
+                >
                   <CardContent className="flex flex-1 flex-col gap-3.5">
                     <div className="space-y-1.5">
                       <div className="flex items-baseline justify-between gap-2">
@@ -752,7 +756,10 @@ export function PatientAppointmentsView() {
       <Dialog
         open={Boolean(videoRoomAppt)}
         onOpenChange={(open) => {
-          if (!open) setVideoRoomAppt(null)
+          if (!open) {
+            setVideoRoomAppt(null)
+            setAudioCheckPassed(false)
+          }
         }}
       >
         <DialogContent className="sm:max-w-lg">
@@ -767,9 +774,9 @@ export function PatientAppointmentsView() {
 
           {videoRoomAppt && (
             <div className="space-y-3.5">
-              <div className="overflow-hidden rounded-lg bg-[#242429] p-4 text-center text-white">
+              <div className="overflow-hidden rounded-xl border border-[#64B5F6]/25 bg-[#0B1929] p-4 text-center text-white shadow-md">
                 {localMedia.status === "active" && patientCamOn ? (
-                  <div className="relative mx-auto aspect-video w-full overflow-hidden rounded-md bg-black">
+                  <div className="relative mx-auto aspect-video w-full overflow-hidden rounded-lg bg-black">
                     <video
                       ref={patientVideoRef}
                       autoPlay
@@ -777,19 +784,19 @@ export function PatientAppointmentsView() {
                       muted
                       className="size-full scale-x-[-1] object-cover"
                     />
-                    <span className="clinical-code absolute bottom-2 left-2 rounded bg-black/70 px-2 py-0.5 text-xs text-white">
+                    <span className="clinical-code absolute bottom-2 left-2 rounded bg-[#071322]/80 px-2 py-0.5 text-xs text-white">
                       Live camera preview · {patientMicOn ? "Mic live" : "Muted"}
                     </span>
                   </div>
                 ) : (
                   <div className="py-5">
-                    <div className="mx-auto flex size-14 items-center justify-center rounded-full bg-primary text-base font-semibold text-white ring-4 ring-white/15">
+                    <div className="mx-auto flex size-14 items-center justify-center rounded-full bg-brand-blue text-base font-bold text-white ring-4 ring-[#64B5F6]/20">
                       DR
                     </div>
-                    <p className="mt-3 text-base font-semibold">
+                    <p className="mt-3 text-base font-semibold text-white">
                       {getDoctorName(videoRoomAppt.doctor_id)}
                     </p>
-                    <p className="mt-1 text-[13px] text-zinc-300">
+                    <p className="mt-1 text-[13px] text-white/75">
                       {localMedia.status === "requesting"
                         ? "Requesting camera & microphone permission..."
                         : localMedia.errorMessage

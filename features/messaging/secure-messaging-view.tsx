@@ -32,13 +32,24 @@ export function SecureMessagingView({
     sendSecureMessage,
     markThreadRead,
   } = useHealthPulse()
-  const [draft, setDraft] = React.useState("")
+  const [draftsByThread, setDraftsByThread] = React.useState<
+    Record<string, string>
+  >(() => {
+    if (typeof window === "undefined") return {}
+    try {
+      const raw = window.sessionStorage.getItem(MSG_DRAFT_STORAGE_KEY)
+      return raw ? (JSON.parse(raw) as Record<string, string>) : {}
+    } catch {
+      return {}
+    }
+  })
   const [selectedDoctorId, setSelectedDoctorId] = React.useState(activeDoctorId)
   const streamEndRef = React.useRef<HTMLDivElement | null>(null)
 
   const effectiveDoctorId =
     perspective === "PATIENT" ? selectedDoctorId : activeDoctorId
   const threadDraftKey = `${perspective}:${activePatientId}:${effectiveDoctorId}`
+  const draft = draftsByThread[threadDraftKey] ?? ""
 
   const thread = state.messages.filter(
     (m) =>
@@ -64,41 +75,26 @@ export function SecureMessagingView({
     markThreadRead,
   ])
 
-  // F8: Restore unsent message draft per thread from sessionStorage
-  React.useEffect(() => {
-    try {
-      const raw = window.sessionStorage.getItem(MSG_DRAFT_STORAGE_KEY)
-      if (!raw) {
-        setDraft("")
-        return
-      }
-      const map = JSON.parse(raw) as Record<string, string>
-      setDraft(typeof map[threadDraftKey] === "string" ? map[threadDraftKey] : "")
-    } catch {
-      setDraft("")
-    }
-  }, [threadDraftKey])
-
   const updateDraft = React.useCallback(
     (next: string | ((prev: string) => string)) => {
-      setDraft((prev) => {
-        const resolved = typeof next === "function" ? next(prev) : next
+      setDraftsByThread((prevMap) => {
+        const current = prevMap[threadDraftKey] ?? ""
+        const resolved = typeof next === "function" ? next(current) : next
+        const nextMap = { ...prevMap }
+        if (resolved) {
+          nextMap[threadDraftKey] = resolved
+        } else {
+          delete nextMap[threadDraftKey]
+        }
         try {
-          const raw = window.sessionStorage.getItem(MSG_DRAFT_STORAGE_KEY)
-          const map = raw ? (JSON.parse(raw) as Record<string, string>) : {}
-          if (resolved) {
-            map[threadDraftKey] = resolved
-          } else {
-            delete map[threadDraftKey]
-          }
           window.sessionStorage.setItem(
             MSG_DRAFT_STORAGE_KEY,
-            JSON.stringify(map)
+            JSON.stringify(nextMap)
           )
         } catch {
           // Ignore sessionStorage errors
         }
-        return resolved
+        return nextMap
       })
     },
     [threadDraftKey]
@@ -127,10 +123,10 @@ export function SecureMessagingView({
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-4">
+    <div className="mx-auto max-w-5xl space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-[22px] leading-tight font-semibold tracking-[-0.025em] text-foreground">
+          <h1 className="text-[22px] leading-tight font-bold tracking-tight text-primary">
             Messages
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -356,7 +352,7 @@ export function SecureMessagingView({
               </span>
               <a
                 href="tel:999"
-                className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-clinical-danger-border bg-clinical-danger-soft px-3 text-xs font-semibold text-clinical-danger transition-colors hover:bg-[#FAE6E6] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:min-h-8"
+                className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-clinical-danger-border bg-clinical-danger-soft px-3 text-xs font-semibold text-clinical-danger transition-colors hover:bg-clinical-danger-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:min-h-8"
               >
                 <PhoneCallIcon className="size-3.5 shrink-0" weight="fill" />
                 <span>Call 999</span>

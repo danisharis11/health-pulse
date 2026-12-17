@@ -5,8 +5,8 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-sans: var(--font-public-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-heading: var(--font-public-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-heading: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
 
   --color-background: var(--background);
@@ -18,17 +18,23 @@
   --color-primary: var(--primary);
   --color-primary-hover: var(--primary-hover);
   --color-primary-foreground: var(--primary-foreground);
+  --color-brand-blue: var(--brand-blue);
+  --color-brand-blue-hover: var(--brand-blue-hover);
+  --color-brand-accent: var(--brand-accent);
   --color-secondary: var(--secondary);
+  --color-secondary-hover: var(--secondary-hover);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-accent-border: var(--accent-border);
   --color-destructive: var(--destructive);
   --color-border: var(--border);
   --color-divider: var(--divider);
   --color-surface-subtle: var(--surface-subtle);
   --color-input: var(--input);
+  --color-input-hover: var(--input-hover);
   --color-ring: var(--ring);
 
   --color-navy: var(--navy);
@@ -43,7 +49,9 @@
   --color-clinical-amber-border: var(--clinical-amber-border);
   --color-clinical-danger: var(--clinical-danger);
   --color-clinical-danger-soft: var(--clinical-danger-soft);
+  --color-clinical-danger-hover: var(--clinical-danger-hover);
   --color-clinical-danger-border: var(--clinical-danger-border);
+
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
@@ -59,77 +67,161 @@
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
 
-  --radius-sm: calc(var(--radius) * 0.75);
-  --radius-md: var(--radius);
-  --radius-lg: calc(var(--radius) * 1.25);
-  --radius-xl: calc(var(--radius) * 1.5);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.2);
+  --radius-2xl: calc(var(--radius) * 1.6);
 }
 
+/*
+ * HealthPulse — Architectural Navy & Clinical Blue Tokens (Inspired by UTHM-Go)
+ * WCAG 2.1 AA/AAA Verified:
+ *   Light --primary (#102A43) on #FFFFFF     => 14.64:1 (AAA)
+ *   Light --foreground (#1F2937) on #FFFFFF  => 14.68:1 (AAA)
+ *   Light --brand-blue (#1976D2) + #FFFFFF   =>  4.60:1 (AA)
+ *   Light --accent (#EAF3FC) + #102A43       => 13.06:1 (AAA)
+ *   Dark  --primary (#64B5F6) on #102A43     =>  6.61:1 (AA)
+ *   Dark  --foreground (#F1F5F9) on #0B1929  => 15.65:1 (AAA)
+ */
 :root {
-  /* Warm Editorial Clinical Palette — Calm Paper, Soft Limestone Rail, Charcoal Ink & Clinical Pine */
-  --background: #FAF9F6;
-  --foreground: #18181B;
-  --card: #FFFFFF;
-  --card-foreground: #18181B;
-  --popover: #FFFFFF;
-  --popover-foreground: #18181B;
+  --background: #ffffff;
+  --foreground: #1f2937;
+  --card: #ffffff;
+  --card-foreground: #1f2937;
+  --popover: #ffffff;
+  --popover-foreground: #1f2937;
 
-  /* Clinical Pine Primary Action (7.85:1 contrast with white) */
-  --primary: #1E5B53;
-  --primary-hover: #174841;
-  --primary-foreground: #FFFFFF;
-  --primary-soft: #EFF6F4;
+  /* Architectural Navy Structural Anchor + Royal Blue Interactive Action */
+  --primary: #102a43;
+  --primary-hover: #1b3b5c;
+  --primary-foreground: #ffffff;
+  --primary-soft: #eaf3fc;
 
-  /* Warm Charcoal Ink Anchor */
-  --navy: #18181B;
-  --navy-hover: #27272A;
-  --navy-foreground: #FFFFFF;
+  --brand-blue: #1976d2;
+  --brand-blue-hover: #1565c0;
+  --brand-accent: #64b5f6;
 
-  /* Warm Limestone & Paper Neutrals */
-  --secondary: #F1EFE9;
-  --secondary-foreground: #18181B;
-  --muted: #F4F3EE;
-  --muted-foreground: #57534E;
-  --accent: #EFF6F4;
-  --accent-foreground: #1E5B53;
+  /* Navy Authority Surface */
+  --navy: #102a43;
+  --navy-hover: #1b3b5c;
+  --navy-foreground: #ffffff;
 
-  /* Quarantined Clinical Safety & Alert (Muted, High-Contrast) */
-  --destructive: #A62626;
-  --destructive-foreground: #FFFFFF;
-  --clinical-emerald: #1B5E3C;
-  --clinical-emerald-soft: #F1F8F4;
-  --clinical-emerald-border: #CBE4D5;
-  --clinical-amber: #8A4B08;
-  --clinical-amber-soft: #FDF8EF;
-  --clinical-amber-border: #EED9B3;
-  --clinical-danger: #8C1D1D;
-  --clinical-danger-soft: #FDF3F3;
-  --clinical-danger-border: #F2C8C8;
+  /* Crisp Ice & Slate Neutrals */
+  --secondary: #eaf3fc;
+  --secondary-hover: #dcebfb;
+  --secondary-foreground: #102a43;
+  --muted: #eaf3fc;
+  --muted-foreground: #4b5563;
+  --accent: #eaf3fc;
+  --accent-foreground: #102a43;
+  --accent-border: #bfdbfe;
 
-  /* Quiet Hairlines & Controls */
-  --border: #E6E3DC;
-  --divider: #EFECE6;
-  --surface-subtle: #F7F6F2;
-  --input: #D6D3CB;
-  --ring: #1E5B53;
-  --radius: 0.5rem;
+  /* Quarantined Clinical Safety & Alert Palette */
+  --destructive: #b91c1c;
+  --destructive-foreground: #ffffff;
+  --clinical-emerald: #15803d;
+  --clinical-emerald-soft: #dcfce7;
+  --clinical-emerald-border: #bbf7d0;
+  --clinical-amber: #b45309;
+  --clinical-amber-soft: #fef3c7;
+  --clinical-amber-border: #fde68a;
+  --clinical-danger: #b91c1c;
+  --clinical-danger-soft: #fee2e2;
+  --clinical-danger-hover: #fecaca;
+  --clinical-danger-border: #fca5a5;
 
-  /* Quiet Limestone Sidebar Rail */
-  --sidebar: #F4F3EE;
-  --sidebar-foreground: #27272A;
-  --sidebar-primary: #1E5B53;
-  --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #EAE8E1;
-  --sidebar-accent-foreground: #18181B;
-  --sidebar-border: #E6E3DC;
-  --sidebar-ring: #1E5B53;
+  /* Architectural Hairlines & Balanced 10px Radius */
+  --border: #d0e2f5;
+  --divider: #e4effa;
+  --surface-subtle: #f5f9fe;
+  --input: #cbd5e1;
+  --input-hover: #94b8dc;
+  --ring: #1976d2;
+  --radius: 0.625rem;
 
-  /* Restrained Clinical Data Visualization Scale */
-  --chart-1: #1E5B53;
-  --chart-2: #3F6B64;
-  --chart-3: #1B5E3C;
-  --chart-4: #B46916;
-  --chart-5: #A62626;
+  /* Deep Architectural Navy Sidebar (UTHM-Go Signature) */
+  --sidebar: #102a43;
+  --sidebar-foreground: #ffffff;
+  --sidebar-primary: #1976d2;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #1b3b5c;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #1e3a5f;
+  --sidebar-ring: #64b5f6;
+
+  /* Clinical Data Visualization Scale */
+  --chart-1: #102a43;
+  --chart-2: #1976d2;
+  --chart-3: #15803d;
+  --chart-4: #b45309;
+  --chart-5: #b91c1c;
+}
+
+.dark {
+  --background: #0b1929;
+  --foreground: #f1f5f9;
+  --card: #102a43;
+  --card-foreground: #f1f5f9;
+  --popover: #102a43;
+  --popover-foreground: #f1f5f9;
+
+  --primary: #64b5f6;
+  --primary-hover: #90caf9;
+  --primary-foreground: #0b1929;
+  --primary-soft: #173554;
+
+  --brand-blue: #2563eb;
+  --brand-blue-hover: #1d4ed8;
+  --brand-accent: #64b5f6;
+
+  --navy: #173554;
+  --navy-hover: #1e4268;
+  --navy-foreground: #f1f5f9;
+
+  --secondary: #132b45;
+  --secondary-hover: #1b3b5c;
+  --secondary-foreground: #f1f5f9;
+  --muted: #132b45;
+  --muted-foreground: #cbd5e1;
+  --accent: #173554;
+  --accent-foreground: #f1f5f9;
+  --accent-border: #27496d;
+
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+  --clinical-emerald: #4ade80;
+  --clinical-emerald-soft: #0f2f1e;
+  --clinical-emerald-border: #166534;
+  --clinical-amber: #fbbf24;
+  --clinical-amber-soft: #352509;
+  --clinical-amber-border: #92400e;
+  --clinical-danger: #fca5a5;
+  --clinical-danger-soft: #3b1219;
+  --clinical-danger-hover: #4c1620;
+  --clinical-danger-border: #7f1d1d;
+
+  --border: #1e3a5f;
+  --divider: #193252;
+  --surface-subtle: #0e2238;
+  --input: #27496d;
+  --input-hover: #3b6794;
+  --ring: #64b5f6;
+
+  --sidebar: #081320;
+  --sidebar-foreground: #f1f5f9;
+  --sidebar-primary: #1976d2;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #132b45;
+  --sidebar-accent-foreground: #f1f5f9;
+  --sidebar-border: #1e3a5f;
+  --sidebar-ring: #64b5f6;
+
+  --chart-1: #64b5f6;
+  --chart-2: #3b82f6;
+  --chart-3: #4ade80;
+  --chart-4: #fbbf24;
+  --chart-5: #f87171;
 }
 
 @layer base {
@@ -140,7 +232,6 @@
   html {
     font-family: var(--font-sans);
     scroll-behavior: smooth;
-    color-scheme: light;
     overflow-x: clip;
   }
 
@@ -148,27 +239,26 @@
     @apply bg-background text-foreground antialiased;
     font-size: 14px;
     line-height: 1.55;
-    caret-color: var(--primary);
+    caret-color: var(--ring);
     overflow-x: clip;
   }
 
   ::selection {
-    background-color: #D7ECE7;
-    color: var(--navy);
+    background-color: var(--accent);
+    color: var(--accent-foreground);
   }
 
   a {
     text-underline-offset: 4px;
   }
 
-  /* Subtle themed scrollbars */
   ::-webkit-scrollbar {
     width: 8px;
     height: 8px;
   }
 
   ::-webkit-scrollbar-track {
-    background: var(--muted);
+    background: var(--surface-subtle);
   }
 
   ::-webkit-scrollbar-thumb {
@@ -177,7 +267,7 @@
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background: #A8A29E;
+    background: var(--input-hover);
   }
 }
 
@@ -211,7 +301,7 @@
 @keyframes clinical-view-enter {
   from {
     opacity: 0;
-    transform: translateY(4px);
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
@@ -220,12 +310,17 @@
 }
 
 .clinical-view-enter {
-  animation: clinical-view-enter 160ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: clinical-view-enter 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
   .clinical-wave-bar {
     animation: none;
@@ -244,7 +339,7 @@
   body {
     background: #ffffff !important;
     background-image: none !important;
-    color: #18181B !important;
+    color: #102a43 !important;
   }
 
   aside,
@@ -267,8 +362,9 @@
 
   .print-slip-card {
     break-inside: avoid;
-    border: 1px solid #18181B !important;
+    border: 1px solid #102a43 !important;
     background: #ffffff !important;
+    color: #102a43 !important;
     box-shadow: none !important;
   }
 }

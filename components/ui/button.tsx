@@ -10,23 +10,23 @@ const buttonVariants = cva(
         default:
           "bg-primary font-medium text-primary-foreground hover:bg-primary-hover",
         clinical:
-          "bg-primary font-medium text-primary-foreground hover:bg-primary-hover",
+          "bg-brand-blue font-semibold text-white shadow-xs hover:bg-brand-blue-hover",
         navy:
           "bg-navy font-medium text-navy-foreground hover:bg-navy-hover",
         outline:
-          "border-input bg-card font-medium text-foreground hover:border-[#BEB9AF] hover:bg-surface-subtle",
+          "border-input bg-card font-medium text-foreground hover:border-input-hover hover:bg-surface-subtle",
         subtle:
-          "border-border bg-secondary font-medium text-foreground hover:bg-[#E7E4DC]",
+          "border-border bg-secondary font-medium text-secondary-foreground hover:bg-secondary-hover",
         secondary:
-          "bg-secondary font-medium text-secondary-foreground hover:bg-[#E7E4DC]",
+          "bg-secondary font-medium text-secondary-foreground hover:bg-secondary-hover",
         ghost:
           "font-medium text-muted-foreground hover:bg-secondary/80 hover:text-foreground",
         destructive:
-          "bg-destructive font-medium text-white hover:bg-clinical-danger",
+          "bg-destructive font-medium text-white hover:bg-destructive/90",
         "danger-outline":
-          "border-clinical-danger-border bg-card font-medium text-destructive hover:bg-clinical-danger-soft",
+          "border-clinical-danger-border bg-card font-medium text-clinical-danger hover:bg-clinical-danger-soft",
         emergency:
-          "border-clinical-danger bg-destructive font-semibold text-white hover:bg-clinical-danger",
+          "border-clinical-danger-border bg-destructive font-semibold text-white hover:bg-destructive/90",
         link: "font-medium text-primary underline-offset-4 hover:underline",
       },
       size: {

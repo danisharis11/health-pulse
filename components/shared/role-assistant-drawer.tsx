@@ -189,7 +189,6 @@ export function RoleAssistantDrawer({
   onOpenPdpa?: () => void
 }) {
   const {
-    currentUser,
     state,
     clinicSettings,
     activeRole,
@@ -204,6 +203,7 @@ export function RoleAssistantDrawer({
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null)
   const [copiedId, setCopiedId] = React.useState<string | null>(null)
   const endRef = React.useRef<HTMLDivElement | null>(null)
+  const msgSeqRef = React.useRef(0)
 
   const activePatient = state.patients.find(
     (p) => p.patient_id === activePatientId
@@ -212,12 +212,6 @@ export function RoleAssistantDrawer({
     activeRole === "PATIENT" &&
     Boolean(activePatient) &&
     !activePatient?.consent_triage_ai
-
-  React.useEffect(() => {
-    setMessages([])
-    setInput("")
-    setErrorMsg(null)
-  }, [currentUser?.userId, activeRole])
 
   React.useEffect(() => {
     const prefersReduced =
@@ -233,8 +227,9 @@ export function RoleAssistantDrawer({
     const text = rawText.trim()
     if (!text || loading) return
 
+    msgSeqRef.current += 1
     const userEntry: ChatEntry = {
-      id: `u-${Date.now()}`,
+      id: `u-${msgSeqRef.current}`,
       role: "user",
       content: text,
     }

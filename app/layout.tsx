@@ -1,15 +1,15 @@
 import type { Metadata, Viewport } from "next"
-import { JetBrains_Mono, Public_Sans } from "next/font/google"
+import { Geist, JetBrains_Mono } from "next/font/google"
 import { Toaster } from "sonner"
 
 import "./globals.css"
+import { ThemeProvider } from "@/components/theme-provider"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
 
-const publicSans = Public_Sans({
+const fontSans = Geist({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-public-sans",
+  variable: "--font-geist-sans",
   display: "swap",
 })
 
@@ -24,6 +24,10 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#102A43" },
+    { media: "(prefers-color-scheme: dark)", color: "#0B1929" },
+  ],
 }
 
 export const metadata: Metadata = {
@@ -41,33 +45,32 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={cn(
-        "light antialiased",
-        publicSans.variable,
-        jetbrainsMono.variable
-      )}
+      className={cn("antialiased", fontSans.variable, jetbrainsMono.variable)}
     >
-      <body className="min-h-screen bg-background font-sans text-sm leading-6 text-foreground">
-        <TooltipProvider delay={200}>
-          {children}
-          <Toaster
-            position="top-right"
-            offset={68}
-            duration={3000}
-            visibleToasts={2}
-            toastOptions={{
-              style: {
-                background: "var(--card)",
-                border: "1px solid var(--border)",
-                color: "var(--foreground)",
-                borderRadius: "8px",
-                fontSize: "13.5px",
-                maxWidth: "380px",
-                boxShadow: "0 10px 24px -8px rgba(24, 24, 27, 0.12)",
-              },
-            }}
-          />
-        </TooltipProvider>
+      <body className="min-h-dvh bg-background font-sans text-sm leading-6 text-foreground">
+        <ThemeProvider defaultTheme="light" enableSystem={false}>
+          <TooltipProvider delay={200}>
+            {children}
+            <Toaster
+              position="top-right"
+              offset={68}
+              duration={3000}
+              visibleToasts={2}
+              closeButton
+              toastOptions={{
+                style: {
+                  background: "var(--card)",
+                  border: "1px solid var(--border)",
+                  color: "var(--foreground)",
+                  borderRadius: "10px",
+                  fontSize: "13.5px",
+                  maxWidth: "380px",
+                  boxShadow: "0 10px 24px -8px rgba(7, 19, 34, 0.18)",
+                },
+              }}
+            />
+          </TooltipProvider>
+        </ThemeProvider>
       </body>
     </html>
   )

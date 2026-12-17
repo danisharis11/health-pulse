@@ -88,7 +88,7 @@ export function PatientRecordsView() {
     state.branches.find((b) => b.branch_id === id)?.name || id
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       {/* Official Clinic Letterhead & Allergy Alert Strip (Print-Only Output) */}
       {activePatient && (
         <div className="hidden rounded-lg border border-foreground bg-card p-4 print:block print:bg-white">
@@ -152,7 +152,7 @@ export function PatientRecordsView() {
       {/* Page Header */}
       <div className="no-print flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-[22px] leading-tight font-semibold tracking-[-0.025em] text-balance text-foreground">
+          <h1 className="text-[22px] leading-tight font-bold tracking-tight text-balance text-primary">
             Health records
           </h1>
           <p className="mt-1 text-sm text-pretty text-muted-foreground">
@@ -215,7 +215,7 @@ export function PatientRecordsView() {
       )}
 
       {/* Unified Split-Pane Record Sheet */}
-      <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-border bg-card lg:grid-cols-12 lg:divide-x lg:divide-divider print:grid-cols-1 print:divide-x-0">
+      <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-border bg-card shadow-xs lg:grid-cols-12 lg:divide-x lg:divide-divider print:grid-cols-1 print:divide-x-0">
         {/* Visit History */}
         <section className="min-w-0 p-4 sm:p-6 lg:col-span-7 print:col-span-1">
           <div className="border-b border-divider pb-3.5">

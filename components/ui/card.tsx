@@ -28,8 +28,9 @@ function Card({
       data-slot="card"
       data-size={size}
       className={cn(
-        "group/card flex min-w-0 flex-col gap-3.5 overflow-hidden rounded-xl border bg-card py-(--card-spacing) text-sm text-card-foreground transition-[border-color] duration-150 [--card-spacing:--spacing(5)] has-data-[slot=card-footer]:pb-0 has-[>img:first-child]:pt-0 data-[size=sm]:[--card-spacing:--spacing(4)]",
-        interactive && "cursor-pointer hover:border-[#BEB9AF]",
+        "group/card flex min-w-0 flex-col gap-3.5 overflow-hidden rounded-xl border bg-card py-(--card-spacing) text-sm text-card-foreground shadow-xs transition-[border-color,box-shadow,transform] duration-200 [--card-spacing:--spacing(5)] has-data-[slot=card-footer]:pb-0 has-[>img:first-child]:pt-0 data-[size=sm]:[--card-spacing:--spacing(4)]",
+        interactive &&
+          "cursor-pointer hover:-translate-y-0.5 hover:border-brand-blue hover:shadow-md motion-reduce:hover:translate-y-0",
         accentBorder,
         className
       )}

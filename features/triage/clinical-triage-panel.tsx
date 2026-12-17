@@ -161,16 +161,6 @@ export function ClinicalTriagePanel({
   const [lastScreenedKey, setLastScreenedKey] = React.useState("")
   const resultPaneRef = React.useRef<HTMLElement | null>(null)
 
-  // Restore saved draft when switching active patient (F8)
-  React.useEffect(() => {
-    const saved = loadTriageDraft(patient.patient_id)
-    setSelectedChips(saved?.chips ?? [])
-    setSymptoms(saved?.symptoms ?? "")
-    setDurationLabel(saved?.durationLabel ?? "1-2 days")
-    setAgeBand(saved?.ageBand ?? ageToBand(patient.age))
-    setFormError(null)
-  }, [patient.patient_id, patient.age])
-
   // Persist draft in sessionStorage so navigating to Records never wipes input (F8)
   React.useEffect(() => {
     if (typeof window === "undefined") return
@@ -339,14 +329,14 @@ export function ClinicalTriagePanel({
 
   return (
     <div
-      className={`overflow-hidden rounded-xl border bg-card lg:grid lg:grid-cols-12 lg:divide-x lg:divide-divider ${
+      className={`overflow-hidden rounded-xl border bg-card shadow-xs lg:grid lg:grid-cols-12 lg:divide-x lg:divide-divider ${
         isActiveEmergency
           ? "border-clinical-danger-border"
           : "border-border"
       }`}
     >
       {/* LEFT PANE: Compact Patient-Authentic Symptom Intake (Fits Above 1280x800 Fold — F6) */}
-      <section className="flex flex-col justify-between gap-4 p-4 sm:p-5 lg:col-span-7">
+      <section className="flex flex-col justify-between gap-4 p-5 sm:p-6 lg:col-span-7">
         <div className="space-y-3.5">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
@@ -566,7 +556,7 @@ export function ClinicalTriagePanel({
       {/* RIGHT PANE: Care Recommendation (Dated, Source-Attributed, Stale-Dimmed on Edit — F5) */}
       <section
         ref={resultPaneRef}
-        className="flex scroll-mt-28 flex-col justify-between gap-4 border-t border-divider bg-surface-subtle/60 p-4 sm:p-5 lg:col-span-5 lg:border-t-0"
+        className="flex scroll-mt-28 flex-col justify-between gap-4 border-t border-divider bg-surface-subtle/75 p-5 sm:p-6 lg:col-span-5 lg:border-t-0"
       >
         {submitting ? (
           <div className="space-y-4 py-1" role="status" aria-live="polite">
@@ -648,7 +638,7 @@ export function ClinicalTriagePanel({
             <div className="flex flex-wrap items-center gap-2.5 pt-2">
               <a
                 href="tel:999"
-                className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-md bg-destructive px-4 text-sm font-medium text-white transition-colors hover:bg-clinical-danger focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:min-h-10"
+                className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-md bg-destructive px-4 text-sm font-semibold text-white transition-colors hover:bg-destructive/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:min-h-10"
               >
                 <PhoneCallIcon className="size-4" weight="fill" />
                 Call 999 now
@@ -715,7 +705,7 @@ export function ClinicalTriagePanel({
                     latestAssessment.urgency_level === "HIGH"
                       ? "bg-destructive"
                       : latestAssessment.urgency_level === "MODERATE"
-                        ? "bg-[#B46916]"
+                        ? "bg-clinical-amber"
                         : "bg-clinical-emerald"
                   }`}
                 />

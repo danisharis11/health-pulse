@@ -347,8 +347,9 @@ export function DoctorWorkspaceView() {
 
   // Auto-select incoming live booking if doctor opened workspace with an empty queue
   React.useEffect(() => {
-    if (!selectedApptId && selectedAppt?.appointment_id) {
-      setSelectedApptId(selectedAppt.appointment_id)
+    const nextId = selectedAppt?.appointment_id
+    if (!selectedApptId && nextId) {
+      queueMicrotask(() => setSelectedApptId(nextId))
     }
   }, [selectedApptId, selectedAppt?.appointment_id])
 
@@ -390,16 +391,18 @@ export function DoctorWorkspaceView() {
         draftsByApptRef.current = parsed
         const saved = selectedApptId ? parsed[selectedApptId] : undefined
         if (saved) {
-          setBp(saved.bp)
-          setHr(saved.hr)
-          setTemp(saved.temp)
-          setSpo2(saved.spo2)
-          setIcd10Code(saved.icd10Code)
-          setClinicalNotes(saved.clinicalNotes)
-          setSummaryForPatient(saved.summaryForPatient)
-          setSelectedMedName(saved.selectedMedName)
-          setDraftItems(saved.draftItems)
-          setRecordedOverrideReason(saved.recordedOverrideReason ?? null)
+          queueMicrotask(() => {
+            setBp(saved.bp)
+            setHr(saved.hr)
+            setTemp(saved.temp)
+            setSpo2(saved.spo2)
+            setIcd10Code(saved.icd10Code)
+            setClinicalNotes(saved.clinicalNotes)
+            setSummaryForPatient(saved.summaryForPatient)
+            setSelectedMedName(saved.selectedMedName)
+            setDraftItems(saved.draftItems)
+            setRecordedOverrideReason(saved.recordedOverrideReason ?? null)
+          })
         }
       }
     } catch {
@@ -461,7 +464,7 @@ export function DoctorWorkspaceView() {
   // F12: Clear stale recordedOverrideReason automatically if all conflicting medications were removed
   React.useEffect(() => {
     if (activeAllergyConflicts.length === 0 && recordedOverrideReason) {
-      setRecordedOverrideReason(null)
+      queueMicrotask(() => setRecordedOverrideReason(null))
     }
   }, [activeAllergyConflicts.length, recordedOverrideReason])
 
@@ -1014,7 +1017,7 @@ export function DoctorWorkspaceView() {
       />
 
       {/* 3. UNIFIED SPLIT-PANE CLINICAL WORKSPACE */}
-      <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-border bg-card xl:grid-cols-12 xl:divide-x xl:divide-divider">
+      <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-border bg-card shadow-xs xl:grid-cols-12 xl:divide-x xl:divide-divider">
         {/* LEFT PANE (col-span-5): Consult & Triage | History & BP Trend */}
         <div className="xl:col-span-5">
           <Tabs
@@ -1409,8 +1412,8 @@ export function DoctorWorkspaceView() {
                         y1={ref140Y}
                         x2={w - padX}
                         y2={ref140Y}
-                        stroke="#8A4B08"
-                        strokeOpacity="0.45"
+                        stroke="var(--clinical-amber)"
+                        strokeOpacity="0.5"
                         strokeDasharray="3 3"
                         strokeWidth="1"
                       />
@@ -1418,20 +1421,20 @@ export function DoctorWorkspaceView() {
                         x={w - padX + 5}
                         y={ref140Y + 4}
                         fontSize="11"
-                        fill="#8A4B08"
+                        fill="var(--clinical-amber)"
                       >
                         140
                       </text>
                       <polyline
                         fill="none"
-                        stroke="#78716C"
+                        stroke="var(--muted-foreground)"
                         strokeWidth="1.5"
                         strokeDasharray="2 2"
                         points={diaPath}
                       />
                       <polyline
                         fill="none"
-                        stroke="#1E5B53"
+                        stroke="var(--brand-blue)"
                         strokeWidth="2"
                         strokeLinejoin="round"
                         strokeLinecap="round"
@@ -1447,16 +1450,20 @@ export function DoctorWorkspaceView() {
                               cx={x}
                               cy={yDia}
                               r="2.5"
-                              fill="#FFFFFF"
-                              stroke="#78716C"
+                              fill="var(--card)"
+                              stroke="var(--muted-foreground)"
                               strokeWidth="1.5"
                             />
                             <circle
                               cx={x}
                               cy={ySys}
                               r="3.5"
-                              fill={p.sys >= 140 ? "#8A4B08" : "#1E5B53"}
-                              stroke="#FFFFFF"
+                              fill={
+                                p.sys >= 140
+                                  ? "var(--clinical-amber)"
+                                  : "var(--brand-blue)"
+                              }
+                              stroke="var(--card)"
                               strokeWidth="1.5"
                             />
                             <text
@@ -1464,7 +1471,7 @@ export function DoctorWorkspaceView() {
                               y={h + 14}
                               textAnchor="middle"
                               fontSize="11"
-                              fill="#57534E"
+                              fill="var(--muted-foreground)"
                             >
                               <tspan x={x} dy="0">
                                 {p.label}

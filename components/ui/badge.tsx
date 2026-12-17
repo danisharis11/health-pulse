@@ -23,10 +23,10 @@ const badgeVariants = cva(
           "border-clinical-emerald-border bg-clinical-emerald-soft text-clinical-emerald",
         pending:
           "border-clinical-amber-border bg-clinical-amber-soft text-clinical-amber",
-        verified: "border-[#C7DFDA] bg-accent text-primary",
+        verified: "border-accent-border bg-accent text-accent-foreground",
         "pii-safe":
           "border-clinical-emerald-border bg-clinical-emerald-soft text-clinical-emerald",
-        "live-groq": "border-[#C7DFDA] bg-accent text-primary",
+        "live-groq": "border-accent-border bg-accent text-accent-foreground",
         "local-fallback": "border-border bg-muted text-muted-foreground",
       },
     },

@@ -148,7 +148,7 @@ export function AdminDashboardView() {
       fullLabel: "Low (Routine)",
       count: filteredTriageAssessments.filter((t) => t.urgency_level === "LOW")
         .length,
-      color: "#1B5E3C",
+      color: "var(--clinical-emerald)",
     },
     {
       label: "Moderate",
@@ -156,14 +156,14 @@ export function AdminDashboardView() {
       count: filteredTriageAssessments.filter(
         (t) => t.urgency_level === "MODERATE"
       ).length,
-      color: "#B46916",
+      color: "var(--clinical-amber)",
     },
     {
       label: "High",
       fullLabel: "High (Priority)",
       count: filteredTriageAssessments.filter((t) => t.urgency_level === "HIGH")
         .length,
-      color: "#B44B1A",
+      color: "var(--brand-blue)",
     },
     {
       label: "999",
@@ -171,7 +171,7 @@ export function AdminDashboardView() {
       count: filteredTriageAssessments.filter(
         (t) => t.urgency_level === "EMERGENCY"
       ).length,
-      color: "#A62626",
+      color: "var(--destructive)",
     },
   ]
 
@@ -337,11 +337,11 @@ export function AdminDashboardView() {
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-5">
       {/* 1. SINGLE-ROW EXECUTIVE HEADER (Wraps Gracefully on 1024px, Single-Row >= xl) */}
       <div className="flex flex-wrap items-end justify-between gap-3 xl:flex-nowrap">
         <div className="min-w-0">
-          <h1 className="truncate text-[22px] leading-tight font-semibold tracking-[-0.025em] text-foreground">
+          <h1 className="truncate text-[22px] leading-tight font-bold tracking-tight text-primary">
             Branch operations
           </h1>
           <p className="mt-1 text-sm text-pretty text-muted-foreground">
@@ -402,7 +402,7 @@ export function AdminDashboardView() {
       </div>
 
       {/* 2. QUIET HAIRLINE 4-KPI LEDGER STRIP (F19: Clean 2x2 Mobile & 4-Up Desktop Borders) */}
-      <div className="grid grid-cols-2 overflow-hidden rounded-xl border border-border bg-card [&>*]:min-w-0 [&>*]:border-divider [&>*:nth-child(even)]:border-l [&>*:nth-child(n+3)]:border-t lg:grid-cols-4 lg:[&>*]:border-t-0 lg:[&>*:not(:first-child)]:border-l">
+      <div className="grid grid-cols-2 overflow-hidden rounded-xl border border-border bg-card shadow-xs [&>*]:min-w-0 [&>*]:border-divider [&>*:nth-child(even)]:border-l [&>*:nth-child(n+3)]:border-t lg:grid-cols-4 lg:[&>*]:border-t-0 lg:[&>*:not(:first-child)]:border-l">
         <div className="px-3 py-3 sm:px-4 sm:py-3.5">
           <p className="text-xs font-medium text-muted-foreground">
             Registered patients
@@ -472,7 +472,7 @@ export function AdminDashboardView() {
       </div>
 
       {/* 3. UNIFIED MIDDLE SPLIT-PANE (xl:1280px Split Prevents Cramped Doctor Table at 1024px) */}
-      <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-border bg-card xl:grid-cols-12 xl:divide-x xl:divide-divider">
+      <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-border bg-card shadow-xs xl:grid-cols-12 xl:divide-x xl:divide-divider">
         <div className="flex min-w-0 flex-col xl:col-span-6">
           <div className="flex items-center justify-between gap-2 border-b border-divider px-4 py-3.5 sm:px-5">
             <h2 className="text-[15px] font-semibold text-foreground">

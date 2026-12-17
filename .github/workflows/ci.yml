@@ -49,6 +49,9 @@ jobs:
       - name: TypeScript typecheck
         run: npm run typecheck
 
+      - name: Clinical safety unit tests
+        run: npm test
+
       - name: Production build verification (Next.js)
         env:
           NEXT_PUBLIC_APP_ENV: ci

@@ -1,14 +1,20 @@
 import path from "node:path"
+import { fileURLToPath } from "node:url"
 import { loadEnvConfig } from "@next/env"
 import type { NextConfig } from "next"
 
+const PROJECT_DIR = path.dirname(fileURLToPath(import.meta.url))
+
 // Support local monorepo layouts where `.env.local` sits one folder above `health-pulse/`
 if (!process.env.VERCEL && !process.env.GROQ_API1 && !process.env.GROQ_API_KEY) {
-  loadEnvConfig(path.resolve(process.cwd(), ".."))
+  loadEnvConfig(path.resolve(PROJECT_DIR, ".."))
 }
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  turbopack: {
+    root: PROJECT_DIR,
+  },
   async headers() {
     return [
       {

@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import dynamic from "next/dynamic"
+import { useTheme } from "next-themes"
 import { Menu } from "@base-ui/react/menu"
 import {
   ArrowCounterClockwiseIcon,
@@ -17,6 +18,7 @@ import {
   ListIcon,
   MagnifyingGlassIcon,
   MapPinIcon,
+  MoonIcon,
   PhoneCallIcon,
   PillIcon,
   QuestionIcon,
@@ -24,11 +26,13 @@ import {
   ShieldWarningIcon,
   SignOutIcon,
   StethoscopeIcon,
+  SunIcon,
   UserPlusIcon,
 } from "@phosphor-icons/react"
 import { cn } from "cn"
 
 import { AuthLandingView } from "@/components/auth/auth-landing-view"
+import { MotionReveal } from "@/components/shared/motion-reveal"
 import { Button } from "@/components/ui/button"
 import {
   Command,
@@ -154,6 +158,7 @@ const ROLE_LABELS: Record<UserRole, string> = {
 }
 
 export function HealthPulseShell() {
+  const { resolvedTheme, setTheme } = useTheme()
   const {
     currentUser,
     signedInAccounts,
@@ -399,7 +404,7 @@ export function HealthPulseShell() {
   const renderAccountPopup = () => (
     <Menu.Popup
       aria-label="Account and workspace switcher"
-      className="w-72 space-y-1 rounded-lg border border-border bg-card p-1.5 shadow-[0_10px_28px_-8px_rgba(24,24,27,0.14)] outline-none"
+      className="w-72 space-y-1 rounded-xl border border-border bg-popover p-1.5 shadow-[0_12px_32px_-8px_rgba(7,19,34,0.22)] outline-none"
     >
       <div className="flex items-center gap-2.5 px-2 py-1.5">
         <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-semibold text-primary">
@@ -426,7 +431,7 @@ export function HealthPulseShell() {
         <>
           <Menu.Separator className="my-1 h-px bg-divider" />
           <Menu.Group className="space-y-0.5">
-            <p className="px-2 py-1 text-[11px] font-medium text-muted-foreground">
+            <p className="px-2 py-1 text-xs font-medium text-muted-foreground">
               Switch signed-in account
             </p>
             {otherSignedInAccounts.map((acct) => {
@@ -443,7 +448,7 @@ export function HealthPulseShell() {
                   onClick={() => void switchAccount(acct.userId)}
                   className="flex min-h-10 w-full cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-left transition-colors outline-none data-[highlighted]:bg-surface-subtle disabled:opacity-60 sm:min-h-9"
                 >
-                  <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-secondary text-[11px] font-semibold text-foreground">
+                  <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold text-secondary-foreground">
                     {getPersonInitials(acct.fullName)}
                   </span>
                   <div className="min-w-0 flex-1">
@@ -516,25 +521,25 @@ export function HealthPulseShell() {
         isMobileDrawer && "pb-[max(1rem,env(safe-area-inset-bottom))]"
       )}
     >
-      {/* Top: Brand + Quick Search + Primary Navigation */}
+      {/* Top: Deep Navy Architectural Brand Header + Quick Search + Primary Navigation */}
       <div className="space-y-4 overflow-y-auto">
-        <div className="flex items-center justify-between gap-2 px-2">
+        <div className="flex items-center justify-between gap-2 border-b border-sidebar-border px-2 pb-3.5">
           <button
             type="button"
             onClick={() => {
               setActiveSection(visibleNav[0].id)
               if (isMobileDrawer) setMobileNavOpen(false)
             }}
-            className="flex min-w-0 cursor-pointer items-center gap-2.5 rounded-md py-0.5 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            className="flex min-w-0 cursor-pointer items-center gap-2.5 rounded-md py-0.5 text-left focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none"
           >
-            <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-              <HeartbeatIcon className="size-4" weight="bold" />
+            <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#64B5F6] text-[#102A43] shadow-xs">
+              <HeartbeatIcon className="size-4.5" weight="bold" />
             </div>
             <div className="min-w-0">
-              <div className="text-[14.5px] leading-tight font-semibold tracking-[-0.02em] text-foreground">
+              <div className="text-[15px] leading-tight font-bold tracking-tight text-white">
                 HealthPulse
               </div>
-              <div className="truncate text-xs text-muted-foreground">
+              <div className="truncate text-xs font-medium text-[#64B5F6]">
                 Harmoni Care
               </div>
             </div>
@@ -550,20 +555,20 @@ export function HealthPulseShell() {
                 if (isMobileDrawer) setMobileNavOpen(false)
               }}
               aria-label="Quick search (Ctrl K)"
-              className="flex h-9 w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-border bg-card px-2.5 text-xs text-muted-foreground transition-colors hover:border-input hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              className="flex h-9 w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-white/15 bg-white/[0.06] px-2.5 text-xs text-white/80 transition-colors hover:border-[#64B5F6]/50 hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none"
             >
               <span className="flex items-center gap-2 truncate">
-                <MagnifyingGlassIcon className="size-3.5 shrink-0" />
+                <MagnifyingGlassIcon className="size-3.5 shrink-0 text-[#64B5F6]" />
                 <span className="truncate">Quick search</span>
               </span>
-              <kbd className="clinical-code rounded border border-border bg-surface-subtle px-1.5 py-0.5 text-xs text-muted-foreground">
+              <kbd className="clinical-code rounded border border-white/15 bg-white/10 px-1.5 py-0.5 text-xs text-white/90">
                 Ctrl K
               </kbd>
             </button>
           </div>
         )}
 
-        <nav aria-label="Primary navigation" className="space-y-0.5">
+        <nav aria-label="Primary navigation" className="space-y-1">
           {visibleNav.map((item) => {
             const active = activeSection === item.id
             return (
@@ -576,17 +581,17 @@ export function HealthPulseShell() {
                   if (isMobileDrawer) setMobileNavOpen(false)
                 }}
                 className={cn(
-                  "flex min-h-11 w-full cursor-pointer items-center justify-between gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13.5px] transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-9",
+                  "flex min-h-11 w-full cursor-pointer items-center justify-between gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13.5px] transition-colors focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none sm:min-h-9.5",
                   active
-                    ? "border border-border bg-card font-medium text-foreground shadow-[0_1px_2px_rgba(24,24,27,0.04)]"
-                    : "border border-transparent font-normal text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
+                    ? "bg-sidebar-primary font-semibold text-sidebar-primary-foreground shadow-xs"
+                    : "font-medium text-white/80 hover:bg-sidebar-accent hover:text-white"
                 )}
               >
                 <span className="flex min-w-0 items-center gap-2.5">
                   <span
                     className={cn(
                       "shrink-0",
-                      active ? "text-primary" : "text-muted-foreground"
+                      active ? "text-white" : "text-[#64B5F6]"
                     )}
                   >
                     {item.icon}
@@ -594,7 +599,14 @@ export function HealthPulseShell() {
                   <span className="truncate">{item.label}</span>
                 </span>
                 {item.count !== undefined && item.count > 0 && (
-                  <span className="clinical-code text-xs text-muted-foreground">
+                  <span
+                    className={cn(
+                      "clinical-code rounded-full px-1.5 py-0.5 text-xs font-semibold",
+                      active
+                        ? "bg-white/20 text-white"
+                        : "bg-white/10 text-[#64B5F6]"
+                    )}
+                  >
                     {item.count}
                   </span>
                 )}
@@ -603,14 +615,14 @@ export function HealthPulseShell() {
           })}
 
           <div className="pt-3">
-            <div className="mb-2 border-t border-border" />
+            <div className="mb-2.5 border-t border-sidebar-border" />
             <button
               type="button"
               onClick={() => {
                 openAssistantDrawer()
                 if (isMobileDrawer) setMobileNavOpen(false)
               }}
-              className="flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13.5px] font-medium text-primary transition-colors hover:bg-accent/70 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-9"
+              className="flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13.5px] font-medium text-[#64B5F6] transition-colors hover:bg-sidebar-accent hover:text-white focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none sm:min-h-9"
             >
               <ChatTeardropTextIcon className="size-4 shrink-0" weight="bold" />
               <span className="truncate">{assistantMeta.name}</span>
@@ -622,9 +634,9 @@ export function HealthPulseShell() {
                   openPdpaDialog()
                   if (isMobileDrawer) setMobileNavOpen(false)
                 }}
-                className="flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13.5px] font-normal text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-9"
+                className="flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13.5px] font-normal text-white/80 transition-colors hover:bg-sidebar-accent hover:text-white focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none sm:min-h-9"
               >
-                <ShieldCheckIcon className="size-4 shrink-0" />
+                <ShieldCheckIcon className="size-4 shrink-0 text-[#4ADE80]" />
                 <span className="truncate">Privacy &amp; consent</span>
               </button>
             )}
@@ -634,16 +646,16 @@ export function HealthPulseShell() {
                 setHelpOpen(true)
                 if (isMobileDrawer) setMobileNavOpen(false)
               }}
-              className="flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13.5px] font-normal text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-9"
+              className="flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13.5px] font-normal text-white/80 transition-colors hover:bg-sidebar-accent hover:text-white focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none sm:min-h-9"
             >
               {activeRole === "PATIENT" ? (
                 <>
-                  <QuestionIcon className="size-4 shrink-0" />
+                  <QuestionIcon className="size-4 shrink-0 text-white/70" />
                   <span className="truncate">Clinic locations &amp; help</span>
                 </>
               ) : (
                 <>
-                  <MapPinIcon className="size-4 shrink-0" />
+                  <MapPinIcon className="size-4 shrink-0 text-white/70" />
                   <span className="truncate">Branch directory</span>
                 </>
               )}
@@ -653,24 +665,24 @@ export function HealthPulseShell() {
       </div>
 
       {/* Bottom: Signed-in Identity + Quick Multi-Account Switcher + Sign Out */}
-      <div className="space-y-1.5 border-t border-border pt-3">
+      <div className="space-y-2 border-t border-sidebar-border pt-3.5">
         <div className="flex items-center gap-2.5 rounded-lg px-2 py-1">
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold text-foreground">
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#64B5F6]/20 text-xs font-bold text-[#64B5F6]">
             {displayInitials}
           </span>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-[13px] font-medium text-foreground">
+            <p className="truncate text-[13px] font-semibold text-white">
               {displayUserName}
             </p>
-            <p className="truncate text-xs text-muted-foreground">
+            <p className="truncate text-xs text-[#64B5F6]">
               {roleName} · {displayBranchShort}
             </p>
           </div>
         </div>
 
         {hasMultipleAccounts && (
-          <div className="space-y-0.5 rounded-lg border border-border bg-card/70 p-1">
-            <p className="px-2 pt-0.5 pb-1 text-[11px] font-medium text-muted-foreground">
+          <div className="space-y-0.5 rounded-lg border border-white/15 bg-white/[0.05] p-1.5">
+            <p className="px-2 pt-0.5 pb-1 text-xs font-medium text-white/70">
               Quick switch ({signedInAccounts.length})
             </p>
             {otherSignedInAccounts.map((acct) => {
@@ -684,12 +696,12 @@ export function HealthPulseShell() {
                     if (isMobileDrawer) setMobileNavOpen(false)
                     void switchAccount(acct.userId)
                   }}
-                  className="flex min-h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1 text-left text-xs transition-colors hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60 sm:min-h-8"
+                  className="flex min-h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1 text-left text-xs transition-colors hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none disabled:opacity-60 sm:min-h-8"
                 >
-                  <span className="min-w-0 truncate font-medium text-foreground">
+                  <span className="min-w-0 truncate font-medium text-white">
                     {isSwitching ? "Switching..." : ROLE_LABELS[acct.role]}
                   </span>
-                  <span className="truncate text-[11px] text-muted-foreground">
+                  <span className="truncate text-xs text-[#64B5F6]">
                     {acct.role === "PATIENT"
                       ? acct.fullName.split(" ")[0]
                       : formatShortName(acct.fullName)}
@@ -700,14 +712,14 @@ export function HealthPulseShell() {
           </div>
         )}
 
-        <div className="space-y-0.5">
+        <div className="space-y-1.5">
           <button
             type="button"
             onClick={() => {
               if (isMobileDrawer) setMobileNavOpen(false)
               openAddAccountDialog()
             }}
-            className="flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] font-medium text-primary transition-colors hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-8.5"
+            className="flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] font-medium text-[#64B5F6] transition-colors hover:bg-sidebar-accent hover:text-white focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none sm:min-h-8.5"
           >
             <UserPlusIcon className="size-4 shrink-0" />
             <span className="truncate">Add account</span>
@@ -718,7 +730,7 @@ export function HealthPulseShell() {
               if (isMobileDrawer) setMobileNavOpen(false)
               void signOut("current")
             }}
-            className="flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] font-medium text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-8.5"
+            className="flex min-h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-white/25 bg-transparent px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none sm:min-h-9"
           >
             <SignOutIcon className="size-4 shrink-0" />
             <span className="truncate">
@@ -731,7 +743,7 @@ export function HealthPulseShell() {
   )
 
   return (
-    <div className="flex min-h-screen bg-background text-foreground">
+    <div className="flex min-h-dvh bg-muted/35 text-foreground dark:bg-background">
       <a
         href="#main-workspace"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-navy focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-navy-foreground focus:ring-2 focus:ring-ring focus:outline-none"
@@ -739,8 +751,8 @@ export function HealthPulseShell() {
         Skip to main content
       </a>
 
-      {/* DESKTOP QUIET LIMESTONE SIDEBAR (236px) */}
-      <aside className="no-print hidden border-r border-border lg:sticky lg:top-0 lg:block lg:h-screen lg:w-[236px] lg:shrink-0">
+      {/* DESKTOP ARCHITECTURAL NAVY SIDEBAR (248px — UTHM-Go Signature) */}
+      <aside className="no-print hidden border-r border-sidebar-border lg:sticky lg:top-0 lg:block lg:h-screen lg:w-[248px] lg:shrink-0">
         {renderRailContent(false)}
       </aside>
 
@@ -749,7 +761,7 @@ export function HealthPulseShell() {
         <SheetContent
           side="left"
           showCloseButton={true}
-          className="h-dvh w-[280px] border-r border-border bg-sidebar p-0"
+          className="h-dvh w-[280px] border-r border-sidebar-border bg-sidebar p-0 text-sidebar-foreground [&_[data-slot=sheet-close]]:text-white [&_[data-slot=sheet-close]]:hover:bg-white/10"
         >
           <SheetHeader className="sr-only">
             <SheetTitle>HealthPulse Navigation</SheetTitle>
@@ -761,7 +773,7 @@ export function HealthPulseShell() {
       {/* WORKSPACE COLUMN */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* MOBILE / TABLET HEADER (< 1024px) */}
-        <header className="no-print sticky top-0 z-40 flex h-[56px] items-center justify-between gap-1.5 border-b border-border bg-background/95 px-2 backdrop-blur-xs sm:px-4 lg:hidden">
+        <header className="no-print sticky top-0 z-40 flex h-14 items-center justify-between gap-1.5 border-b border-border bg-background/95 px-2 backdrop-blur-xs sm:px-4 lg:hidden">
           <div className="flex shrink-0 items-center gap-1">
             <button
               type="button"
@@ -772,10 +784,10 @@ export function HealthPulseShell() {
               <ListIcon className="size-5" />
             </button>
             <div className="flex shrink-0 items-center gap-1.5">
-              <div className="flex size-6 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
+              <div className="flex size-7 shrink-0 items-center justify-center rounded-md bg-navy text-navy-foreground dark:bg-brand-blue dark:text-white">
                 <HeartbeatIcon className="size-3.5" weight="bold" />
               </div>
-              <span className="text-[14px] font-semibold tracking-[-0.02em] whitespace-nowrap text-foreground">
+              <span className="text-[14px] font-bold tracking-tight whitespace-nowrap text-primary">
                 HealthPulse
               </span>
             </div>
@@ -812,11 +824,24 @@ export function HealthPulseShell() {
                   )}
                 </button>
               )}
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="size-10 shrink-0 cursor-pointer"
+              onClick={() =>
+                setTheme(resolvedTheme === "dark" ? "light" : "dark")
+              }
+              aria-label="Toggle light or dark display theme"
+            >
+              <SunIcon className="hidden size-4 dark:block" />
+              <MoonIcon className="size-4 dark:hidden" />
+            </Button>
             <button
               type="button"
               aria-label={`Open ${assistantMeta.name}`}
               onClick={openAssistantDrawer}
-              className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border bg-card text-xs font-medium text-primary hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-11 sm:w-auto sm:px-2.5"
+              className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border bg-card text-xs font-medium text-primary hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:w-auto sm:px-2.5"
             >
               <ChatTeardropTextIcon className="size-4 shrink-0" weight="bold" />
               <span className="hidden sm:inline">
@@ -826,7 +851,7 @@ export function HealthPulseShell() {
             <Menu.Root>
               <Menu.Trigger
                 aria-label={`Account menu (${roleName})`}
-                className="group hidden min-h-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-2.5 text-xs font-medium text-foreground hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:inline-flex"
+                className="group hidden min-h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-2.5 text-xs font-medium text-foreground hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:inline-flex"
               >
                 <span
                   aria-hidden="true"
@@ -834,7 +859,7 @@ export function HealthPulseShell() {
                 />
                 <span>{roleName}</span>
                 {hasMultipleAccounts && (
-                  <span className="clinical-code text-[11px] text-muted-foreground">
+                  <span className="clinical-code text-xs text-muted-foreground">
                     ({signedInAccounts.length})
                   </span>
                 )}
@@ -888,8 +913,8 @@ export function HealthPulseShell() {
                     className={cn(
                       "inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-1 rounded-lg px-2.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:px-3",
                       active
-                        ? "bg-primary text-primary-foreground"
-                        : "bg-secondary text-muted-foreground hover:text-foreground"
+                        ? "bg-brand-blue font-semibold text-white"
+                        : "bg-secondary text-secondary-foreground hover:bg-secondary-hover"
                     )}
                   >
                     <span>{item.mobileLabel}</span>
@@ -905,10 +930,12 @@ export function HealthPulseShell() {
           </div>
         )}
 
-        {/* DESKTOP QUIET TOP CONTEXT BAR (52px) */}
-        <header className="no-print sticky top-0 z-30 hidden h-[52px] items-center justify-between gap-4 border-b border-border bg-background/95 px-7 backdrop-blur-xs lg:flex xl:px-10">
+        {/* DESKTOP TOP CONTEXT BAR (56px — UTHM-Go Precision Bar) */}
+        <header className="no-print sticky top-0 z-30 hidden h-14 items-center justify-between gap-4 border-b border-border bg-background/95 px-7 backdrop-blur-xs lg:flex xl:px-10">
           <div className="flex min-w-0 items-center gap-2.5 text-[13px] text-muted-foreground">
-            <span className="truncate">{contextLabel}</span>
+            <span className="truncate font-semibold text-primary">
+              {contextLabel}
+            </span>
             <span aria-hidden="true" className="text-input">
               /
             </span>
@@ -916,7 +943,7 @@ export function HealthPulseShell() {
               {displayUserName}
             </span>
             {activeRole === "PATIENT" && activePatient && (
-              <span className="clinical-code shrink-0 text-xs text-muted-foreground">
+              <span className="clinical-code shrink-0 rounded bg-secondary px-1.5 py-0.5 text-xs font-medium text-secondary-foreground">
                 {activePatient.mrn}
               </span>
             )}
@@ -936,9 +963,9 @@ export function HealthPulseShell() {
                     )
                     .join("; ")}
                   className={cn(
-                    "inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none",
+                    "inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-semibold whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none",
                     hasSevereAllergy
-                      ? "border-clinical-danger-border bg-clinical-danger-soft text-clinical-danger hover:bg-[#FAE6E6]"
+                      ? "border-clinical-danger-border bg-clinical-danger-soft text-clinical-danger hover:bg-clinical-danger-hover"
                       : "border-clinical-amber-border bg-clinical-amber-soft text-clinical-amber"
                   )}
                 >
@@ -959,22 +986,36 @@ export function HealthPulseShell() {
             <button
               type="button"
               onClick={openAssistantDrawer}
-              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-border bg-card px-3 text-xs font-medium text-primary transition-colors hover:border-primary/40 hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none"
+              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-border bg-card px-3 text-xs font-semibold text-primary transition-colors hover:border-brand-blue hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none"
             >
               <ChatTeardropTextIcon className="size-3.5 shrink-0" weight="bold" />
               <span>{assistantMeta.name}</span>
             </button>
 
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="size-8 shrink-0 cursor-pointer"
+              onClick={() =>
+                setTheme(resolvedTheme === "dark" ? "light" : "dark")
+              }
+              aria-label="Toggle light or dark display theme"
+            >
+              <SunIcon className="hidden size-4 dark:block" />
+              <MoonIcon className="size-4 dark:hidden" />
+            </Button>
+
             {/* Authenticated Multi-Account Switcher Menu (Real Server-Verified Sessions) */}
             <Menu.Root>
-              <Menu.Trigger className="group inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-border bg-card px-3 text-xs font-medium text-foreground transition-colors hover:border-input hover:bg-surface-subtle focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none">
+              <Menu.Trigger className="group inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-border bg-card px-3 text-xs font-medium text-foreground transition-colors hover:border-input-hover hover:bg-surface-subtle focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none">
                 <span
                   aria-hidden="true"
                   className="size-1.5 rounded-full bg-clinical-emerald"
                 />
                 <span>{roleName}</span>
                 {hasMultipleAccounts && (
-                  <span className="clinical-code text-[11px] text-muted-foreground">
+                  <span className="clinical-code text-xs text-muted-foreground">
                     · {signedInAccounts.length}
                   </span>
                 )}
@@ -990,22 +1031,19 @@ export function HealthPulseShell() {
           </div>
         </header>
 
-        {/* WARM PAPER WORKSPACE CANVAS */}
+        {/* SPACIOUS CLINICAL WORKSPACE CANVAS */}
         <main
           id="main-workspace"
           tabIndex={-1}
-          className="mx-auto w-full min-w-0 max-w-[1220px] flex-1 px-4 py-5 focus:outline-none sm:px-7 lg:px-10 lg:py-6"
+          className="mx-auto w-full min-w-0 max-w-7xl flex-1 px-4 py-5 focus:outline-none sm:px-6 sm:py-6 lg:px-8 lg:py-8"
         >
-          <div
-            key={`${currentUser.userId}:${activeSection}`}
-            className="clinical-view-enter"
-          >
+          <MotionReveal key={`${currentUser.userId}:${activeSection}`}>
             {activeRole === "PATIENT" &&
               activeSection === "patient-overview" &&
               activePatient && (
-                <div className="space-y-5">
+                <div className="space-y-6">
                   <div>
-                    <h1 className="text-[22px] leading-tight font-semibold tracking-[-0.025em] text-foreground">
+                    <h1 className="text-[22px] leading-tight font-bold tracking-tight text-primary">
                       Symptom check
                     </h1>
                     <p className="mt-1 text-sm text-muted-foreground">
@@ -1015,6 +1053,7 @@ export function HealthPulseShell() {
                   </div>
 
                   <ClinicalTriagePanel
+                    key={activePatient.patient_id}
                     patient={activePatient}
                     onOpenPdpa={openPdpaDialog}
                   />
@@ -1039,7 +1078,7 @@ export function HealthPulseShell() {
             {activeRole === "ADMIN" && activeSection === "admin-analytics" && (
               <AdminDashboardView />
             )}
-          </div>
+          </MotionReveal>
         </main>
       </div>
 
@@ -1174,7 +1213,7 @@ export function HealthPulseShell() {
       {/* ROLE-AWARE CLINICAL ASSISTANT DRAWER */}
       {assistantMounted && (
         <RoleAssistantDrawer
-          key={currentUser.userId}
+          key={`${currentUser.userId}:${activeRole}`}
           open={assistantOpen}
           onOpenChange={setAssistantOpen}
           onOpenPdpa={activeRole === "PATIENT" ? openPdpaDialog : undefined}
