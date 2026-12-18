@@ -45,10 +45,10 @@ export interface AllergyEntry {
 }
 
 export interface VitalsSnapshot {
-  bloodPressure: string
-  heartRateBpm: number
-  temperatureC: number
-  spo2Percent: number
+  bloodPressure?: string
+  heartRateBpm?: number
+  temperatureC?: number
+  spo2Percent?: number
   recordedAt: string
 }
 

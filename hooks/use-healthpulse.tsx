@@ -36,6 +36,14 @@ export type WorkspaceSection =
   | "doctor-messages"
   | "pharmacist-queue"
   | "admin-analytics"
+  | "admin-schedules"
+  | "admin-audit"
+
+export interface HeldPrescriptionRecord {
+  reason: string
+  heldAt: string
+  heldBy: string
+}
 
 export type SignInResult =
   | {
@@ -75,7 +83,40 @@ const ROLE_ALLOWED_SECTIONS: Record<UserRole, WorkspaceSection[]> = {
   ],
   DOCTOR: ["doctor-workspace", "doctor-messages"],
   PHARMACIST: ["pharmacist-queue"],
-  ADMIN: ["admin-analytics"],
+  ADMIN: ["admin-analytics", "admin-schedules", "admin-audit"],
+}
+
+function resolveInitialDoctorPatientId(
+  doctorId: string | null | undefined,
+  state: HealthPulseDatabaseState | null | undefined
+): string {
+  if (!state) return ""
+  if (doctorId) {
+    const ownActive = state.appointments.find(
+      (a) =>
+        a.doctor_id === doctorId &&
+        (a.status === "BOOKED" || a.status === "IN_PROGRESS")
+    )
+    if (ownActive) return ownActive.patient_id
+    const anyActive = state.appointments.find(
+      (a) => a.status === "BOOKED" || a.status === "IN_PROGRESS"
+    )
+    if (anyActive) return anyActive.patient_id
+  }
+  return state.patients[0]?.patient_id ?? ""
+}
+
+function resolveInitialPrescriptionId(
+  state: HealthPulseDatabaseState | null | undefined
+): string {
+  if (!state || state.prescriptions.length === 0) return ""
+  const overridePending = state.prescriptions.find(
+    (p) => p.status === "PENDING" && Boolean(p.allergy_override_reason)
+  )
+  if (overridePending) return overridePending.prescription_id
+  const firstPending = state.prescriptions.find((p) => p.status === "PENDING")
+  if (firstPending) return firstPending.prescription_id
+  return state.prescriptions[0]?.prescription_id ?? ""
 }
 
 function createEmptyState(
@@ -120,10 +161,14 @@ interface HealthPulseContextValue {
   activeSection: WorkspaceSection
   activePatientId: string
   activeDoctorId: string
+  activePrescriptionId: string
+  heldPrescriptions: Record<string, HeldPrescriptionRecord>
   recommendedSpecialtyFilter: string | null
   setActiveSection: (section: WorkspaceSection) => void
   setActivePatientId: (id: string) => void
   setActiveDoctorId: (id: string) => void
+  setActivePrescriptionId: (id: string) => void
+  toggleHoldPrescription: (prescriptionId: string, reason: string | null) => void
   setRecommendedSpecialtyFilter: (spec: string | null) => void
   refreshFromRemote: () => Promise<void>
   signInWithCredentials: (input: {
@@ -202,13 +247,13 @@ interface HealthPulseContextValue {
     doctorId: string
     senderRole: "PATIENT" | "DOCTOR"
     body: string
-  }) => void
+  }) => Promise<boolean>
   markThreadRead: (
     patientId: string,
     doctorId: string,
     viewerRole: "PATIENT" | "DOCTOR"
   ) => void
-  dispensePrescription: (prescriptionId: string) => void
+  dispensePrescription: (prescriptionId: string) => Promise<boolean>
   toggleDoctorTeleconsult: (doctorId: string) => void
   recordReportExport: (branchLabel: string) => void
 }
@@ -265,14 +310,44 @@ export function HealthPulseProvider({
     React.useState<WorkspaceSection>(() =>
       initialUser ? ROLE_DEFAULT_SECTION[initialUser.role] : "patient-overview"
     )
-  const [activePatientId, setActivePatientId] = React.useState(
-    () => initialUser?.patientId ?? initialState?.patients[0]?.patient_id ?? ""
+  const [activePatientId, setActivePatientId] = React.useState(() =>
+    initialUser?.role === "DOCTOR"
+      ? resolveInitialDoctorPatientId(initialUser.doctorId, initialState)
+      : (initialUser?.patientId ?? initialState?.patients[0]?.patient_id ?? "")
   )
   const [activeDoctorId, setActiveDoctorId] = React.useState(
     () => initialUser?.doctorId ?? initialState?.doctors[0]?.doctor_id ?? ""
   )
+  const [activePrescriptionId, setActivePrescriptionId] = React.useState(() =>
+    resolveInitialPrescriptionId(initialState)
+  )
+  const [heldPrescriptions, setHeldPrescriptions] = React.useState<
+    Record<string, HeldPrescriptionRecord>
+  >({})
   const [recommendedSpecialtyFilter, setRecommendedSpecialtyFilter] =
     React.useState<string | null>(null)
+
+  const toggleHoldPrescription = React.useCallback(
+    (prescriptionId: string, reason: string | null) => {
+      setHeldPrescriptions((prev) => {
+        if (!reason) {
+          if (!prev[prescriptionId]) return prev
+          const next = { ...prev }
+          delete next[prescriptionId]
+          return next
+        }
+        return {
+          ...prev,
+          [prescriptionId]: {
+            reason: reason.trim(),
+            heldAt: new Date().toISOString(),
+            heldBy: currentUser?.fullName ?? "Clinic Pharmacist",
+          },
+        }
+      })
+    },
+    [currentUser?.fullName]
+  )
 
   const setActiveSection = React.useCallback(
     (section: WorkspaceSection) => {
@@ -316,9 +391,12 @@ export function HealthPulseProvider({
       setState(nextState)
       setActiveSectionState(ROLE_DEFAULT_SECTION[user.role])
       setActivePatientId(
-        user.patientId ?? nextState.patients[0]?.patient_id ?? ""
+        user.role === "DOCTOR"
+          ? resolveInitialDoctorPatientId(user.doctorId, nextState)
+          : (user.patientId ?? nextState.patients[0]?.patient_id ?? "")
       )
       setActiveDoctorId(user.doctorId ?? nextState.doctors[0]?.doctor_id ?? "")
+      setActivePrescriptionId(resolveInitialPrescriptionId(nextState))
       setRecommendedSpecialtyFilter(null)
     },
     []
@@ -1176,51 +1254,52 @@ export function HealthPulseProvider({
   )
 
   const sendSecureMessage = React.useCallback(
-    (input: {
+    async (input: {
       patientId: string
       doctorId: string
       senderRole: "PATIENT" | "DOCTOR"
       body: string
-    }) => {
+    }): Promise<boolean> => {
       const trimmed = input.body.trim()
-      if (!trimmed) return
+      if (!trimmed) return false
 
-      void fetch("/api/healthpulse/messages", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          patientId: input.patientId,
-          doctorId: input.doctorId,
-          body: trimmed,
-        }),
-      })
-        .then(async (res) => {
-          if (res.status === 401) {
-            handleUnauthorized()
-            return
-          }
-          const json = (await res.json()) as {
-            ok?: boolean
-            error?: string
-            message?: Message
-          }
-          if (!res.ok || !json.ok || !json.message) {
-            toast.error(json.error || "Could not send message.")
-            return
-          }
-          const savedMsg = json.message
-          commit((prev) => ({
-            ...prev,
-            messages: prev.messages.some(
-              (m) => m.message_id === savedMsg.message_id
-            )
-              ? prev.messages
-              : [...prev.messages, savedMsg],
-          }))
+      try {
+        const res = await fetch("/api/healthpulse/messages", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            patientId: input.patientId,
+            doctorId: input.doctorId,
+            body: trimmed,
+          }),
         })
-        .catch(() => {
-          toast.error("Network error while sending message.")
-        })
+        if (res.status === 401) {
+          handleUnauthorized()
+          return false
+        }
+        const json = (await res.json()) as {
+          ok?: boolean
+          error?: string
+          message?: Message
+        }
+        if (!res.ok || !json.ok || !json.message) {
+          toast.error(json.error || "Could not send message.")
+          return false
+        }
+        const savedMsg = json.message
+        commit((prev) => ({
+          ...prev,
+          messages: prev.messages.some(
+            (m) => m.message_id === savedMsg.message_id
+          )
+            ? prev.messages
+            : [...prev.messages, savedMsg],
+        }))
+        return true
+      } catch {
+        toast.error("Network error while sending message.")
+        return false
+      }
     },
     [commit, handleUnauthorized]
   )
@@ -1262,12 +1341,12 @@ export function HealthPulseProvider({
   )
 
   const dispensePrescription = React.useCallback(
-    (prescriptionId: string) => {
+    async (prescriptionId: string): Promise<boolean> => {
       const previousState = stateRef.current
       const rx = previousState.prescriptions.find(
         (p) => p.prescription_id === prescriptionId
       )
-      if (!rx || rx.status === "DISPENSED") return
+      if (!rx || rx.status === "DISPENSED") return false
 
       const now = new Date().toISOString()
       commit((prev) => ({
@@ -1284,34 +1363,36 @@ export function HealthPulseProvider({
         ),
       }))
 
-      void fetch("/api/healthpulse/prescriptions/dispense", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prescriptionId }),
-      })
-        .then(async (res) => {
-          if (res.status === 401) {
-            handleUnauthorized()
-            return
-          }
-          if (!res.ok) {
-            const err = (await res.json().catch(() => ({}))) as {
-              error?: string
-            }
-            stateRef.current = previousState
-            setState(previousState)
-            toast.error(err.error || "Could not record dispensing.")
-            return
-          }
-          toast.success("Medication dispensed and logged to PDPA audit trail.")
+      try {
+        const res = await fetch("/api/healthpulse/prescriptions/dispense", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prescriptionId }),
         })
-        .catch(() => {
+        if (res.status === 401) {
+          handleUnauthorized()
+          return false
+        }
+        if (!res.ok) {
+          const err = (await res.json().catch(() => ({}))) as {
+            error?: string
+          }
           stateRef.current = previousState
           setState(previousState)
-          toast.error("Network error while dispensing prescription.")
-        })
+          toast.error(err.error || "Could not record dispensing.")
+          return false
+        }
+        toggleHoldPrescription(prescriptionId, null)
+        toast.success("Medication dispensed and logged to PDPA audit trail.")
+        return true
+      } catch {
+        stateRef.current = previousState
+        setState(previousState)
+        toast.error("Network error while dispensing prescription.")
+        return false
+      }
     },
-    [commit, currentUser, handleUnauthorized]
+    [commit, currentUser, handleUnauthorized, toggleHoldPrescription]
   )
 
   const toggleDoctorTeleconsult = React.useCallback(
@@ -1415,52 +1496,100 @@ export function HealthPulseProvider({
     [state.clinicSettings, publicClinicSettings]
   )
 
+  const contextValue = React.useMemo<HealthPulseContextValue>(
+    () => ({
+      currentUser,
+      signedInAccounts,
+      switchingAccountId,
+      state,
+      publicBranches,
+      publicClinicSettings,
+      hydrated,
+      dataSource: "SUPABASE_LIVE",
+      icd10Catalog,
+      medicationFormulary,
+      symptomCatalog,
+      clinicSettings,
+      activeRole,
+      activeSection,
+      activePatientId,
+      activeDoctorId,
+      activePrescriptionId,
+      heldPrescriptions,
+      recommendedSpecialtyFilter,
+      setActiveSection,
+      setActivePatientId,
+      setActiveDoctorId,
+      setActivePrescriptionId,
+      toggleHoldPrescription,
+      setRecommendedSpecialtyFilter,
+      refreshFromRemote,
+      signInWithCredentials,
+      registerPatient,
+      switchAccount,
+      signOut,
+      handleSessionExpired: handleUnauthorized,
+      updatePdpaConsent,
+      isSlotAvailable,
+      recordTriageAssessment,
+      ingestAuditLog,
+      clearActiveEmergencyFlag,
+      markTriageImported,
+      bookAppointment,
+      cancelAppointment,
+      completeConsultationAndPrescribe,
+      sendSecureMessage,
+      markThreadRead,
+      dispensePrescription,
+      toggleDoctorTeleconsult,
+      recordReportExport,
+    }),
+    [
+      currentUser,
+      signedInAccounts,
+      switchingAccountId,
+      state,
+      publicBranches,
+      publicClinicSettings,
+      hydrated,
+      icd10Catalog,
+      medicationFormulary,
+      symptomCatalog,
+      clinicSettings,
+      activeRole,
+      activeSection,
+      activePatientId,
+      activeDoctorId,
+      activePrescriptionId,
+      heldPrescriptions,
+      recommendedSpecialtyFilter,
+      setActiveSection,
+      toggleHoldPrescription,
+      refreshFromRemote,
+      signInWithCredentials,
+      registerPatient,
+      switchAccount,
+      signOut,
+      handleUnauthorized,
+      updatePdpaConsent,
+      isSlotAvailable,
+      recordTriageAssessment,
+      ingestAuditLog,
+      clearActiveEmergencyFlag,
+      markTriageImported,
+      bookAppointment,
+      cancelAppointment,
+      completeConsultationAndPrescribe,
+      sendSecureMessage,
+      markThreadRead,
+      dispensePrescription,
+      toggleDoctorTeleconsult,
+      recordReportExport,
+    ]
+  )
+
   return (
-    <HealthPulseContext.Provider
-      value={{
-        currentUser,
-        signedInAccounts,
-        switchingAccountId,
-        state,
-        publicBranches,
-        publicClinicSettings,
-        hydrated,
-        dataSource: "SUPABASE_LIVE",
-        icd10Catalog,
-        medicationFormulary,
-        symptomCatalog,
-        clinicSettings,
-        activeRole,
-        activeSection,
-        activePatientId,
-        activeDoctorId,
-        recommendedSpecialtyFilter,
-        setActiveSection,
-        setActivePatientId,
-        setActiveDoctorId,
-        setRecommendedSpecialtyFilter,
-        refreshFromRemote,
-        signInWithCredentials,
-        registerPatient,
-        switchAccount,
-        signOut,
-        handleSessionExpired: handleUnauthorized,
-        updatePdpaConsent,
-        isSlotAvailable,
-        recordTriageAssessment,
-        ingestAuditLog,
-        clearActiveEmergencyFlag,
-        markTriageImported,
-        bookAppointment,
-        cancelAppointment,
-        completeConsultationAndPrescribe,
-        sendSecureMessage,
-        markThreadRead,
-        dispensePrescription,
-        toggleDoctorTeleconsult,
-        recordReportExport,
-      }}
-    >
+    <HealthPulseContext.Provider value={contextValue}>
       {children}
     </HealthPulseContext.Provider>
   )

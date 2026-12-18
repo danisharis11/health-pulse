@@ -193,6 +193,7 @@ export function RoleAssistantDrawer({
     clinicSettings,
     activeRole,
     activePatientId,
+    activePrescriptionId,
     handleSessionExpired,
   } = useHealthPulse()
 
@@ -208,6 +209,11 @@ export function RoleAssistantDrawer({
   const activePatient = state.patients.find(
     (p) => p.patient_id === activePatientId
   )
+  const activePrescription =
+    state.prescriptions.find((p) => p.prescription_id === activePrescriptionId) ??
+    state.prescriptions.find((p) => p.status === "PENDING") ??
+    state.prescriptions[0] ??
+    null
   const patientConsentMissing =
     activeRole === "PATIENT" &&
     Boolean(activePatient) &&
@@ -244,10 +250,6 @@ export function RoleAssistantDrawer({
     setLoading(true)
 
     try {
-      const pendingRx =
-        state.prescriptions.find((p) => p.status === "PENDING") ??
-        state.prescriptions[0]
-
       const res = await fetch("/api/assistant", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -261,7 +263,7 @@ export function RoleAssistantDrawer({
                 : undefined,
             prescriptionId:
               activeRole === "PHARMACIST"
-                ? pendingRx?.prescription_id
+                ? activePrescription?.prescription_id
                 : undefined,
           },
         }),
@@ -363,6 +365,34 @@ export function RoleAssistantDrawer({
             <ShieldCheckIcon className="size-3.5 shrink-0" weight="fill" />
             <span>{meta.privacyBadge}</span>
           </SheetDescription>
+          {activeRole === "DOCTOR" && activePatient && (
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5 rounded-md border border-border bg-surface-subtle px-2.5 py-1 text-xs text-muted-foreground">
+              <span>Grounded on:</span>
+              <strong className="font-semibold text-foreground">
+                {activePatient.full_name}
+              </strong>
+              <span className="clinical-code">{activePatient.mrn}</span>
+              {activePatient.allergies.length > 0 && (
+                <span className="rounded bg-clinical-danger-soft px-1.5 py-0.5 font-medium text-clinical-danger">
+                  Allergy: {activePatient.allergies[0].allergen.split("/")[0].trim()}
+                </span>
+              )}
+            </div>
+          )}
+          {activeRole === "PHARMACIST" && activePrescription && (
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5 rounded-md border border-border bg-surface-subtle px-2.5 py-1 text-xs text-muted-foreground">
+              <span>Grounded on:</span>
+              <strong className="clinical-code font-semibold text-foreground">
+                {activePrescription.rx_code}
+              </strong>
+              <span>· {activePrescription.patient_name}</span>
+              {activePrescription.allergy_override_reason && (
+                <span className="rounded bg-clinical-danger-soft px-1.5 py-0.5 font-medium text-clinical-danger">
+                  Allergy override
+                </span>
+              )}
+            </div>
+          )}
         </SheetHeader>
 
         {/* Conversation Stream */}
@@ -442,7 +472,7 @@ export function RoleAssistantDrawer({
                   className={`flex flex-col gap-2 ${isUser ? "items-end" : "items-start"}`}
                 >
                   {isUser ? (
-                    <div className="max-w-[88%] break-words rounded-2xl rounded-br-md bg-primary px-3.5 py-2 text-[13.5px] leading-relaxed text-primary-foreground sm:max-w-[85%]">
+                    <div className="max-w-[88%] break-words rounded-2xl rounded-br-md bg-brand-blue px-3.5 py-2 text-[13.5px] leading-relaxed text-white sm:max-w-[85%]">
                       {entry.content}
                     </div>
                   ) : (
@@ -500,7 +530,7 @@ export function RoleAssistantDrawer({
                         <div className="flex flex-wrap items-center gap-2 pt-1">
                           <a
                             href={`tel:${emergency.emergencyNumber}`}
-                            className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-clinical-danger px-3 text-xs font-semibold text-white transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-destructive px-3 text-xs font-semibold text-white transition-colors hover:bg-destructive/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-9.5"
                           >
                             <PhoneCallIcon
                               className="size-3.5"
@@ -510,7 +540,7 @@ export function RoleAssistantDrawer({
                           </a>
                           <a
                             href={`tel:${emergency.phone.replace(/[^0-9+]/g, "")}`}
-                            className="clinical-code inline-flex min-h-10 items-center rounded-lg border border-clinical-danger-border bg-card px-3 text-xs font-medium text-clinical-danger hover:bg-surface-subtle focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            className="clinical-code inline-flex min-h-11 items-center rounded-lg border border-clinical-danger-border bg-card px-3 text-xs font-medium text-clinical-danger hover:bg-surface-subtle focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-9.5"
                           >
                             {emergency.hospitalShort}: {emergency.phone}
                           </a>
@@ -528,7 +558,7 @@ export function RoleAssistantDrawer({
                           type="button"
                           onClick={() => handleCopyReply(entry)}
                           aria-label="Copy response"
-                          className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded px-2 text-xs text-muted-foreground transition-colors hover:bg-surface-subtle hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-7 sm:px-1.5"
+                          className="inline-flex min-h-11 cursor-pointer items-center gap-1 rounded px-2 text-xs text-muted-foreground transition-colors hover:bg-surface-subtle hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-7 sm:px-1.5"
                         >
                           {copiedId === entry.id ? (
                             <>

@@ -25,7 +25,7 @@ function PdpaConsentFormBody({
   patient: Patient
   onClose: () => void
 }) {
-  const { updatePdpaConsent } = useHealthPulse()
+  const { state, updatePdpaConsent } = useHealthPulse()
   const [triageOptIn, setTriageOptIn] = React.useState(patient.consent_triage_ai)
   const [smsOptIn, setSmsOptIn] = React.useState(patient.consent_sms_reminders)
 
@@ -72,14 +72,14 @@ function PdpaConsentFormBody({
                 htmlFor="pdpa-switch-emr"
                 className="text-sm font-semibold text-foreground"
               >
-                1. Essential cross-branch EMR &amp; treatment
+                1. Essential medical record &amp; treatment
               </label>
               <Badge variant="verified">Required</Badge>
             </div>
             <p className="text-[13.5px] leading-relaxed text-muted-foreground">
-              Stores consultation notes, allergies, and prescriptions securely
-              across all 3 Batu Pahat branches (AES-256 at rest, AWS Singapore).
-              Accessible strictly by authorized clinicians.
+              Keeps your visit notes, allergies, and prescriptions encrypted and
+              shared across all {state.branches.length} Harmoni Care Batu Pahat
+              clinics for authorized clinicians only.
             </p>
           </div>
           <div className="flex min-h-10 min-w-11 shrink-0 items-center justify-end">
@@ -93,12 +93,12 @@ function PdpaConsentFormBody({
               htmlFor="pdpa-switch-triage"
               className="cursor-pointer text-sm font-semibold text-foreground"
             >
-              2. Anonymized symptom pre-triage screening
+              2. Symptom guidance screening
             </label>
             <p className="text-[13.5px] leading-relaxed text-muted-foreground">
-              Optional. Your NRIC, name, email, and phone number are stripped on
-              our server before symptom text is screened. You may still book any
-              doctor directly if turned off.
+              Optional. Your NRIC, name, email, and phone number are hidden
+              automatically before screening. Direct doctor booking stays open
+              if turned off.
             </p>
           </div>
           <div className="flex min-h-10 min-w-11 shrink-0 items-center justify-end">

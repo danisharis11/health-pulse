@@ -38,13 +38,27 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useHealthPulse } from "@/hooks/use-healthpulse"
 import {
   formatRM,
   formatShortTimestamp,
   roundPercentagesTo100,
 } from "@/lib/format"
-import type { UserRole } from "@/types/domain"
+import type { AuditAction, UserRole } from "@/types/domain"
+
+const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
+  VIEW_EMR: "EMR viewed",
+  UPDATE_EMR: "EMR signed",
+  CREATE_RX: "Prescription issued",
+  DISPENSE_RX: "Medication dispensed",
+  BOOK_APPT: "Visit booked",
+  CANCEL_APPT: "Visit cancelled",
+  RUN_TRIAGE: "Symptom check",
+  UPDATE_PDPA_CONSENT: "PDPA consent updated",
+  EXPORT_REPORT: "Report exported",
+  TOGGLE_SCHEDULE: "Schedule updated",
+}
 
 const ROLE_DISPLAY: Record<UserRole, { label: string; dot: string }> = {
   DOCTOR: { label: "Doctor", dot: "bg-primary" },
@@ -62,6 +76,8 @@ const ROLE_DISPLAY: Record<UserRole, { label: string; dot: string }> = {
 export function AdminDashboardView() {
   const {
     state,
+    activeSection,
+    setActiveSection,
     toggleDoctorTeleconsult,
     recordReportExport,
     handleSessionExpired,
@@ -72,9 +88,21 @@ export function AdminDashboardView() {
     "ALL" | UserRole
   >("ALL")
   const [showAllAudits, setShowAllAudits] = React.useState(false)
-  const [adminTab, setAdminTab] = React.useState<
-    "overview" | "schedules" | "audit"
-  >("overview")
+  const adminTab: "overview" | "schedules" | "audit" =
+    activeSection === "admin-schedules"
+      ? "schedules"
+      : activeSection === "admin-audit"
+        ? "audit"
+        : "overview"
+  const setAdminTab = (tab: "overview" | "schedules" | "audit") => {
+    setActiveSection(
+      tab === "schedules"
+        ? "admin-schedules"
+        : tab === "audit"
+          ? "admin-audit"
+          : "admin-analytics"
+    )
+  }
   const [briefDialogOpen, setBriefDialogOpen] = React.useState(false)
   const [loadingBrief, setLoadingBrief] = React.useState(false)
   const [execBrief, setExecBrief] = React.useState<{
@@ -166,7 +194,7 @@ export function AdminDashboardView() {
       fullLabel: "High (Priority)",
       count: filteredTriageAssessments.filter((t) => t.urgency_level === "HIGH")
         .length,
-      color: "var(--brand-blue)",
+      color: "var(--clinical-high)",
     },
     {
       label: "999",
@@ -212,49 +240,115 @@ export function AdminDashboardView() {
     ? visibleAuditRows
     : visibleAuditRows.slice(0, 12)
 
-  const handleExportCsv = () => {
+  const downloadCsvFile = (filename: string, csvContent: string) => {
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement("a")
+    link.href = url
+    link.setAttribute("download", filename)
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    URL.revokeObjectURL(url)
+  }
+
+  // F11: True Monthly Branch Analytics KPI CSV (Matches BIT10103 ROI Target)
+  const handleExportMonthlyKpiCsv = () => {
     const branchLabel =
       branchFilter === "ALL"
-        ? "All 3 Batu Pahat Branches"
+        ? `All ${state.branches.length} Batu Pahat Branches`
         : state.branches.find((b) => b.branch_id === branchFilter)?.name ||
           branchFilter
 
+    const headers = [
+      "BranchCode",
+      "BranchName",
+      "RegisteredPatients",
+      "ActiveVisits",
+      "TelemedicineVisits",
+      "TelemedicineSharePct",
+      "TargetSharePct",
+      "RxDispensed",
+      "RxPending",
+      "HighOrEmergencyTriage",
+      "AuditEvents",
+    ]
+    const rows = filteredBranches.map((b) => {
+      const bPatients = state.patients.filter(
+        (p) => p.primary_branch_id === b.branch_id
+      )
+      const bPatientIds = new Set(bPatients.map((p) => p.patient_id))
+      const bVisits = state.appointments.filter(
+        (a) => a.branch_id === b.branch_id && a.status !== "CANCELLED"
+      )
+      const bTele = bVisits.filter((a) => a.mode === "TELEMEDICINE").length
+      const bShare =
+        bVisits.length > 0 ? Math.round((bTele / bVisits.length) * 100) : 0
+      const bRx = state.prescriptions.filter((p) => p.branch_id === b.branch_id)
+      const bHighTriage = state.triageAssessments.filter(
+        (t) =>
+          bPatientIds.has(t.patient_id) &&
+          (t.urgency_level === "HIGH" || t.urgency_level === "EMERGENCY")
+      ).length
+      const bAudits = state.auditLogs.filter(
+        (l) => l.branch_id === b.branch_id
+      ).length
+      return [
+        b.code,
+        `"${b.name}"`,
+        bPatients.length,
+        bVisits.length,
+        bTele,
+        bShare,
+        35,
+        bRx.filter((r) => r.status === "DISPENSED").length,
+        bRx.filter((r) => r.status === "PENDING").length,
+        bHighTriage,
+        bAudits,
+      ]
+    })
+
+    const csv = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n")
+    downloadCsvFile("harmoni-care-monthly-analytics.csv", csv)
+    recordReportExport(`${branchLabel} (Monthly KPI Report)`)
+    toast.success("Monthly branch KPI report exported (< 1 second).")
+  }
+
+  // F11: Dedicated Filtered PDPA Audit CSV inside Audit Logs Tab
+  const handleExportAuditCsv = () => {
+    const branchLabel =
+      branchFilter === "ALL"
+        ? `All ${state.branches.length} Batu Pahat Branches`
+        : state.branches.find((b) => b.branch_id === branchFilter)?.name ||
+          branchFilter
     const headers = [
       "AuditID",
       "Timestamp",
       "Actor",
       "Role",
-      "BranchID",
+      "BranchCode",
       "Action",
       "Entity",
       "TargetID",
       "Details",
     ]
-    const rows = filteredAudits.map((log) => [
+    const rows = visibleAuditRows.map((log) => [
       log.audit_id,
       log.created_at,
       `"${log.actor_name}"`,
       log.actor_role,
-      log.branch_id,
+      getBranchCode(log.branch_id),
       log.action,
       log.target_entity,
       log.target_id,
       `"${log.details.replace(/"/g, '""')}"`,
     ])
-
     const csv = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n")
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement("a")
-    link.href = url
-    link.setAttribute("download", "harmoni-care-monthly-analytics.csv")
-    document.body.appendChild(link)
-    link.click()
-    document.body.removeChild(link)
-    URL.revokeObjectURL(url)
-
-    recordReportExport(branchLabel)
-    toast.success("Automated monthly CSV report generated (< 1 second).")
+    downloadCsvFile("harmoni-care-pdpa-audit-log.csv", csv)
+    recordReportExport(`${branchLabel} (Filtered Audit Log)`)
+    toast.success(
+      `Exported ${visibleAuditRows.length} filtered audit event(s) to CSV.`
+    )
   }
 
   const handleRunAnomalyScan = async () => {
@@ -292,7 +386,7 @@ export function AdminDashboardView() {
     try {
       const branchScopeLabel =
         branchFilter === "ALL"
-          ? "All 3 Batu Pahat Branches"
+          ? `All ${state.branches.length} Batu Pahat Branches`
           : state.branches.find((b) => b.branch_id === branchFilter)?.name ||
             branchFilter
 
@@ -330,7 +424,7 @@ export function AdminDashboardView() {
       }
       setExecBrief(json)
       toast.success(
-        `3-branch executive brief generated (${json.telemetry.latencyMs} ms).`
+        `Branch executive brief generated (${json.telemetry.latencyMs} ms).`
       )
     } catch {
       toast.error("Unable to generate executive brief right now.")
@@ -340,16 +434,25 @@ export function AdminDashboardView() {
   }
 
   return (
-    <div className="space-y-3.5">
+    <Tabs
+      value={adminTab}
+      onValueChange={(v) =>
+        setAdminTab(v as "overview" | "schedules" | "audit")
+      }
+      className="gap-3.5"
+    >
       {/* 1. COMPACT SINGLE-ROW EXECUTIVE HEADER */}
       <div className="flex flex-wrap items-center justify-between gap-2.5 xl:flex-nowrap">
         <div className="min-w-0">
           <h1 className="truncate text-[19px] leading-tight font-semibold tracking-tight text-foreground">
-            Branch operations
+            {adminTab === "schedules"
+              ? "Doctor schedules"
+              : adminTab === "audit"
+                ? "Audit logs"
+                : "Branch operations"}
           </h1>
           <p className="text-xs text-pretty text-muted-foreground">
-            Harmoni Care Batu Pahat · Live clinic activity across{" "}
-            {state.branches.length}&nbsp;branches.
+            Live snapshot · {state.branches.length} Batu Pahat branches.
           </p>
         </div>
 
@@ -360,9 +463,11 @@ export function AdminDashboardView() {
             aria-label="Filter admin analytics by branch"
             value={branchFilter}
             onChange={(e) => setBranchFilter(e.target.value)}
-            className="h-9.5 w-full max-w-full min-w-0 truncate rounded-md border border-input bg-card px-2.5 text-xs font-medium text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring sm:h-8.5 sm:w-auto"
+            className="h-11 w-full max-w-full min-w-0 truncate rounded-md border border-input bg-card px-2.5 pr-8 text-xs font-medium text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring sm:h-8.5 sm:w-auto"
           >
-            <option value="ALL">All 3 Batu Pahat branches</option>
+            <option value="ALL">
+              All {state.branches.length} Batu Pahat branches
+            </option>
             {state.branches.map((b) => (
               <option key={b.branch_id} value={b.branch_id}>
                 {b.code} — {b.name}
@@ -373,7 +478,7 @@ export function AdminDashboardView() {
           <Button
             size="sm"
             variant="outline"
-            className="min-h-9.5 sm:min-h-8.5"
+            className="min-h-11 sm:min-h-8.5"
             disabled={loadingAnomaly}
             onClick={() => void handleRunAnomalyScan()}
           >
@@ -384,7 +489,7 @@ export function AdminDashboardView() {
           <Button
             size="sm"
             variant="outline"
-            className="min-h-9.5 sm:min-h-8.5"
+            className="min-h-11 sm:min-h-8.5"
             disabled={loadingBrief}
             onClick={handleGenerateExecutiveBrief}
           >
@@ -395,11 +500,11 @@ export function AdminDashboardView() {
           <Button
             size="sm"
             variant="clinical"
-            className="min-h-9.5 sm:min-h-8.5"
-            onClick={handleExportCsv}
+            className="min-h-11 sm:min-h-8.5"
+            onClick={handleExportMonthlyKpiCsv}
           >
             <DownloadSimpleIcon className="size-4" />
-            Export CSV
+            Export monthly report
           </Button>
         </div>
       </div>
@@ -474,62 +579,27 @@ export function AdminDashboardView() {
         </div>
       </div>
 
-      {/* 3. SEGMENTED OPERATIONS TAB BAR (Eliminates 1,600px Vertical Stack) */}
+      {/* 3. ACCESSIBLE BASE UI SEGMENTED TAB BAR (Synced with Sidebar & Mobile Bottom Bar — B3/F13) */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div
-          role="tablist"
-          aria-label="Admin workspace views"
-          className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-border bg-secondary p-0.5"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={adminTab === "overview"}
-            onClick={() => setAdminTab("overview")}
-            className={`min-h-9 cursor-pointer rounded-md px-3 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-8 ${
-              adminTab === "overview"
-                ? "bg-card font-semibold text-foreground shadow-2xs"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
+        <TabsList className="h-11 sm:h-9">
+          <TabsTrigger value="overview" className="px-3 text-xs">
             Overview
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={adminTab === "schedules"}
-            onClick={() => setAdminTab("schedules")}
-            className={`min-h-9 cursor-pointer rounded-md px-3 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-8 ${
-              adminTab === "schedules"
-                ? "bg-card font-semibold text-foreground shadow-2xs"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
+          </TabsTrigger>
+          <TabsTrigger value="schedules" className="px-3 text-xs">
             Doctor schedules ({filteredDoctors.length})
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={adminTab === "audit"}
-            onClick={() => setAdminTab("audit")}
-            className={`min-h-9 cursor-pointer rounded-md px-3 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-8 ${
-              adminTab === "audit"
-                ? "bg-card font-semibold text-foreground shadow-2xs"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
+          </TabsTrigger>
+          <TabsTrigger value="audit" className="px-3 text-xs">
             Audit logs ({visibleAuditRows.length})
-          </button>
-        </div>
+          </TabsTrigger>
+        </TabsList>
 
-        <span className="inline-flex items-center gap-1.5 text-xs text-clinical-emerald">
-          <ShieldCheckIcon className="size-3.5" />
-          PDPA append-only ledger active
+        <span className="text-xs text-muted-foreground">
+          Live PostgreSQL metrics · PDPA 2010
         </span>
       </div>
 
       {/* TAB 1: OVERVIEW (Visits by Branch + Triage Priority) */}
-      {adminTab === "overview" && (
+      <TabsContent value="overview" className="mt-0">
         <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-border bg-card shadow-2xs xl:grid-cols-12 xl:divide-x xl:divide-divider">
           <div className="flex min-w-0 flex-col xl:col-span-7">
             <div className="flex items-center justify-between gap-2 border-b border-divider px-4 py-3 sm:px-5">
@@ -568,7 +638,7 @@ export function AdminDashboardView() {
                     </div>
                     <div className="h-2 w-full overflow-hidden rounded-full bg-secondary">
                       <div
-                        className="h-full rounded-full bg-brand-blue transition-all duration-300 motion-reduce:transition-none"
+                        className="h-full rounded-full bg-brand-blue transition-[width] duration-300 motion-reduce:transition-none"
                         style={{ width: `${widthPct}%` }}
                       />
                     </div>
@@ -606,7 +676,7 @@ export function AdminDashboardView() {
                           width: `${widthPct}%`,
                           backgroundColor: item.color,
                         }}
-                        className="h-full transition-all duration-300 motion-reduce:transition-none"
+                        className="h-full transition-[width] duration-300 motion-reduce:transition-none"
                       />
                     )
                   })}
@@ -641,7 +711,7 @@ export function AdminDashboardView() {
                 <button
                   type="button"
                   onClick={() => setAdminTab("schedules")}
-                  className="cursor-pointer font-medium text-primary hover:underline"
+                  className="cursor-pointer rounded font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                 >
                   Manage schedules
                 </button>
@@ -649,10 +719,10 @@ export function AdminDashboardView() {
             </div>
           </div>
         </div>
-      )}
+      </TabsContent>
 
       {/* TAB 2: DOCTOR VIDEO AVAILABILITY SCHEDULES */}
-      {adminTab === "schedules" && (
+      <TabsContent value="schedules" className="mt-0">
         <div className="overflow-hidden rounded-xl border border-border bg-card shadow-2xs">
           <div className="flex items-center justify-between gap-2 border-b border-divider px-4 py-3 sm:px-5">
             <h2 className="text-[14.5px] font-semibold text-foreground">
@@ -715,11 +785,19 @@ export function AdminDashboardView() {
                   <TableHead className="h-8.5">Doctor</TableHead>
                   <TableHead className="h-8.5">Branch</TableHead>
                   <TableHead className="h-8.5">Fee</TableHead>
-                  <TableHead className="h-8.5">Video</TableHead>
+                  <TableHead className="h-8.5">Active video</TableHead>
+                  <TableHead className="h-8.5">Video status</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredDoctors.map((doc) => (
+                {filteredDoctors.map((doc) => {
+                  const bookedVideoCount = state.appointments.filter(
+                    (a) =>
+                      a.doctor_id === doc.doctor_id &&
+                      a.mode === "TELEMEDICINE" &&
+                      (a.status === "BOOKED" || a.status === "IN_PROGRESS")
+                  ).length
+                  return (
                   <TableRow key={doc.doctor_id}>
                     <TableCell className="py-2.5">
                       <p className="font-medium text-foreground">
@@ -734,6 +812,9 @@ export function AdminDashboardView() {
                     </TableCell>
                     <TableCell className="clinical-code py-2.5 text-xs font-medium whitespace-nowrap text-foreground">
                       {formatRM(doc.consult_fee_rm)}
+                    </TableCell>
+                    <TableCell className="clinical-code py-2.5 text-xs text-muted-foreground">
+                      {bookedVideoCount} booked
                     </TableCell>
                     <TableCell className="py-2.5">
                       <div className="inline-flex items-center gap-2">
@@ -756,29 +837,35 @@ export function AdminDashboardView() {
                       </div>
                     </TableCell>
                   </TableRow>
-                ))}
+                  )
+                })}
               </TableBody>
             </Table>
           </div>
         </div>
-      )}
+      </TabsContent>
 
       {/* TAB 3: LIVE IMMUTABLE CLINICAL & SECURITY AUDIT LOG */}
-      {adminTab === "audit" && (
+      <TabsContent value="audit" className="mt-0">
       <Card className="gap-0 overflow-hidden p-0">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-divider px-4 py-3.5 sm:px-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-divider px-4 py-3 sm:px-5">
           <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
             <h2 className="text-[15px] font-semibold text-foreground">
               Activity &amp; audit log ({visibleAuditRows.length})
             </h2>
             <span className="text-[13px] text-muted-foreground">
-              Triage, booking, cancellation, EMR sign-off, and dispensing
+              Append-only clinical &amp; PDPA events
             </span>
           </div>
-          <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs font-medium text-clinical-emerald">
-            <ShieldCheckIcon className="size-3.5" />
-            PDPA append-only
-          </span>
+          <Button
+            size="sm"
+            variant="outline"
+            className="min-h-10 sm:min-h-8"
+            onClick={handleExportAuditCsv}
+          >
+            <DownloadSimpleIcon className="size-3.5 text-primary" />
+            Export audit CSV ({visibleAuditRows.length})
+          </Button>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 border-b border-divider bg-surface-subtle/60 px-4 py-2.5 sm:px-5">
@@ -798,7 +885,7 @@ export function AdminDashboardView() {
                 type="button"
                 aria-label="Clear audit search"
                 onClick={() => setAuditSearch("")}
-                className="absolute top-1/2 right-1.5 inline-flex size-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                className="absolute top-1/2 right-0.5 inline-flex size-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:right-1.5 sm:size-7"
               >
                 <XIcon className="size-3.5" />
               </button>
@@ -847,8 +934,8 @@ export function AdminDashboardView() {
               return (
                 <div key={log.audit_id} className="space-y-1.5 px-4 py-3 sm:px-5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="clinical-code inline-block rounded bg-secondary px-2 py-0.5 text-xs font-medium text-foreground">
-                      {log.action}
+                    <span className="inline-block rounded bg-secondary px-2 py-0.5 text-xs font-medium text-foreground">
+                      {AUDIT_ACTION_LABELS[log.action] ?? log.action}
                     </span>
                     <time className="clinical-code text-xs whitespace-nowrap text-muted-foreground">
                       {formatShortTimestamp(log.created_at)}
@@ -883,8 +970,8 @@ export function AdminDashboardView() {
           )}
         </div>
 
-        {/* Desktop 6-Column Audit Ledger (>= xl, Viewport-Bounded Internal Scroll) */}
-        <div className="hidden xl:block xl:max-h-[calc(100dvh-21.5rem)] xl:overflow-y-auto">
+        {/* Desktop 6-Column Audit Ledger (>= xl, With Safe Min-Height Floor) */}
+        <div className="hidden xl:block xl:max-h-[calc(100dvh-21.5rem)] xl:min-h-[360px] xl:overflow-y-auto">
           <Table>
             <TableHeader>
               <TableRow>
@@ -941,8 +1028,8 @@ export function AdminDashboardView() {
                         {getBranchCode(log.branch_id)}
                       </TableCell>
                       <TableCell className="py-2">
-                        <span className="clinical-code inline-block rounded bg-secondary px-2 py-0.5 text-xs font-medium text-foreground">
-                          {log.action}
+                        <span className="inline-block rounded bg-secondary px-2 py-0.5 text-xs font-medium whitespace-nowrap text-foreground">
+                          {AUDIT_ACTION_LABELS[log.action] ?? log.action}
                         </span>
                       </TableCell>
                       <TableCell className="max-w-md py-2 text-[13px] leading-snug text-muted-foreground">
@@ -973,13 +1060,15 @@ export function AdminDashboardView() {
           </div>
         )}
       </Card>
-      )}
+      </TabsContent>
 
-      {/* ZERO-JUMP 3-BRANCH EXECUTIVE BRIEF DIALOG */}
+      {/* ZERO-JUMP MULTI-BRANCH EXECUTIVE BRIEF DIALOG */}
       <Dialog open={briefDialogOpen} onOpenChange={setBriefDialogOpen}>
         <DialogContent className="sm:max-w-3xl">
           <DialogHeader>
-            <DialogTitle>3-branch executive operations brief</DialogTitle>
+            <DialogTitle>
+              {state.branches.length}-branch executive operations brief
+            </DialogTitle>
             <DialogDescription>
               {loadingBrief
                 ? "Compiling aggregated clinic KPIs across Batu Pahat branches..."
@@ -1026,7 +1115,7 @@ export function AdminDashboardView() {
                 ))}
               </div>
               <p className="clinical-code text-xs text-muted-foreground">
-                Aggregated KPIs only · Zero PII · Compiled in{" "}
+                Aggregated branch KPIs only · No patient names or NRIC ·{" "}
                 {execBrief.telemetry.latencyMs} ms
               </p>
             </div>
@@ -1078,10 +1167,10 @@ export function AdminDashboardView() {
             </DialogTitle>
             <DialogDescription>
               {loadingAnomaly
-                ? "Scanning live 3-branch aggregates and audit event patterns..."
+                ? `Scanning live ${state.branches.length}-branch aggregates and audit event patterns...`
                 : anomalyScan
                   ? anomalyScan.headline
-                  : "Zero-PHI operational and clinical governance check across Batu Pahat clinics."}
+                  : "Aggregated operational and PDPA governance check across Batu Pahat clinics."}
             </DialogDescription>
           </DialogHeader>
 
@@ -1160,6 +1249,6 @@ export function AdminDashboardView() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </Tabs>
   )
 }

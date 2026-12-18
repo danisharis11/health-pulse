@@ -2,9 +2,12 @@
 
 import * as React from "react"
 import {
+  CheckCircleIcon,
   LockKeyIcon,
   PaperPlaneRightIcon,
   PhoneCallIcon,
+  ShieldWarningIcon,
+  WarningOctagonIcon,
 } from "@phosphor-icons/react"
 
 import { Button } from "@/components/ui/button"
@@ -16,6 +19,7 @@ import {
   formatShortTimestamp,
   getPersonInitials,
 } from "@/lib/format"
+import { evaluateEmergencyRedFlags } from "@/lib/groq/red-flag-guard"
 
 const MSG_DRAFT_STORAGE_KEY = "healthpulse-msg-draft-v1"
 
@@ -44,12 +48,21 @@ export function SecureMessagingView({
     }
   })
   const [selectedDoctorId, setSelectedDoctorId] = React.useState(activeDoctorId)
+  const [sendingBody, setSendingBody] = React.useState<string | null>(null)
   const streamEndRef = React.useRef<HTMLDivElement | null>(null)
 
   const effectiveDoctorId =
     perspective === "PATIENT" ? selectedDoctorId : activeDoctorId
   const threadDraftKey = `${perspective}:${activePatientId}:${effectiveDoctorId}`
   const draft = draftsByThread[threadDraftKey] ?? ""
+
+  const draftRedFlag = React.useMemo(
+    () =>
+      perspective === "PATIENT" && draft.trim().length > 3
+        ? evaluateEmergencyRedFlags(draft, [])
+        : { triggered: false, matchedFlags: [] as string[] },
+    [perspective, draft]
+  )
 
   const thread = state.messages.filter(
     (m) =>
@@ -110,20 +123,57 @@ export function SecureMessagingView({
     })
   }, [thread.length])
 
-  const handleSend = (e: React.FormEvent) => {
+  const handleSend = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!draft.trim()) return
-    sendSecureMessage({
+    const body = draft.trim()
+    if (!body || sendingBody) return
+    setSendingBody(body)
+    updateDraft("")
+    const ok = await sendSecureMessage({
       patientId: activePatientId,
       doctorId: effectiveDoctorId,
       senderRole: perspective,
-      body: draft,
+      body,
     })
-    updateDraft("")
+    setSendingBody(null)
+    if (!ok) {
+      updateDraft(body)
+    }
   }
 
+  const quickReplies =
+    perspective === "PATIENT"
+      ? [
+          {
+            label: "Confirm video call",
+            text: "Confirming I will join my upcoming video consultation.",
+          },
+          {
+            label: "Share home BP",
+            text: "I would like to share my latest home blood pressure reading.",
+          },
+          {
+            label: "No side effects",
+            text: "No side effects from my current medication.",
+          },
+        ]
+      : [
+          {
+            label: "Continue daily dose",
+            text: "Please continue your current daily dose and log morning blood pressure.",
+          },
+          {
+            label: "e-Rx ready at pharmacy",
+            text: "Your e-prescription has been sent to Harmoni Care Pharmacy for pickup.",
+          },
+          {
+            label: "Seek clinic if dizzy",
+            text: "Visit the nearest clinic immediately if dizziness or chest tightness occurs.",
+          },
+        ]
+
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-3 lg:h-[calc(100dvh-5.5rem)]">
+    <div className="mx-auto flex max-w-5xl flex-col gap-3 lg:h-[calc(100dvh-5.5rem)] lg:min-h-[500px]">
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5">
         <div>
           <h1 className="text-[19px] leading-tight font-semibold tracking-tight text-foreground">
@@ -156,15 +206,15 @@ export function SecureMessagingView({
                     type="button"
                     aria-pressed={active}
                     onClick={() => setSelectedDoctorId(doc.doctor_id)}
-                    className={`inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-3 text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:min-h-8 ${
+                    className={`inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border px-3 text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:min-h-8 ${
                       active
-                        ? "bg-card text-foreground shadow-xs"
-                        : "text-muted-foreground hover:text-foreground"
+                        ? "border-surface-elevated-border bg-surface-elevated font-semibold text-foreground shadow-2xs"
+                        : "border-transparent text-muted-foreground hover:text-foreground"
                     }`}
                   >
                     <span>{formatShortName(doc.full_name)}</span>
                     {unreadCount > 0 && (
-                      <span className="clinical-code rounded-full bg-primary px-1.5 py-0.5 text-xs leading-none font-semibold text-primary-foreground">
+                      <span className="clinical-code rounded-full bg-brand-blue px-1.5 py-0.5 text-xs leading-none font-semibold text-white">
                         {unreadCount}
                       </span>
                     )}
@@ -195,15 +245,15 @@ export function SecureMessagingView({
                     type="button"
                     aria-pressed={active}
                     onClick={() => setActivePatientId(pt.patient_id)}
-                    className={`inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-3 text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:min-h-8 ${
+                    className={`inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border px-3 text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:min-h-8 ${
                       active
-                        ? "bg-card text-foreground shadow-xs"
-                        : "text-muted-foreground hover:text-foreground"
+                        ? "border-surface-elevated-border bg-surface-elevated font-semibold text-foreground shadow-2xs"
+                        : "border-transparent text-muted-foreground hover:text-foreground"
                     }`}
                   >
                     <span>{formatShortName(pt.full_name)}</span>
                     {unreadCount > 0 && (
-                      <span className="clinical-code rounded-full bg-primary px-1.5 py-0.5 text-xs leading-none font-semibold text-primary-foreground">
+                      <span className="clinical-code rounded-full bg-brand-blue px-1.5 py-0.5 text-xs leading-none font-semibold text-white">
                         {unreadCount}
                       </span>
                     )}
@@ -221,100 +271,159 @@ export function SecureMessagingView({
       </div>
 
       <Card className="flex min-h-0 flex-1 flex-col gap-0 overflow-hidden p-0">
-        {/* Thread Identity Strip */}
-        <div className="flex shrink-0 items-center gap-3 border-b border-divider bg-card px-4 py-2.5">
-          <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold text-foreground">
-            {otherInitials}
+        {/* Thread Identity Strip (With Persistent Patient Allergy Visibility for Doctors — F5) */}
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-b border-divider bg-card px-4 py-2.5">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold text-foreground">
+              {otherInitials}
+            </div>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold text-foreground">
+                {otherName}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {perspective === "PATIENT" ? (
+                  doctor?.specialty
+                ) : (
+                  <span className="clinical-code text-xs">
+                    {patient?.mrn} · {patient?.age}y {patient?.gender}
+                  </span>
+                )}
+              </p>
+            </div>
           </div>
-          <div className="min-w-0">
-            <p className="truncate text-sm font-semibold text-foreground">
-              {otherName}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {perspective === "PATIENT" ? (
-                doctor?.specialty
+
+          {perspective === "DOCTOR" && patient && (
+            <div
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${
+                patient.allergies.length > 0
+                  ? "border-clinical-danger-border bg-clinical-danger-soft text-clinical-danger"
+                  : "border-clinical-emerald-border bg-clinical-emerald-soft text-clinical-emerald"
+              }`}
+            >
+              {patient.allergies.length > 0 ? (
+                <>
+                  <ShieldWarningIcon
+                    className="size-3.5 shrink-0"
+                    weight="fill"
+                  />
+                  <span>
+                    Allergy:{" "}
+                    {patient.allergies.map((a) => a.allergen).join(", ")}
+                  </span>
+                </>
               ) : (
-                <span className="clinical-code text-xs">{patient?.mrn}</span>
+                <>
+                  <CheckCircleIcon
+                    className="size-3.5 shrink-0"
+                    weight="fill"
+                  />
+                  <span>No known drug allergies</span>
+                </>
               )}
-            </p>
-          </div>
+            </div>
+          )}
         </div>
 
-        {/* Message Stream (Fills Viewport Height Cleanly — 0 Outer Scroll) */}
+        {/* Message Stream (min-h-0 Prevents Composer Clipping on 720p Laptops — B2) */}
         <div
           role="log"
           aria-live="polite"
           aria-label="Encrypted clinical message thread"
-          className="min-h-[240px] flex-1 space-y-3 overflow-y-auto bg-background px-3.5 py-3.5 sm:px-5"
+          className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-background px-3.5 py-3.5 sm:px-5"
         >
-          {thread.length === 0 ? (
-            <div className="flex h-full min-h-[220px] items-center justify-center text-center text-sm text-muted-foreground">
+          {thread.length === 0 && !sendingBody ? (
+            <div className="flex h-full min-h-[160px] items-center justify-center text-center text-sm text-muted-foreground">
               No messages with {otherName} yet. Start the conversation below.
             </div>
           ) : (
-            thread.map((msg) => {
-              const isOwn = msg.sender_role === perspective
-              return (
-                <div
-                  key={msg.message_id}
-                  className={`flex flex-col ${isOwn ? "items-end" : "items-start"}`}
-                >
-                  <span className="mb-1 px-1 text-xs text-muted-foreground">
-                    {isOwn ? "You" : msg.sender_name} ·{" "}
-                    <span className="clinical-code">
-                      {formatShortTimestamp(msg.sent_at)}
-                    </span>
-                  </span>
+            <>
+              {thread.map((msg) => {
+                const isOwn = msg.sender_role === perspective
+                return (
                   <div
-                    className={`max-w-[88%] break-words rounded-2xl px-3.5 py-2 text-sm leading-relaxed sm:max-w-[78%] sm:px-4 ${
-                      isOwn
-                        ? "bg-brand-blue text-white"
-                        : "bg-secondary text-foreground"
-                    }`}
+                    key={msg.message_id}
+                    className={`flex flex-col ${isOwn ? "items-end" : "items-start"}`}
                   >
-                    {msg.body}
+                    <span className="mb-1 px-1 text-xs text-muted-foreground">
+                      {isOwn ? "You" : msg.sender_name} ·{" "}
+                      <span className="clinical-code">
+                        {formatShortTimestamp(msg.sent_at)}
+                      </span>
+                    </span>
+                    <div
+                      className={`max-w-[88%] break-words rounded-2xl px-3.5 py-2 text-sm leading-relaxed sm:max-w-[78%] sm:px-4 ${
+                        isOwn
+                          ? "bg-brand-blue text-white"
+                          : "bg-secondary text-foreground"
+                      }`}
+                    >
+                      {msg.body}
+                    </div>
+                  </div>
+                )
+              })}
+              {sendingBody && (
+                <div className="flex flex-col items-end opacity-75">
+                  <span className="mb-1 px-1 text-xs text-muted-foreground">
+                    You · Sending...
+                  </span>
+                  <div className="max-w-[88%] break-words rounded-2xl bg-brand-blue px-3.5 py-2 text-sm leading-relaxed text-white sm:max-w-[78%] sm:px-4">
+                    {sendingBody}
                   </div>
                 </div>
-              )
-            })
+              )}
+            </>
           )}
           <div ref={streamEndRef} />
         </div>
 
-        {/* Quick Replies & Pinned Composer */}
-        <div className="shrink-0 space-y-2.5 border-t border-divider bg-card px-3.5 py-3 sm:px-4">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-xs font-medium text-muted-foreground">
+        {/* Quick Replies, 999 Emergency Draft Intercept & Pinned Composer */}
+        <div className="shrink-0 space-y-2 border-t border-divider bg-card px-3.5 py-2.5 sm:px-4 sm:py-3">
+          {draftRedFlag.triggered && (
+            <div
+              role="alert"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-clinical-danger-border bg-clinical-danger-soft px-3 py-2 text-xs text-clinical-danger"
+            >
+              <span className="flex items-center gap-1.5 font-semibold">
+                <WarningOctagonIcon className="size-4 shrink-0" weight="fill" />
+                Emergency warning signs ({draftRedFlag.matchedFlags.join(", ")}). Do
+                not wait for a message reply.
+              </span>
+              <a
+                href="tel:999"
+                className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-md bg-destructive px-2.5 text-xs font-semibold text-white hover:bg-destructive/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              >
+                <PhoneCallIcon className="size-3.5" weight="fill" />
+                Call 999 now
+              </a>
+            </div>
+          )}
+
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+            <span className="shrink-0 text-xs font-medium text-muted-foreground">
               Quick replies:
             </span>
-            {(perspective === "PATIENT"
-              ? [
-                  "Confirming I will join my upcoming video consultation.",
-                  "I would like to share my latest home blood pressure reading.",
-                  "No side effects from my current medication.",
-                ]
-              : [
-                  "Please continue your current daily dose and log morning blood pressure.",
-                  "Your e-prescription has been sent to Harmoni Care Pharmacy for pickup.",
-                  "Visit the nearest clinic immediately if dizziness or chest tightness occurs.",
-                ]
-            ).map((preset) => (
+            {quickReplies.map((preset) => (
               <button
-                key={preset}
+                key={preset.label}
                 type="button"
                 onClick={() =>
                   updateDraft((prev) =>
-                    prev.trim() ? `${prev.trim()} ${preset}` : preset
+                    prev.trim() ? `${prev.trim()} ${preset.text}` : preset.text
                   )
                 }
-                className="min-h-11 cursor-pointer rounded-full border border-border bg-surface-subtle px-3 py-1.5 text-left text-xs font-normal text-foreground transition-colors hover:border-primary hover:bg-accent hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:min-h-8 sm:py-1"
+                className="min-h-10 shrink-0 cursor-pointer rounded-full border border-border bg-surface-subtle px-3 py-1 text-left text-xs font-medium whitespace-nowrap text-foreground transition-colors hover:border-primary hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:min-h-8"
               >
-                {preset}
+                {preset.label}
               </button>
             ))}
           </div>
 
-          <form onSubmit={handleSend} className="flex items-center gap-2.5">
+          <form
+            onSubmit={(e) => void handleSend(e)}
+            className="flex items-center gap-2.5"
+          >
             <Input
               id="secure-message-input"
               name="secureMessage"
@@ -336,9 +445,9 @@ export function SecureMessagingView({
               type="submit"
               variant="clinical"
               className="min-h-11 sm:min-h-10"
-              disabled={!draft.trim()}
+              disabled={!draft.trim() || Boolean(sendingBody)}
             >
-              Send
+              {sendingBody ? "Sending..." : "Send"}
               <PaperPlaneRightIcon className="size-4" />
             </Button>
           </form>

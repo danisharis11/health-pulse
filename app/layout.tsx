@@ -3,9 +3,8 @@ import { Geist, JetBrains_Mono } from "next/font/google"
 import { Toaster } from "sonner"
 
 import "./globals.css"
+import { cn } from "cn"
 import { ThemeProvider } from "@/components/theme-provider"
-import { TooltipProvider } from "@/components/ui/tooltip"
-import { cn } from "@/lib/utils"
 
 const fontSans = Geist({
   subsets: ["latin"],
@@ -49,27 +48,25 @@ export default function RootLayout({
     >
       <body className="min-h-dvh bg-background font-sans text-sm leading-6 text-foreground">
         <ThemeProvider defaultTheme="light" enableSystem={false}>
-          <TooltipProvider delay={200}>
-            {children}
-            <Toaster
-              position="top-right"
-              offset={56}
-              duration={3000}
-              visibleToasts={2}
-              closeButton
-              toastOptions={{
-                style: {
-                  background: "var(--card)",
-                  border: "1px solid var(--border)",
-                  color: "var(--foreground)",
-                  borderRadius: "10px",
-                  fontSize: "13.5px",
-                  maxWidth: "380px",
-                  boxShadow: "0 10px 24px -8px rgba(0, 0, 0, 0.16)",
-                },
-              }}
-            />
-          </TooltipProvider>
+          {children}
+          <Toaster
+            position="top-right"
+            offset={56}
+            duration={3000}
+            visibleToasts={2}
+            closeButton
+            toastOptions={{
+              style: {
+                background: "var(--card)",
+                border: "1px solid var(--border)",
+                color: "var(--foreground)",
+                borderRadius: "10px",
+                fontSize: "13.5px",
+                maxWidth: "380px",
+                boxShadow: "0 10px 24px -8px rgba(0, 0, 0, 0.16)",
+              },
+            }}
+          />
         </ThemeProvider>
       </body>
     </html>

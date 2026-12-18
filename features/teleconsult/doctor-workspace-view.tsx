@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import {
+  ArrowCounterClockwiseIcon,
   ArrowDownIcon,
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -300,8 +301,13 @@ export function DoctorWorkspaceView() {
 
   // F7 & F15: Inline validation error state (never fabricate vitals)
   const [formErrors, setFormErrors] = React.useState<Record<string, string>>({})
-  // F10: Final clinician sign-off confirmation dialog
+  // F10: Final clinician sign-off confirmation dialog + signing state (F5)
   const [signConfirmOpen, setSignConfirmOpen] = React.useState(false)
+  const [signing, setSigning] = React.useState(false)
+  // F9: Non-destructive Undo for Structure SOAP rewrite
+  const [notesBeforeSoap, setNotesBeforeSoap] = React.useState<string | null>(
+    null
+  )
 
   // Post-Sign inline handoff banner
   const [signedBanner, setSignedBanner] = React.useState<{
@@ -352,6 +358,13 @@ export function DoctorWorkspaceView() {
       queueMicrotask(() => setSelectedApptId(nextId))
     }
   }, [selectedApptId, selectedAppt?.appointment_id])
+
+  // P0 F1: Keep HealthPulseContext activePatientId synced with currently open patient so Clinical Copilot is always accurate
+  React.useEffect(() => {
+    if (selectedAppt?.patient_id) {
+      setActivePatientId(selectedAppt.patient_id)
+    }
+  }, [selectedAppt?.patient_id, setActivePatientId])
 
   const patient = state.patients.find(
     (p) => p.patient_id === selectedAppt?.patient_id
@@ -482,57 +495,102 @@ export function DoctorWorkspaceView() {
     })
   }
 
+  const isTeleconsultAppt = selectedAppt?.mode === "TELEMEDICINE"
+
   const validateVitals = (): {
     valid: boolean
     errors: Record<string, string>
     parsed?: {
-      bloodPressure: string
-      heartRateBpm: number
-      temperatureC: number
-      spo2Percent: number
+      bloodPressure?: string
+      heartRateBpm?: number
+      temperatureC?: number
+      spo2Percent?: number
     }
   } => {
     const errors: Record<string, string> = {}
-    const bpMatch = bp.trim().match(/^(\d{2,3})\s*\/\s*(\d{2,3})(?:\s*mmHg)?$/i)
-    if (!bpMatch) {
-      errors.bp = "Use systolic/diastolic format (e.g. 120/80)."
-    } else {
-      const sys = Number(bpMatch[1])
-      const dia = Number(bpMatch[2])
-      if (sys < 60 || sys > 260 || dia < 30 || dia > 160 || dia >= sys) {
-        errors.bp = "BP must be 60–260 / 30–160 mmHg."
+    const parsed: {
+      bloodPressure?: string
+      heartRateBpm?: number
+      temperatureC?: number
+      spo2Percent?: number
+    } = {}
+
+    const bpTrim = bp.trim()
+    if (bpTrim) {
+      const bpMatch = bpTrim.match(/^(\d{2,3})\s*\/\s*(\d{2,3})(?:\s*mmHg)?$/i)
+      if (!bpMatch) {
+        errors.bp = "Use systolic/diastolic format (e.g. 120/80)."
+      } else {
+        const sys = Number(bpMatch[1])
+        const dia = Number(bpMatch[2])
+        if (sys < 60 || sys > 260 || dia < 30 || dia > 160 || dia >= sys) {
+          errors.bp = "BP must be 60–260 / 30–160 mmHg."
+        } else {
+          parsed.bloodPressure = `${bpMatch[1]}/${bpMatch[2]}`
+        }
       }
+    } else if (!isTeleconsultAppt) {
+      errors.bp = "Required for in-clinic visits (e.g. 120/80)."
     }
 
-    const hrNum = Number(hr.trim())
-    if (!hr.trim() || Number.isNaN(hrNum) || hrNum < 30 || hrNum > 220) {
-      errors.hr = "Heart rate must be 30–220 bpm."
+    const hrTrim = hr.trim()
+    if (hrTrim) {
+      const hrNum = Number(hrTrim)
+      if (Number.isNaN(hrNum) || hrNum < 30 || hrNum > 220) {
+        errors.hr = "Heart rate must be 30–220 bpm."
+      } else {
+        parsed.heartRateBpm = Math.round(hrNum)
+      }
+    } else if (!isTeleconsultAppt) {
+      errors.hr = "Required for in-clinic visits (30–220 bpm)."
     }
 
-    const tempNum = Number(temp.trim())
-    if (!temp.trim() || Number.isNaN(tempNum) || tempNum < 34.0 || tempNum > 43.0) {
-      errors.temp = "Temperature must be 34.0–43.0 °C."
+    const tempTrim = temp.trim()
+    if (tempTrim) {
+      const tempNum = Number(tempTrim)
+      if (Number.isNaN(tempNum) || tempNum < 34.0 || tempNum > 43.0) {
+        errors.temp = "Temperature must be 34.0–43.0 °C."
+      } else {
+        parsed.temperatureC = Number(tempNum.toFixed(1))
+      }
+    } else if (!isTeleconsultAppt) {
+      errors.temp = "Required for in-clinic visits (34.0–43.0 °C)."
     }
 
-    const spo2Num = Number(spo2.trim())
-    if (!spo2.trim() || Number.isNaN(spo2Num) || spo2Num < 50 || spo2Num > 100) {
-      errors.spo2 = "SpO₂ must be 50–100%."
+    const spo2Trim = spo2.trim()
+    if (spo2Trim) {
+      const spo2Num = Number(spo2Trim)
+      if (Number.isNaN(spo2Num) || spo2Num < 50 || spo2Num > 100) {
+        errors.spo2 = "SpO₂ must be 50–100%."
+      } else {
+        parsed.spo2Percent = Math.round(spo2Num)
+      }
+    } else if (!isTeleconsultAppt) {
+      errors.spo2 = "Required for in-clinic visits (50–100%)."
     }
 
-    if (Object.keys(errors).length > 0 || !bpMatch) {
+    if (Object.keys(errors).length > 0) {
       return { valid: false, errors }
     }
     return {
       valid: true,
       errors: {},
-      parsed: {
-        bloodPressure: `${bpMatch[1]}/${bpMatch[2]}`,
-        heartRateBpm: Math.round(hrNum),
-        temperatureC: Number(tempNum.toFixed(1)),
-        spo2Percent: Math.round(spo2Num),
-      },
+      parsed,
     }
   }
+
+  const formattedVitalsSummary = React.useMemo(() => {
+    const parts: string[] = []
+    if (bp.trim()) parts.push(`BP ${bp.trim()}`)
+    if (hr.trim()) parts.push(`HR ${hr.trim()} bpm`)
+    if (temp.trim()) parts.push(`${temp.trim()}°C`)
+    if (spo2.trim()) parts.push(`SpO₂ ${spo2.trim()}%`)
+    return parts.length > 0
+      ? parts.join(" · ")
+      : isTeleconsultAppt
+        ? "No home vitals recorded (video visit)"
+        : "Vitals pending"
+  }, [bp, hr, temp, spo2, isTeleconsultAppt])
 
   const handleSelectAppointment = (appointmentId: string) => {
     if (selectedApptId) {
@@ -582,6 +640,7 @@ export function DoctorWorkspaceView() {
     setEmrDigest(null)
     setSummaryDraft(null)
     setAmbientSoap(null)
+    setNotesBeforeSoap(null)
     setSummaryDialogOpen(false)
     setSignConfirmOpen(false)
     setSignedBanner(null)
@@ -634,11 +693,12 @@ export function DoctorWorkspaceView() {
       const json = (await res.json()) as {
         data: DoctorAmbientSoapOutput
       }
+      setNotesBeforeSoap(clinicalNotes)
       setAmbientSoap(json.data)
       setClinicalNotes(json.data.structuredNotes)
       clearFieldError("clinicalNotes")
       toast.success(
-        "Shorthand structured into SOAP. Review suggested ICD-10 below."
+        "Shorthand structured into SOAP. Click Undo rewrite anytime."
       )
     } catch {
       toast.error("Unable to structure notes right now.")
@@ -734,7 +794,12 @@ export function DoctorWorkspaceView() {
           icd10Code: icdEntry.code,
           diagnosisTitle: icdEntry.title,
           clinicalNotes: clinicalNotes.trim(),
-          vitals: vitalsCheck.parsed,
+          vitals: {
+            bloodPressure: vitalsCheck.parsed.bloodPressure ?? "Not recorded",
+            heartRateBpm: vitalsCheck.parsed.heartRateBpm ?? "Not recorded",
+            temperatureC: vitalsCheck.parsed.temperatureC ?? "Not recorded",
+            spo2Percent: vitalsCheck.parsed.spo2Percent ?? "Not recorded",
+          },
           medications: draftItems.map((i) => ({
             name: i.medicationName,
             dosage: i.dosage,
@@ -780,6 +845,16 @@ export function DoctorWorkspaceView() {
     med: MedicationFormularyItem,
     bypassAllergyCheck = false
   ) => {
+    if (
+      draftItems.some(
+        (d) => d.medicationName.toLowerCase() === med.name.toLowerCase()
+      )
+    ) {
+      toast.info(
+        `${med.name} is already staged. Adjust its dosage or quantity directly below.`
+      )
+      return
+    }
     if (!bypassAllergyCheck && patient) {
       const conflict = checkAllergyConflict(
         med.name,
@@ -840,7 +915,7 @@ export function DoctorWorkspaceView() {
   }
 
   const confirmSignAndDispatch = async () => {
-    if (!selectedAppt || !patient || !doctor) return
+    if (!selectedAppt || !patient || !doctor || signing) return
     const vitalsCheck = validateVitals()
     if (!vitalsCheck.valid || !vitalsCheck.parsed) {
       setFormErrors(vitalsCheck.errors)
@@ -855,40 +930,53 @@ export function DoctorWorkspaceView() {
     const effectiveOverride =
       activeAllergyConflicts.length > 0 ? recordedOverrideReason : null
 
-    const result = await completeConsultationAndPrescribe({
-      appointmentId: selectedAppt.appointment_id,
-      doctorId: doctor.doctor_id,
-      patientId: patient.patient_id,
-      branchId: selectedAppt.branch_id,
-      icd10Code: icdEntry.code,
-      diagnosisTitle: icdEntry.title,
-      summaryForPatient: summaryForPatient.trim(),
-      clinicalNotes: clinicalNotes.trim(),
-      vitals: {
-        bloodPressure: `${vitalsCheck.parsed.bloodPressure} mmHg`,
-        heartRateBpm: vitalsCheck.parsed.heartRateBpm,
-        temperatureC: vitalsCheck.parsed.temperatureC,
-        spo2Percent: vitalsCheck.parsed.spo2Percent,
-        recordedAt: new Date().toISOString(),
-      },
-      items: draftItems.map((i) => ({
-        medicationName: i.medicationName,
-        genericClass: i.genericClass,
-        dosage: i.dosage,
-        frequency: i.frequency,
-        durationDays: i.durationDays,
-        quantity: i.quantity,
-        instructions: i.instructions,
-      })),
-      allergyOverrideReason: effectiveOverride,
-    })
+    setSigning(true)
+    try {
+      const result = await completeConsultationAndPrescribe({
+        appointmentId: selectedAppt.appointment_id,
+        doctorId: doctor.doctor_id,
+        patientId: patient.patient_id,
+        branchId: selectedAppt.branch_id,
+        icd10Code: icdEntry.code,
+        diagnosisTitle: icdEntry.title,
+        summaryForPatient: summaryForPatient.trim(),
+        clinicalNotes: clinicalNotes.trim(),
+        vitals: {
+          ...(vitalsCheck.parsed.bloodPressure
+            ? { bloodPressure: `${vitalsCheck.parsed.bloodPressure} mmHg` }
+            : {}),
+          ...(vitalsCheck.parsed.heartRateBpm !== undefined
+            ? { heartRateBpm: vitalsCheck.parsed.heartRateBpm }
+            : {}),
+          ...(vitalsCheck.parsed.temperatureC !== undefined
+            ? { temperatureC: vitalsCheck.parsed.temperatureC }
+            : {}),
+          ...(vitalsCheck.parsed.spo2Percent !== undefined
+            ? { spo2Percent: vitalsCheck.parsed.spo2Percent }
+            : {}),
+          recordedAt: new Date().toISOString(),
+        },
+        items: draftItems.map((i) => ({
+          medicationName: i.medicationName,
+          genericClass: i.genericClass,
+          dosage: i.dosage,
+          frequency: i.frequency,
+          durationDays: i.durationDays,
+          quantity: i.quantity,
+          instructions: i.instructions,
+        })),
+        allergyOverrideReason: effectiveOverride,
+      })
 
-    setSignConfirmOpen(false)
-    if (!result) return
-    setSignedBanner({
-      rxCode: result.prescription?.rx_code ?? null,
-      patientName: patient.full_name,
-    })
+      setSignConfirmOpen(false)
+      if (!result) return
+      setSignedBanner({
+        rxCode: result.prescription?.rx_code ?? null,
+        patientName: patient.full_name,
+      })
+    } finally {
+      setSigning(false)
+    }
   }
 
   const isCompletedAppt = selectedAppt?.status === "COMPLETED"
@@ -932,10 +1020,10 @@ export function DoctorWorkspaceView() {
               type="button"
               aria-pressed={queueScope === "mine"}
               onClick={() => setQueueScope("mine")}
-              className={`min-h-11 cursor-pointer rounded-md px-2.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-8.5 sm:px-2 ${
+              className={`min-h-11 cursor-pointer rounded-md border px-2.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-8.5 sm:px-2 ${
                 queueScope === "mine"
-                  ? "bg-card text-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground"
+                  ? "border-surface-elevated-border bg-surface-elevated font-semibold text-foreground shadow-2xs"
+                  : "border-transparent text-muted-foreground hover:text-foreground"
               }`}
             >
               My queue ({myActiveQueue.length})
@@ -944,10 +1032,10 @@ export function DoctorWorkspaceView() {
               type="button"
               aria-pressed={queueScope === "all"}
               onClick={() => setQueueScope("all")}
-              className={`min-h-11 cursor-pointer rounded-md px-2.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-8.5 sm:px-2 ${
+              className={`min-h-11 cursor-pointer rounded-md border px-2.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-8.5 sm:px-2 ${
                 queueScope === "all"
-                  ? "bg-card text-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground"
+                  ? "border-surface-elevated-border bg-surface-elevated font-semibold text-foreground shadow-2xs"
+                  : "border-transparent text-muted-foreground hover:text-foreground"
               }`}
             >
               All clinics ({allActiveQueue.length})
@@ -1016,8 +1104,8 @@ export function DoctorWorkspaceView() {
         branchName={getBranchName(patient.primary_branch_id)}
       />
 
-      {/* 3. VIEWPORT-LOCKED SPLIT-PANE CLINICAL WORKSPACE (Independent Pane Scroll + Sticky Sign Footer) */}
-      <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-border bg-card shadow-2xs xl:h-[calc(100dvh-10.75rem)] xl:grid-cols-12 xl:divide-x xl:divide-divider">
+      {/* 3. VIEWPORT-LOCKED SPLIT-PANE CLINICAL WORKSPACE (With Min-Height Floor for 720p Laptops) */}
+      <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-border bg-card shadow-2xs xl:h-[calc(100dvh-10.75rem)] xl:min-h-[540px] xl:grid-cols-12 xl:divide-x xl:divide-divider">
         {/* LEFT PANE (col-span-5): Consult & Triage | History & BP Trend */}
         <div className="flex min-h-0 flex-col xl:col-span-5">
           <Tabs
@@ -1073,7 +1161,7 @@ export function DoctorWorkspaceView() {
                         <Button
                           size="xs"
                           variant="clinical"
-                          className="min-h-9 sm:min-h-7"
+                          className="min-h-11 sm:min-h-7.5"
                           onClick={() => {
                             setCallActive(true)
                             setVideoExpanded(true)
@@ -1089,7 +1177,7 @@ export function DoctorWorkspaceView() {
                         <Button
                           size="xs"
                           variant="outline"
-                          className="min-h-9 sm:min-h-7"
+                          className="min-h-11 sm:min-h-7.5"
                           onClick={() => setVideoExpanded((v) => !v)}
                         >
                           {videoExpanded ? "Collapse" : "Show controls"}
@@ -1139,7 +1227,7 @@ export function DoctorWorkspaceView() {
                         </div>
                       ) : (
                         <div className="my-3 flex items-center gap-3 rounded-md bg-card px-3.5 py-2.5">
-                          <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-semibold text-primary">
+                          <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-semibold text-accent-foreground">
                             {getPersonInitials(patient.full_name)}
                           </div>
                           <div className="min-w-0 text-left">
@@ -1314,7 +1402,7 @@ export function DoctorWorkspaceView() {
                       Cross-branch clinical digest
                     </span>
                     <span className="clinical-code text-xs text-muted-foreground">
-                      Zero-PII · {emrDigest.telemetry.latencyMs} ms
+                      De-identified · {emrDigest.telemetry.latencyMs} ms
                     </span>
                   </div>
                   <p className="text-sm font-semibold text-foreground">
@@ -1362,8 +1450,11 @@ export function DoctorWorkspaceView() {
                   : historical
                 if (points.length < 2) return null
 
-                const minVal = 65
-                const maxVal = 165
+                const minVal = 60
+                const maxVal = Math.max(
+                  165,
+                  ...points.map((p) => p.sys + 10)
+                )
                 const w = 380
                 const h = 62
                 const padX = 42
@@ -1393,19 +1484,24 @@ export function DoctorWorkspaceView() {
 
                 return (
                   <div className="rounded-md border border-border bg-background p-3.5">
-                    <div className="mb-1.5 flex items-center justify-between gap-2">
+                    <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
                       <span className="text-[13px] font-semibold text-foreground">
                         Blood pressure trend
                       </span>
-                      <span
-                        className={`clinical-code text-xs font-semibold ${
-                          latest.sys >= 140
-                            ? "text-clinical-amber"
-                            : "text-primary"
-                        }`}
-                      >
-                        {latest.sys}/{latest.dia} mmHg
-                      </span>
+                      <div className="flex items-center gap-2.5 text-xs">
+                        <span className="text-muted-foreground">
+                          Solid: Sys · Dashed: Dia
+                        </span>
+                        <span
+                          className={`clinical-code font-semibold ${
+                            latest.sys >= 140
+                              ? "text-clinical-amber"
+                              : "text-primary"
+                          }`}
+                        >
+                          {latest.sys}/{latest.dia} mmHg
+                        </span>
+                      </div>
                     </div>
                     <svg
                       viewBox={`0 0 ${w} ${h + 34}`}
@@ -1627,83 +1723,138 @@ export function DoctorWorkspaceView() {
                 </div>
               )}
 
-              {/* Inline 4-Up Vitals Strip (F7/F10: validated inline & locked when COMPLETED) */}
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                <div className="space-y-1">
-                  <label
-                    htmlFor="vitals-bp"
-                    className="block text-[13px] font-medium text-muted-foreground"
-                  >
-                    BP (mmHg)
-                  </label>
-                  <Input
-                    id="vitals-bp"
-                    disabled={isCompletedAppt}
-                    aria-invalid={Boolean(formErrors.bp)}
-                    value={bp}
-                    onChange={(e) => {
-                      setBp(e.target.value)
-                      clearFieldError("bp")
-                    }}
-                    className="h-10 text-sm tabular-nums sm:h-8.5"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label
-                    htmlFor="vitals-hr"
-                    className="block text-[13px] font-medium text-muted-foreground"
-                  >
-                    Heart rate (bpm)
-                  </label>
-                  <Input
-                    id="vitals-hr"
-                    disabled={isCompletedAppt}
-                    aria-invalid={Boolean(formErrors.hr)}
-                    value={hr}
-                    onChange={(e) => {
-                      setHr(e.target.value)
-                      clearFieldError("hr")
-                    }}
-                    className="h-10 text-sm tabular-nums sm:h-8.5"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label
-                    htmlFor="vitals-temp"
-                    className="block text-[13px] font-medium text-muted-foreground"
-                  >
-                    Temp (°C)
-                  </label>
-                  <Input
-                    id="vitals-temp"
-                    disabled={isCompletedAppt}
-                    aria-invalid={Boolean(formErrors.temp)}
-                    value={temp}
-                    onChange={(e) => {
-                      setTemp(e.target.value)
-                      clearFieldError("temp")
-                    }}
-                    className="h-10 text-sm tabular-nums sm:h-8.5"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label
-                    htmlFor="vitals-spo2"
-                    className="block text-[13px] font-medium text-muted-foreground"
-                  >
-                    SpO₂ (%)
-                  </label>
-                  <Input
-                    id="vitals-spo2"
-                    disabled={isCompletedAppt}
-                    aria-invalid={Boolean(formErrors.spo2)}
-                    value={spo2}
-                    onChange={(e) => {
-                      setSpo2(e.target.value)
-                      clearFieldError("spo2")
-                    }}
-                    className="h-10 text-sm tabular-nums sm:h-8.5"
-                  />
+              {/* Inline 4-Up Vitals Strip (Optional for Video Visits, Required In-Clinic — F4) */}
+              <div className="space-y-1.5">
+                {isTeleconsultAppt && !isCompletedAppt && (
+                  <p className="text-xs text-muted-foreground">
+                    Video consultation: vitals are optional — enter home
+                    readings if patient has a monitor.
+                  </p>
+                )}
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="vitals-bp"
+                      className="block text-[13px] font-medium text-muted-foreground"
+                    >
+                      BP (mmHg)
+                    </label>
+                    <Input
+                      id="vitals-bp"
+                      disabled={isCompletedAppt}
+                      aria-invalid={Boolean(formErrors.bp)}
+                      aria-describedby={formErrors.bp ? "vitals-bp-err" : undefined}
+                      placeholder="120/80"
+                      value={bp}
+                      onChange={(e) => {
+                        setBp(e.target.value)
+                        clearFieldError("bp")
+                      }}
+                      className="h-10 text-sm tabular-nums sm:h-8.5"
+                    />
+                    {formErrors.bp && (
+                      <p
+                        id="vitals-bp-err"
+                        className="text-xs text-clinical-danger"
+                      >
+                        {formErrors.bp}
+                      </p>
+                    )}
+                  </div>
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="vitals-hr"
+                      className="block text-[13px] font-medium text-muted-foreground"
+                    >
+                      Heart rate (bpm)
+                    </label>
+                    <Input
+                      id="vitals-hr"
+                      inputMode="numeric"
+                      disabled={isCompletedAppt}
+                      aria-invalid={Boolean(formErrors.hr)}
+                      aria-describedby={formErrors.hr ? "vitals-hr-err" : undefined}
+                      placeholder="72"
+                      value={hr}
+                      onChange={(e) => {
+                        setHr(e.target.value)
+                        clearFieldError("hr")
+                      }}
+                      className="h-10 text-sm tabular-nums sm:h-8.5"
+                    />
+                    {formErrors.hr && (
+                      <p
+                        id="vitals-hr-err"
+                        className="text-xs text-clinical-danger"
+                      >
+                        {formErrors.hr}
+                      </p>
+                    )}
+                  </div>
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="vitals-temp"
+                      className="block text-[13px] font-medium text-muted-foreground"
+                    >
+                      Temp (°C)
+                    </label>
+                    <Input
+                      id="vitals-temp"
+                      inputMode="decimal"
+                      disabled={isCompletedAppt}
+                      aria-invalid={Boolean(formErrors.temp)}
+                      aria-describedby={
+                        formErrors.temp ? "vitals-temp-err" : undefined
+                      }
+                      placeholder="36.7"
+                      value={temp}
+                      onChange={(e) => {
+                        setTemp(e.target.value)
+                        clearFieldError("temp")
+                      }}
+                      className="h-10 text-sm tabular-nums sm:h-8.5"
+                    />
+                    {formErrors.temp && (
+                      <p
+                        id="vitals-temp-err"
+                        className="text-xs text-clinical-danger"
+                      >
+                        {formErrors.temp}
+                      </p>
+                    )}
+                  </div>
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="vitals-spo2"
+                      className="block text-[13px] font-medium text-muted-foreground"
+                    >
+                      SpO₂ (%)
+                    </label>
+                    <Input
+                      id="vitals-spo2"
+                      inputMode="numeric"
+                      disabled={isCompletedAppt}
+                      aria-invalid={Boolean(formErrors.spo2)}
+                      aria-describedby={
+                        formErrors.spo2 ? "vitals-spo2-err" : undefined
+                      }
+                      placeholder="98"
+                      value={spo2}
+                      onChange={(e) => {
+                        setSpo2(e.target.value)
+                        clearFieldError("spo2")
+                      }}
+                      className="h-10 text-sm tabular-nums sm:h-8.5"
+                    />
+                    {formErrors.spo2 && (
+                      <p
+                        id="vitals-spo2-err"
+                        className="text-xs text-clinical-danger"
+                      >
+                        {formErrors.spo2}
+                      </p>
+                    )}
+                  </div>
                 </div>
               </div>
 
@@ -1739,16 +1890,33 @@ export function DoctorWorkspaceView() {
                   >
                     Clinical notes (EMR)
                   </label>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={loadingAmbientSoap || isCompletedAppt}
-                    onClick={() => void handleStructureShorthand()}
-                  >
-                    <FileTextIcon className="size-3.5 text-primary" />
-                    {loadingAmbientSoap ? "Structuring..." : "Structure SOAP"}
-                  </Button>
+                  <div className="flex items-center gap-1.5">
+                    {notesBeforeSoap !== null && !isCompletedAppt && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => {
+                          setClinicalNotes(notesBeforeSoap)
+                          setNotesBeforeSoap(null)
+                          toast.info("Restored your original clinical notes.")
+                        }}
+                      >
+                        <ArrowCounterClockwiseIcon className="size-3.5" />
+                        Undo rewrite
+                      </Button>
+                    )}
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={loadingAmbientSoap || isCompletedAppt}
+                      onClick={() => void handleStructureShorthand()}
+                    >
+                      <FileTextIcon className="size-3.5 text-primary" />
+                      {loadingAmbientSoap ? "Structuring..." : "Structure SOAP"}
+                    </Button>
+                  </div>
                 </div>
                 <Textarea
                   id="doctor-notes"
@@ -1795,7 +1963,7 @@ export function DoctorWorkspaceView() {
                               }
                             }}
                             title={cand.rationale}
-                            className={`inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-md border px-2 py-1 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
+                            className={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-8 sm:px-2 ${
                               icd10Code === cand.code
                                 ? "border-primary bg-accent font-medium text-foreground"
                                 : "border-border bg-card text-foreground hover:border-primary/40"
@@ -1871,7 +2039,7 @@ export function DoctorWorkspaceView() {
               value="rx"
               className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3.5 sm:px-5"
             >
-              {/* Compact Diagnosis & Vitals Context Strip (No Memory Bridge) */}
+              {/* Compact Diagnosis & Vitals Context Strip (Never Renders Blank Units) */}
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-surface-subtle px-3 py-2 text-xs text-muted-foreground">
                 <span className="font-medium text-foreground">
                   <span className="clinical-code mr-1.5 text-primary">
@@ -1879,9 +2047,7 @@ export function DoctorWorkspaceView() {
                   </span>
                   {icd10Catalog.find((i) => i.code === icd10Code)?.title}
                 </span>
-                <span className="clinical-code">
-                  BP {bp} · HR {hr} · Temp {temp}°C
-                </span>
+                <span className="clinical-code">{formattedVitalsSummary}</span>
               </div>
 
               {patient.allergies.length > 0 ? (
@@ -1948,13 +2114,32 @@ export function DoctorWorkspaceView() {
                   data-testid="staged-rx-list"
                   className="divide-y divide-divider rounded-md border border-border bg-surface-subtle px-3.5"
                 >
-                  {draftItems.map((item) => (
+                  {draftItems.map((item) => {
+                    const rowConflict = patient
+                      ? checkAllergyConflict(
+                          item.medicationName,
+                          item.genericClass,
+                          patient.allergies
+                        )
+                      : null
+                    return (
                     <div key={item.id} className="space-y-2 py-3">
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
-                          <p className="text-sm font-semibold text-foreground">
-                            {item.medicationName}
-                          </p>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="text-sm font-semibold text-foreground">
+                              {item.medicationName}
+                            </p>
+                            {rowConflict && (
+                              <span className="inline-flex items-center gap-1 rounded bg-clinical-danger-soft px-1.5 py-0.5 text-xs font-semibold text-clinical-danger">
+                                <ShieldWarningIcon
+                                  className="size-3 shrink-0"
+                                  weight="fill"
+                                />
+                                Override: {rowConflict.allergen}
+                              </span>
+                            )}
+                          </div>
                           <p className="text-xs text-muted-foreground">
                             {item.instructions}
                           </p>
@@ -2046,7 +2231,27 @@ export function DoctorWorkspaceView() {
                         </label>
                       </div>
                     </div>
-                  ))}
+                  )
+                  })}
+                </div>
+              )}
+
+              {draftItems.length > 0 && !isCompletedAppt && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-divider bg-background px-3 py-2 text-xs text-muted-foreground">
+                  <span>
+                    Include these {draftItems.length} medication(s) in the
+                    patient&apos;s EN/BM visit summary?
+                  </span>
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    disabled={loadingSummaryDraft}
+                    onClick={handleDraftBilingualSummary}
+                  >
+                    <TranslateIcon className="size-3.5 text-primary" />
+                    {loadingSummaryDraft ? "Drafting..." : "Update EN/BM"}
+                  </Button>
                 </div>
               )}
             </TabsContent>
@@ -2158,9 +2363,7 @@ export function DoctorWorkspaceView() {
             </div>
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <span className="text-muted-foreground">Vitals</span>
-              <span className="clinical-code">
-                BP {bp} · HR {hr} · {temp}°C · SpO₂ {spo2}%
-              </span>
+              <span className="clinical-code">{formattedVitalsSummary}</span>
             </div>
             {draftItems.length > 0 && (
               <div className="border-t border-divider pt-2">
@@ -2186,12 +2389,13 @@ export function DoctorWorkspaceView() {
           </div>
 
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={signing}>Cancel</AlertDialogCancel>
             <AlertDialogAction
               variant="clinical"
+              disabled={signing}
               onClick={confirmSignAndDispatch}
             >
-              Confirm &amp; sign
+              {signing ? "Signing & locking..." : "Confirm & sign"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -2277,7 +2481,7 @@ export function DoctorWorkspaceView() {
               onClick={() => {
                 if (!summaryDraft) return
                 setSummaryForPatient(
-                  `${summaryDraft.data.summaryEn} | BM: ${summaryDraft.data.summaryBm}`
+                  `${summaryDraft.data.summaryEn}\n\nBM: ${summaryDraft.data.summaryBm}`
                 )
                 toast.success("Applied EN/BM summary for clinician review.")
                 setSummaryDialogOpen(false)
@@ -2338,19 +2542,28 @@ export function DoctorWorkspaceView() {
           </AlertDialogHeader>
 
           <div className="space-y-1.5">
-            <label
-              htmlFor="allergy-override-reason"
-              className="block text-[13px] font-medium text-foreground"
-            >
-              Audited override justification (forwarded to Pharmacist if
-              overridden)
-            </label>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <label
+                htmlFor="allergy-override-reason"
+                className="block text-[13px] font-medium text-foreground"
+              >
+                Audited override justification (forwarded to Pharmacist)
+              </label>
+              <span className="clinical-code text-xs text-muted-foreground">
+                Min.{" "}
+                {allergyConflictModal?.severity === "SEVERE" ? 15 : 8} chars
+              </span>
+            </div>
             <Input
               id="allergy-override-reason"
               value={overrideReason}
               onChange={(e) => setOverrideReason(e.target.value)}
-              placeholder="Leave blank to cancel and select a safe alternative..."
-              className="h-9.5 text-sm"
+              placeholder={
+                allergyConflictModal?.severity === "SEVERE"
+                  ? "Required: document specialist rationale & anaphylaxis monitoring plan..."
+                  : "Leave blank to cancel and select a safe alternative..."
+              }
+              className="h-10 text-sm"
             />
           </div>
 
@@ -2372,7 +2585,10 @@ export function DoctorWorkspaceView() {
               )}
               <AlertDialogAction
                 variant="destructive"
-                disabled={overrideReason.trim().length < 6}
+                disabled={
+                  overrideReason.trim().length <
+                  (allergyConflictModal?.severity === "SEVERE" ? 15 : 8)
+                }
                 onClick={() => {
                   if (allergyConflictModal) {
                     setRecordedOverrideReason(overrideReason.trim())

@@ -156,7 +156,8 @@ export function PatientRecordsView() {
             Health records
           </h1>
           <p className="text-xs text-pretty text-muted-foreground">
-            Synced across all 3 Harmoni Care Batu Pahat&nbsp;clinics.
+            Synced across all {state.branches.length} Harmoni Care Batu
+            Pahat&nbsp;clinics.
           </p>
         </div>
         <Button
@@ -209,14 +210,14 @@ export function PatientRecordsView() {
               <span>No known drug allergies</span>
             )}
           </div>
-          <span className="clinical-code text-xs text-muted-foreground">
+          <span className="clinical-code rounded-md bg-card/85 px-2 py-0.5 text-xs font-medium text-foreground">
             Blood {activePatient.blood_type} · {activePatient.ic_masked}
           </span>
         </div>
       )}
 
-      {/* Viewport-Locked Split-Pane Record Sheet (Independent Pane Scroll on Desktop) */}
-      <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-border bg-card shadow-2xs lg:h-[calc(100dvh-11.25rem)] lg:grid-cols-12 lg:divide-x lg:divide-divider print:h-auto print:grid-cols-1 print:divide-x-0 print:overflow-visible">
+      {/* Viewport-Locked Split-Pane Record Sheet (With Min-Height Floor for 720p Laptops) */}
+      <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-border bg-card shadow-2xs lg:h-[calc(100dvh-11.25rem)] lg:min-h-[520px] lg:grid-cols-12 lg:divide-x lg:divide-divider print:h-auto print:min-h-0 print:grid-cols-1 print:divide-x-0 print:overflow-visible">
         {/* Visit History */}
         <section className="min-w-0 p-4 sm:p-5 lg:col-span-7 lg:overflow-y-auto print:col-span-1 print:overflow-visible">
           <div className="border-b border-divider pb-2.5">
@@ -234,8 +235,8 @@ export function PatientRecordsView() {
                 No clinic visits recorded yet
               </p>
               <p className="mx-auto max-w-xs text-[13px] text-muted-foreground">
-                Once you complete a telemedicine or in-clinic visit at any
-                Harmoni Care Batu Pahat branch, your summary will appear here.
+                Your visit summaries will appear here after your first clinic or
+                video consultation.
               </p>
               <Button
                 size="sm"
@@ -289,24 +290,34 @@ export function PatientRecordsView() {
                       </span>
                       {rec.vitals && (
                         <span
-                          title="Blood Pressure · Heart Rate · Oxygen Saturation"
+                          title="Recorded clinical vitals"
                           className="clinical-code text-xs text-muted-foreground"
                         >
-                          BP {rec.vitals.bloodPressure} · Pulse{" "}
-                          {rec.vitals.heartRateBpm} bpm · Oxygen{" "}
-                          {rec.vitals.spo2Percent}%
+                          {[
+                            rec.vitals.bloodPressure
+                              ? `BP ${rec.vitals.bloodPressure}`
+                              : null,
+                            rec.vitals.heartRateBpm !== undefined
+                              ? `Pulse ${rec.vitals.heartRateBpm} bpm`
+                              : null,
+                            rec.vitals.spo2Percent !== undefined
+                              ? `Oxygen ${rec.vitals.spo2Percent}%`
+                              : null,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ") || "Remote visit (no vitals)"}
                         </span>
                       )}
                     </div>
 
-                    {/* Plain-Language EN/BM Visit Explainer (Decision-Support Only) */}
-                    <div className="no-print pt-1">
+                    {/* Plain-Language EN/BM Visit Explainer (Printable Once Expanded!) */}
+                    <div className="pt-1">
                       {!explanationsByRecord[rec.record_id] ? (
                         <button
                           type="button"
                           disabled={explainingId === rec.record_id}
                           onClick={() => void handleExplainRecord(rec.record_id)}
-                          className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-surface-subtle px-3 py-1.5 text-xs font-medium text-primary transition-colors hover:border-primary/40 hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-wait disabled:opacity-65 sm:min-h-9 sm:px-2.5 sm:py-1"
+                          className="no-print inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-surface-subtle px-3 py-1.5 text-xs font-medium text-primary transition-colors hover:border-primary/40 hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-wait disabled:opacity-65 sm:min-h-9 sm:px-2.5 sm:py-1"
                         >
                           <TranslateIcon className="size-3.5 shrink-0" />
                           <span>
@@ -316,7 +327,7 @@ export function PatientRecordsView() {
                           </span>
                         </button>
                       ) : (
-                        <div className="mt-1 space-y-2 rounded-lg border border-border bg-surface-subtle p-3 text-xs leading-relaxed">
+                        <div className="mt-1 space-y-2 rounded-lg border border-border bg-surface-subtle p-3 text-xs leading-relaxed print:bg-white">
                           <div className="flex items-center justify-between gap-2">
                             <span className="font-semibold text-foreground">
                               Plain-language visit guide (EN / BM)
@@ -330,7 +341,7 @@ export function PatientRecordsView() {
                                   return next
                                 })
                               }
-                              className="inline-flex min-h-9 cursor-pointer items-center rounded px-2 text-xs text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-7 sm:px-1.5"
+                              className="no-print inline-flex min-h-11 cursor-pointer items-center rounded px-2 text-xs text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-7 sm:px-1.5"
                             >
                               Hide
                             </button>
@@ -447,12 +458,33 @@ export function PatientRecordsView() {
                     ))}
                   </div>
 
-                  <p className="text-xs text-pretty text-muted-foreground">
-                    {(rx.status === "DISPENSED"
-                      ? `Dispensed at ${getBranchName(rx.branch_id)} Pharmacy.`
-                      : `Being verified at ${getBranchName(rx.branch_id)} Pharmacy for counter pickup.`
-                    ).replace(/(\S+)\s+(\S+)$/, "$1\u00A0$2")}
-                  </p>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs text-pretty text-muted-foreground">
+                      {(rx.status === "DISPENSED"
+                        ? `Dispensed at ${getBranchName(rx.branch_id)} Pharmacy.`
+                        : `Being verified at ${getBranchName(rx.branch_id)} Pharmacy for counter pickup.`
+                      ).replace(/(\S+)\s+(\S+)$/, "$1\u00A0$2")}
+                    </p>
+                    <div className="no-print flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setActiveSection("patient-booking")}
+                        className="cursor-pointer rounded text-xs font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                      >
+                        Book refill
+                      </button>
+                      <span aria-hidden="true" className="text-input">
+                        ·
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setActiveSection("patient-messages")}
+                        className="cursor-pointer rounded text-xs font-medium text-muted-foreground hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                      >
+                        Ask doctor
+                      </button>
+                    </div>
+                  </div>
                 </div>
               ))}
             </div>

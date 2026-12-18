@@ -40,10 +40,26 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useHealthPulse } from "@/hooks/use-healthpulse"
 import { useLocalMedia } from "@/hooks/use-local-media"
-import { buildUpcomingMalaysiaDates, formatRM } from "@/lib/format"
+import {
+  buildUpcomingMalaysiaDates,
+  formatRM,
+  getPersonInitials,
+} from "@/lib/format"
 import type { Appointment, ConsultationMode, Doctor } from "@/types/domain"
+
+function getDoctorLanguagesLabel(doctor: Doctor): string {
+  const name = doctor.full_name.toLowerCase()
+  if (name.includes("lim") || name.includes("tan") || name.includes("wong")) {
+    return "BM · EN · Mandarin"
+  }
+  if (name.includes("kavitha") || name.includes("priya") || name.includes("kumar")) {
+    return "BM · EN · Tamil"
+  }
+  return "BM · EN"
+}
 
 function formatFullBookingDate(iso: string): string {
   const [y, m, d] = iso.split("-").map(Number)
@@ -225,7 +241,7 @@ export function PatientAppointmentsView() {
     setSelectedMode(doctor.teleconsult_enabled ? "TELEMEDICINE" : "IN_CLINIC")
     setBookingReason(
       latestTriage && !latestTriage.red_flag_triggered
-        ? `Pre-triage (${latestTriage.urgency_level}): ${latestTriage.symptom_chips.join(", ") || "Symptom review"}`
+        ? `${latestTriage.symptom_chips.join(", ") || "Symptom review"} (${latestTriage.urgency_level.charAt(0) + latestTriage.urgency_level.slice(1).toLowerCase()} priority check)`
         : ""
     )
   }
@@ -257,6 +273,7 @@ export function PatientAppointmentsView() {
       setSlotConflict(null)
       setBookingDoctor(null)
       setSelectedSlot("")
+      setApptViewTab("visits")
     } finally {
       setBookingSubmitting(false)
     }
@@ -270,54 +287,33 @@ export function PatientAppointmentsView() {
   const nextUpcoming = activeAppointments[0] ?? null
 
   return (
-    <div className="space-y-3.5">
-      {/* Compact Single-Row Header + View Switcher (Reduces Vertical Scroll by ~50%) */}
+    <Tabs
+      value={apptViewTab}
+      onValueChange={(v) => setApptViewTab(v as "book" | "visits")}
+      className="gap-3.5"
+    >
+      {/* Compact Single-Row Header + Accessible Base UI Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div>
           <h1 className="text-[19px] leading-tight font-semibold tracking-tight text-foreground">
             Appointments
           </h1>
           <p className="text-xs text-muted-foreground">
-            Upfront RM consultation fees · RM 0.00 platform fee · Free 1-click
-            cancellation
+            Upfront RM fees · RM 0.00 platform fee · Free 1-click cancellation
           </p>
         </div>
 
-        <div
-          role="tablist"
-          aria-label="Appointments view"
-          className="inline-flex items-center gap-1 rounded-lg border border-border bg-secondary p-0.5"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={apptViewTab === "book"}
-            onClick={() => setApptViewTab("book")}
-            className={`min-h-9 cursor-pointer rounded-md px-3 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-8 ${
-              apptViewTab === "book"
-                ? "bg-card font-semibold text-foreground shadow-2xs"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
+        <TabsList className="h-11 sm:h-9">
+          <TabsTrigger value="book" className="px-3 text-xs">
             Book a doctor ({filteredDoctors.length})
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={apptViewTab === "visits"}
-            onClick={() => setApptViewTab("visits")}
-            className={`inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-md px-3 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-8 ${
-              apptViewTab === "visits"
-                ? "bg-card font-semibold text-foreground shadow-2xs"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
+          </TabsTrigger>
+          <TabsTrigger value="visits" className="gap-1.5 px-3 text-xs">
             <span>My visits</span>
             <span className="clinical-code rounded-full bg-accent px-1.5 py-0.5 text-xs font-semibold text-accent-foreground">
               {activeAppointments.length}
             </span>
-          </button>
-        </div>
+          </TabsTrigger>
+        </TabsList>
       </div>
 
       {/* Cross-Page 999 Safety Guard */}
@@ -345,7 +341,7 @@ export function PatientAppointmentsView() {
           <div className="flex flex-wrap items-center gap-2">
             <a
               href="tel:999"
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-md bg-destructive px-3 text-xs font-semibold text-white hover:bg-destructive/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-md bg-destructive px-3 text-xs font-semibold text-white hover:bg-destructive/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:min-h-8.5"
             >
               <PhoneCallIcon className="size-3.5" weight="fill" />
               Call 999 now
@@ -383,7 +379,7 @@ export function PatientAppointmentsView() {
               <button
                 type="button"
                 onClick={() => setApptViewTab("visits")}
-                className="cursor-pointer font-medium text-primary hover:underline"
+                className="cursor-pointer rounded font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               >
                 +{activeAppointments.length - 1} more
               </button>
@@ -394,7 +390,7 @@ export function PatientAppointmentsView() {
               <Button
                 size="xs"
                 variant="clinical"
-                className="min-h-9 sm:min-h-7.5"
+                className="min-h-11 sm:min-h-8"
                 onClick={() => {
                   setPatientMicOn(true)
                   setPatientCamOn(true)
@@ -409,7 +405,7 @@ export function PatientAppointmentsView() {
             <Button
               size="xs"
               variant="danger-outline"
-              className="min-h-9 sm:min-h-7.5"
+              className="min-h-11 sm:min-h-8"
               onClick={() => setCancelTarget(nextUpcoming)}
             >
               <XCircleIcon className="size-3.5" />
@@ -420,8 +416,7 @@ export function PatientAppointmentsView() {
       )}
 
       {/* TAB 2: MY VISITS LEDGER */}
-      {apptViewTab === "visits" && (
-        <section className="space-y-3">
+      <TabsContent value="visits" className="mt-0 space-y-3">
           <Card size="sm" className="gap-0 overflow-hidden py-0">
             {activeAppointments.length === 0 ? (
               <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 text-sm text-muted-foreground">
@@ -520,7 +515,7 @@ export function PatientAppointmentsView() {
                     Past &amp; cancelled visits ({pastAppointments.length})
                   </span>
                   <CaretDownIcon
-                    className={`size-3.5 transition-transform ${
+                    className={`size-3.5 transition-transform motion-reduce:transition-none ${
                       pastOpen ? "rotate-180" : ""
                     }`}
                     weight="bold"
@@ -561,13 +556,11 @@ export function PatientAppointmentsView() {
               </div>
             )}
           </Card>
-        </section>
-      )}
+      </TabsContent>
 
-      {/* TAB 1: 3-BRANCH HARMONI CARE DOCTOR DIRECTORY (1-Row Toolbar + Compact 4-Slot Cards) */}
-      {apptViewTab === "book" && (
-      <section className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card px-3.5 py-2.5 shadow-2xs">
+      {/* TAB 1: MULTI-BRANCH HARMONI CARE DOCTOR DIRECTORY */}
+      <TabsContent value="book" className="mt-0 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-border bg-card px-3.5 py-2.5 shadow-2xs">
           {/* Date Picker Strip */}
           <div className="relative min-w-0 flex-1">
             <div
@@ -590,7 +583,7 @@ export function PatientAppointmentsView() {
                       setSelectedDate(d.iso)
                       setSlotConflict(null)
                     }}
-                    className={`min-h-9 shrink-0 cursor-pointer rounded-full border px-3 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:min-h-8 ${
+                    className={`min-h-11 shrink-0 cursor-pointer rounded-full border px-3 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:min-h-8 ${
                       active
                         ? "border-primary/45 bg-accent font-semibold text-accent-foreground"
                         : "border-border bg-surface-subtle text-muted-foreground hover:border-input hover:text-foreground"
@@ -608,31 +601,51 @@ export function PatientAppointmentsView() {
           </div>
 
           <div className="flex w-full shrink-0 flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+            <div
+              role="group"
+              aria-label="Filter by visit mode"
+              className="inline-flex items-center gap-0.5 rounded-lg border border-border bg-secondary p-0.5"
+            >
+              {(
+                [
+                  { value: "ALL", label: "All modes" },
+                  { value: "TELEMEDICINE", label: "Video" },
+                  { value: "IN_CLINIC", label: "In-Clinic" },
+                ] as const
+              ).map((opt) => {
+                const active = modeFilter === opt.value
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setModeFilter(opt.value)}
+                    className={`min-h-10 flex-1 cursor-pointer rounded-md border px-2.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-7.5 sm:flex-none ${
+                      active
+                        ? "border-surface-elevated-border bg-surface-elevated font-semibold text-foreground shadow-2xs"
+                        : "border-transparent text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                )
+              })}
+            </div>
+
             <select
               aria-label="Filter by branch"
               value={branchFilter}
               onChange={(e) => setBranchFilter(e.target.value)}
-              className="h-9 w-full rounded-md border border-input bg-background px-2.5 text-xs font-medium text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring sm:w-auto"
+              className="h-11 w-full rounded-md border border-input bg-background px-2.5 pr-8 text-xs font-medium text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring sm:h-8.5 sm:w-auto"
             >
-              <option value="ALL">All 3 Batu Pahat branches</option>
+              <option value="ALL">
+                All {state.branches.length} Batu Pahat branches
+              </option>
               {state.branches.map((b) => (
                 <option key={b.branch_id} value={b.branch_id}>
                   {b.name}
                 </option>
               ))}
-            </select>
-
-            <select
-              aria-label="Filter by visit mode"
-              value={modeFilter}
-              onChange={(e) =>
-                setModeFilter(e.target.value as "ALL" | ConsultationMode)
-              }
-              className="h-9 w-full rounded-md border border-input bg-background px-2.5 text-xs font-medium text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring sm:w-auto"
-            >
-              <option value="ALL">Telemedicine &amp; In-Clinic</option>
-              <option value="TELEMEDICINE">Telemedicine video only</option>
-              <option value="IN_CLINIC">In-Clinic visit</option>
             </select>
           </div>
         </div>
@@ -651,7 +664,7 @@ export function PatientAppointmentsView() {
               variant="outline"
               onClick={() => setRecommendedSpecialtyFilter(null)}
             >
-              Show all 3 clinics
+              Show all {state.branches.length} clinics
             </Button>
           </div>
         )}
@@ -712,7 +725,8 @@ export function PatientAppointmentsView() {
               </p>
               <p className="max-w-md text-xs text-muted-foreground">
                 Telemedicine sessions may currently be paused for this branch.
-                Switch to In-Clinic visits or view all 3 Batu Pahat branches.
+                Switch to In-Clinic visits or view all {state.branches.length}{" "}
+                Batu Pahat branches.
               </p>
               <Button
                 size="sm"
@@ -740,7 +754,6 @@ export function PatientAppointmentsView() {
                 <Card
                   key={doc.doctor_id}
                   size="sm"
-                  interactive
                   className="justify-between"
                 >
                   <CardContent className="flex flex-1 flex-col justify-between gap-2.5">
@@ -758,7 +771,7 @@ export function PatientAppointmentsView() {
                           {doc.specialty}
                         </span>
                         <span className="text-muted-foreground">
-                          RM 0.00 platform fee
+                          {getDoctorLanguagesLabel(doc)}
                         </span>
                       </div>
                       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 pt-0.5 text-xs text-muted-foreground">
@@ -793,16 +806,18 @@ export function PatientAppointmentsView() {
                             <button
                               key={slot}
                               type="button"
+                              disabled={taken}
                               aria-label={
                                 taken
-                                  ? `${slot} already booked with ${doc.full_name}`
+                                  ? `${slot} unavailable (booked)`
                                   : `Book ${slot} with ${doc.full_name}`
                               }
+                              title={taken ? "Slot already booked" : undefined}
                               onClick={() => openBookingModal(doc, slot)}
-                              className={`clinical-code min-h-10 cursor-pointer rounded-md border px-1.5 text-center text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:min-h-8 ${
+                              className={`clinical-code min-h-11 rounded-md border px-1.5 text-center text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:min-h-8.5 ${
                                 taken
-                                  ? "border-dashed border-border bg-surface-subtle text-muted-foreground line-through hover:border-clinical-amber-border hover:text-clinical-amber"
-                                  : "border-input bg-background text-foreground hover:border-primary hover:bg-accent hover:text-accent-foreground"
+                                  ? "cursor-not-allowed border-dashed border-border bg-surface-subtle text-muted-foreground line-through opacity-75"
+                                  : "cursor-pointer border-input bg-background text-foreground hover:border-primary hover:bg-accent hover:text-accent-foreground"
                               }`}
                             >
                               {slot}
@@ -817,8 +832,7 @@ export function PatientAppointmentsView() {
             })}
           </div>
         )}
-      </section>
-      )}
+      </TabsContent>
 
       {/* Patient Video Consultation Room Dialog (100% Authentic Patient Controls) */}
       <Dialog
@@ -842,7 +856,7 @@ export function PatientAppointmentsView() {
 
           {videoRoomAppt && (
             <div className="space-y-3.5">
-              <div className="overflow-hidden rounded-xl border border-border bg-[#121717] p-4 text-center text-white">
+              <div className="overflow-hidden rounded-xl border border-border bg-surface-video p-4 text-center text-white">
                 {localMedia.status === "active" && patientCamOn ? (
                   <div className="relative mx-auto aspect-video w-full overflow-hidden rounded-lg bg-black">
                     <video
@@ -859,7 +873,7 @@ export function PatientAppointmentsView() {
                 ) : (
                   <div className="py-5">
                     <div className="mx-auto flex size-14 items-center justify-center rounded-full bg-brand-blue text-base font-bold text-white ring-4 ring-white/10">
-                      DR
+                      {getPersonInitials(getDoctorName(videoRoomAppt.doctor_id))}
                     </div>
                     <p className="mt-3 text-base font-semibold text-white">
                       {getDoctorName(videoRoomAppt.doctor_id)}
@@ -945,7 +959,7 @@ export function PatientAppointmentsView() {
               Test camera &amp; mic
             </Button>
             <Button
-              variant="clinical"
+              variant="danger-outline"
               className="min-h-11 w-full sm:min-h-9.5 sm:w-auto"
               onClick={() => setVideoRoomAppt(null)}
             >
@@ -1099,6 +1113,7 @@ export function PatientAppointmentsView() {
             <Button
               variant="outline"
               className="min-h-11 w-full sm:min-h-9.5 sm:w-auto"
+              disabled={bookingSubmitting}
               onClick={() => setBookingDoctor(null)}
             >
               Back
@@ -1106,9 +1121,10 @@ export function PatientAppointmentsView() {
             <Button
               variant="clinical"
               className="min-h-11 w-full sm:min-h-9.5 sm:w-auto"
+              disabled={bookingSubmitting}
               onClick={handleConfirmBooking}
             >
-              Confirm booking
+              {bookingSubmitting ? "Confirming..." : "Confirm booking"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1154,6 +1170,6 @@ export function PatientAppointmentsView() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
+    </Tabs>
   )
 }

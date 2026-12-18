@@ -1,5 +1,3 @@
-"use client"
-
 import { CheckCircleIcon, ShieldWarningIcon } from "@phosphor-icons/react"
 import { cn } from "cn"
 
@@ -24,7 +22,7 @@ export function AllergyBanner({
       role="region"
       aria-label="Patient identity and recorded drug allergies"
       className={cn(
-        "flex flex-col gap-2 overflow-hidden rounded-xl border bg-card px-4 py-2.5 shadow-xs lg:sticky lg:top-14 lg:z-20 lg:flex-row lg:items-center lg:justify-between lg:gap-3",
+        "flex flex-col gap-2 overflow-hidden rounded-xl border bg-card px-4 py-2.5 shadow-xs lg:sticky lg:top-12 lg:z-20 lg:flex-row lg:items-center lg:justify-between lg:gap-3",
         hasSevere
           ? "border-clinical-danger-border"
           : hasAllergies

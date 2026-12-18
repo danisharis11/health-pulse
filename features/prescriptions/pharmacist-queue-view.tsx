@@ -5,6 +5,8 @@ import {
   ArrowRightIcon,
   CheckCircleIcon,
   CopyIcon,
+  PauseCircleIcon,
+  PhoneCallIcon,
   PrinterIcon,
   ShieldCheckIcon,
   ShieldWarningIcon,
@@ -19,9 +21,28 @@ import type {
 import type { ClinicalAssistTelemetry } from "@/lib/groq/clinical-assist-service"
 
 import { AllergyBanner } from "@/components/shared/allergy-banner"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
   Table,
@@ -33,6 +54,7 @@ import {
 } from "@/components/ui/table"
 import { useHealthPulse } from "@/hooks/use-healthpulse"
 import {
+  checkAllergyConflict,
   formatFrequencyBm,
   formatFrequencyPlain,
   formatShortName,
@@ -94,6 +116,10 @@ const FILTER_OPTIONS: Array<{
 export function PharmacistQueueView() {
   const {
     state,
+    activePrescriptionId,
+    setActivePrescriptionId,
+    heldPrescriptions,
+    toggleHoldPrescription,
     dispensePrescription,
     handleSessionExpired,
   } = useHealthPulse()
@@ -102,21 +128,16 @@ export function PharmacistQueueView() {
     "ALL" | PrescriptionStatus
   >("ALL")
 
-  // Prioritize the newest PENDING prescription automatically upon entering Pharmacy Queue
-  const [selectedRxId, setSelectedRxId] = React.useState<string>(
-    () =>
-      state.prescriptions.find((p) => p.status === "PENDING")
-        ?.prescription_id ??
-      state.prescriptions[0]?.prescription_id ??
-      ""
-  )
-
   // Mandatory 3-Point Pharmacist Verification Checklist
   const [checkAllergy, setCheckAllergy] = React.useState(false)
   const [checkDosage, setCheckDosage] = React.useState(false)
   const [checkCounseling, setCheckCounseling] = React.useState(false)
+  const [dispenseConfirmOpen, setDispenseConfirmOpen] = React.useState(false)
+  const [dispensing, setDispensing] = React.useState(false)
+  const [holdDialogOpen, setHoldDialogOpen] = React.useState(false)
+  const [holdReason, setHoldReason] = React.useState("")
 
-  // Feature B: Zero-PII Bilingual (BM + EN) Medication Counseling Label Guide
+  // Feature B: Bilingual (BM + EN) Medication Counseling Label Guide
   const [loadingGuide, setLoadingGuide] = React.useState(false)
   const [counselingGuide, setCounselingGuide] = React.useState<{
     data: PharmacyCounselingOutput
@@ -126,18 +147,35 @@ export function PharmacistQueueView() {
   const [interactionCheck, setInteractionCheck] =
     React.useState<PharmacyInteractionCheckOutput | null>(null)
 
-  const filteredRx = state.prescriptions.filter((rx) =>
-    statusFilter === "ALL" ? true : rx.status === statusFilter
-  )
+  // Priority-sort: Allergy-overridden PENDING first, then other PENDING, then DISPENSED (F3)
+  const filteredRx = React.useMemo(() => {
+    const list = state.prescriptions.filter((rx) =>
+      statusFilter === "ALL" ? true : rx.status === statusFilter
+    )
+    return [...list].sort((a, b) => {
+      const rank = (rx: Prescription) => {
+        if (rx.status === "PENDING" && rx.allergy_override_reason) return 0
+        if (rx.status === "PENDING") return 1
+        return 2
+      }
+      return rank(a) - rank(b)
+    })
+  }, [state.prescriptions, statusFilter])
 
   const selectedRx =
-    filteredRx.find((r) => r.prescription_id === selectedRxId) ??
+    filteredRx.find((r) => r.prescription_id === activePrescriptionId) ??
     filteredRx.find((r) => r.status === "PENDING") ??
     filteredRx[0] ??
     null
 
   const patient = selectedRx
     ? state.patients.find((p) => p.patient_id === selectedRx.patient_id)
+    : null
+  const activeHold = selectedRx
+    ? heldPrescriptions[selectedRx.prescription_id] ?? null
+    : null
+  const prescriberBranch = selectedRx
+    ? state.branches.find((b) => b.branch_id === selectedRx.branch_id)
     : null
 
   const resetInspectionState = React.useCallback(() => {
@@ -146,17 +184,53 @@ export function PharmacistQueueView() {
     setCheckCounseling(false)
     setCounselingGuide(null)
     setInteractionCheck(null)
+    setDispenseConfirmOpen(false)
+    setHoldDialogOpen(false)
+    setHoldReason("")
   }, [])
+
+  // P0 F1: Reset checklist & keep Context activePrescriptionId synced whenever selection changes
+  const prevSelectedRxIdRef = React.useRef<string | null>(
+    selectedRx?.prescription_id ?? null
+  )
+  React.useEffect(() => {
+    const nextId = selectedRx?.prescription_id ?? ""
+    if (nextId && nextId !== activePrescriptionId) {
+      setActivePrescriptionId(nextId)
+    }
+    if (nextId !== prevSelectedRxIdRef.current) {
+      prevSelectedRxIdRef.current = nextId
+      resetInspectionState()
+    }
+  }, [
+    selectedRx?.prescription_id,
+    activePrescriptionId,
+    setActivePrescriptionId,
+    resetInspectionState,
+  ])
 
   const handleSelectRx = (rxId: string) => {
     if (rxId === selectedRx?.prescription_id) return
-    setSelectedRxId(rxId)
+    setActivePrescriptionId(rxId)
     resetInspectionState()
   }
 
   const handleFilterChange = (nextFilter: "ALL" | PrescriptionStatus) => {
     setStatusFilter(nextFilter)
     resetInspectionState()
+  }
+
+  const handleConfirmDispense = async () => {
+    if (!selectedRx || dispensing) return
+    setDispensing(true)
+    try {
+      const ok = await dispensePrescription(selectedRx.prescription_id)
+      if (ok) {
+        setDispenseConfirmOpen(false)
+      }
+    } finally {
+      setDispensing(false)
+    }
   }
 
   const handleRunInteractionCheck = async () => {
@@ -265,10 +339,10 @@ export function PharmacistQueueView() {
               type="button"
               aria-pressed={statusFilter === opt.value}
               onClick={() => handleFilterChange(opt.value)}
-              className={`min-h-11 cursor-pointer rounded px-3 text-[13px] font-medium transition-all focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:min-h-8 ${
+              className={`min-h-11 cursor-pointer rounded border px-3 text-[13px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:min-h-8 ${
                 statusFilter === opt.value
-                  ? "bg-card text-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground"
+                  ? "border-surface-elevated-border bg-surface-elevated font-semibold text-foreground shadow-2xs"
+                  : "border-transparent text-muted-foreground hover:text-foreground"
               }`}
             >
               {opt.label}
@@ -288,6 +362,8 @@ export function PharmacistQueueView() {
             ) : (
               filteredRx.map((rx) => {
                 const active = rx.prescription_id === selectedRx?.prescription_id
+                const isHeld = Boolean(heldPrescriptions[rx.prescription_id])
+                const hasOverride = Boolean(rx.allergy_override_reason)
                 return (
                   <button
                     key={rx.prescription_id}
@@ -297,14 +373,18 @@ export function PharmacistQueueView() {
                     className={`flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-md border px-3 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:min-h-9 ${
                       active
                         ? "border-primary bg-accent"
-                        : "border-border bg-card hover:border-input"
+                        : hasOverride && rx.status === "PENDING"
+                          ? "border-clinical-danger-border bg-clinical-danger-soft/50 hover:border-clinical-danger"
+                          : "border-border bg-card hover:border-input"
                     }`}
                   >
                     <span
                       className={`size-2 shrink-0 rounded-full ${
                         rx.status === "DISPENSED"
                           ? "bg-clinical-emerald"
-                          : "bg-clinical-amber"
+                          : hasOverride
+                            ? "bg-destructive"
+                            : "bg-clinical-amber"
                       }`}
                     />
                     <span className="clinical-code text-xs font-semibold whitespace-nowrap text-foreground">
@@ -313,15 +393,21 @@ export function PharmacistQueueView() {
                     <span className="text-[13px] font-medium whitespace-nowrap text-foreground">
                       {formatShortName(rx.patient_name)}
                     </span>
-                    <span
-                      className={`text-xs font-medium whitespace-nowrap ${
-                        rx.status === "DISPENSED"
-                          ? "text-clinical-emerald"
-                          : "text-clinical-amber"
-                      }`}
-                    >
-                      · {rx.status === "DISPENSED" ? "Dispensed" : "Pending"}
-                    </span>
+                    {rx.status === "PENDING" && hasOverride && (
+                      <span className="rounded bg-clinical-danger-soft px-1.5 py-0.5 text-xs font-semibold whitespace-nowrap text-clinical-danger">
+                        Override
+                      </span>
+                    )}
+                    {rx.status === "PENDING" && isHeld && (
+                      <span className="rounded bg-clinical-amber-soft px-1.5 py-0.5 text-xs font-semibold whitespace-nowrap text-clinical-amber">
+                        On hold
+                      </span>
+                    )}
+                    {rx.status === "DISPENSED" && (
+                      <span className="text-xs font-medium whitespace-nowrap text-clinical-emerald">
+                        · Dispensed
+                      </span>
+                    )}
                   </button>
                 )
               })
@@ -358,8 +444,8 @@ export function PharmacistQueueView() {
             branchName={getBranchName(selectedRx.branch_id)}
           />
 
-          {/* 3. VIEWPORT-LOCKED SPLIT-PANE VERIFICATION + COUNSELING SHEET */}
-          <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-border bg-card shadow-2xs xl:h-[calc(100dvh-10.5rem)] xl:grid-cols-12 xl:divide-x xl:divide-divider print:h-auto print:grid-cols-1 print:divide-x-0 print:overflow-visible">
+          {/* 3. VIEWPORT-LOCKED SPLIT-PANE VERIFICATION + COUNSELING SHEET (Min-Height Floor for 720p Laptops) */}
+          <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-border bg-card shadow-2xs xl:h-[calc(100dvh-10.5rem)] xl:min-h-[540px] xl:grid-cols-12 xl:divide-x xl:divide-divider print:h-auto print:min-h-0 print:grid-cols-1 print:divide-x-0 print:overflow-visible">
             {/* LEFT (col-span-7): Verification Items + Hairline Safety Checklist + Pinned Confirm Footer */}
             <div className="flex min-h-0 min-w-0 flex-col xl:col-span-7 print:col-span-1">
               <div className="flex shrink-0 items-start justify-between gap-3 border-b border-divider px-4 py-2.5 sm:px-5">
@@ -414,15 +500,82 @@ export function PharmacistQueueView() {
                 </div>
               )}
 
-              {/* F13: Responsive Stacked Dispensing Cards (< md) + Crisp Table (>= md) */}
+              {/* Pharmacist Clinical Hold Banner (P0 F3) */}
+              {activeHold && selectedRx.status === "PENDING" && (
+                <div
+                  role="alert"
+                  className="mx-4 mt-3 flex flex-wrap items-start justify-between gap-2.5 rounded-lg border border-clinical-amber-border bg-clinical-amber-soft px-3.5 py-2.5 text-[13px] text-clinical-amber sm:mx-5"
+                >
+                  <div className="flex items-start gap-2">
+                    <PauseCircleIcon
+                      className="mt-0.5 size-4.5 shrink-0"
+                      weight="fill"
+                    />
+                    <div>
+                      <p className="font-semibold">
+                        Dispensing on hold — awaiting doctor clarification
+                      </p>
+                      <p className="mt-0.5 text-foreground">
+                        Reason: &ldquo;{activeHold.reason}&rdquo;
+                      </p>
+                      {prescriberBranch && (
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          Prescriber desk ({prescriberBranch.name}):{" "}
+                          <a
+                            href={`tel:${prescriberBranch.phone.replace(/[^0-9+]/g, "")}`}
+                            className="clinical-code rounded font-medium text-primary underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                          >
+                            {prescriberBranch.phone}
+                          </a>
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    className="min-h-10 sm:min-h-7.5"
+                    onClick={() => {
+                      toggleHoldPrescription(selectedRx.prescription_id, null)
+                      toast.info("Prescription hold released.")
+                    }}
+                  >
+                    Release hold
+                  </Button>
+                </div>
+              )}
+
+              {/* F13 + F3: Responsive Stacked Dispensing Cards (< md) with Per-Row Allergy Highlighting */}
               <div className="divide-y divide-divider px-4 py-2 sm:px-5 md:hidden print:hidden">
-                {selectedRx.items.map((item) => (
-                  <div key={item.item_id} className="space-y-2 py-3 first:pt-1.5">
+                {selectedRx.items.map((item) => {
+                  const rowConflict = checkAllergyConflict(
+                    item.medication_name,
+                    item.generic_class,
+                    patient.allergies
+                  )
+                  return (
+                  <div
+                    key={item.item_id}
+                    className={`space-y-2 py-3 first:pt-1.5 ${
+                      rowConflict ? "-mx-2 rounded-lg bg-clinical-danger-soft/50 px-2" : ""
+                    }`}
+                  >
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="break-words text-sm font-semibold text-foreground">
-                          {item.medication_name}
-                        </p>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <p className="break-words text-sm font-semibold text-foreground">
+                            {item.medication_name}
+                          </p>
+                          {rowConflict && (
+                            <span className="inline-flex items-center gap-1 rounded bg-clinical-danger-soft px-1.5 py-0.5 text-xs font-semibold text-clinical-danger">
+                              <ShieldWarningIcon
+                                className="size-3 shrink-0"
+                                weight="fill"
+                              />
+                              Conflicts: {rowConflict.allergen}
+                            </span>
+                          )}
+                        </div>
                         <p className="mt-0.5 text-xs leading-relaxed text-pretty text-muted-foreground">
                           {item.instructions.replace(
                             /(\S+)\s+(\S+)$/,
@@ -430,7 +583,7 @@ export function PharmacistQueueView() {
                           )}
                         </p>
                       </div>
-                      <span className="clinical-code shrink-0 rounded-md bg-accent px-2 py-1 text-xs font-semibold text-primary">
+                      <span className="clinical-code shrink-0 rounded-md bg-accent px-2 py-1 text-xs font-semibold text-accent-foreground">
                         Qty {item.quantity}
                       </span>
                     </div>
@@ -455,7 +608,8 @@ export function PharmacistQueueView() {
                       </div>
                     </div>
                   </div>
-                ))}
+                  )
+                })}
               </div>
 
               <div className="hidden px-4 py-1.5 sm:px-5 md:block print:block">
@@ -470,12 +624,36 @@ export function PharmacistQueueView() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {selectedRx.items.map((item) => (
-                      <TableRow key={item.item_id}>
+                    {selectedRx.items.map((item) => {
+                      const rowConflict = checkAllergyConflict(
+                        item.medication_name,
+                        item.generic_class,
+                        patient.allergies
+                      )
+                      return (
+                      <TableRow
+                        key={item.item_id}
+                        className={
+                          rowConflict
+                            ? "bg-clinical-danger-soft/55 hover:bg-clinical-danger-soft/75"
+                            : undefined
+                        }
+                      >
                         <TableCell className="px-2.5 py-2">
-                          <p className="font-medium text-foreground">
-                            {item.medication_name}
-                          </p>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <p className="font-medium text-foreground">
+                              {item.medication_name}
+                            </p>
+                            {rowConflict && (
+                              <span className="inline-flex items-center gap-1 rounded bg-clinical-danger-soft px-1.5 py-0.5 text-xs font-semibold text-clinical-danger">
+                                <ShieldWarningIcon
+                                  className="size-3 shrink-0"
+                                  weight="fill"
+                                />
+                                Allergy: {rowConflict.allergen}
+                              </span>
+                            )}
+                          </div>
                           <p className="text-xs text-muted-foreground">
                             {item.instructions}
                           </p>
@@ -493,7 +671,8 @@ export function PharmacistQueueView() {
                           {item.quantity}
                         </TableCell>
                       </TableRow>
-                    ))}
+                      )
+                    })}
                   </TableBody>
                 </Table>
               </div>
@@ -552,7 +731,7 @@ export function PharmacistQueueView() {
                           <button
                             type="button"
                             onClick={() => setInteractionCheck(null)}
-                            className="inline-flex min-h-9 shrink-0 cursor-pointer items-center rounded px-2 text-xs text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-7 sm:px-1.5"
+                            className="inline-flex min-h-11 shrink-0 cursor-pointer items-center rounded px-2 text-xs text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-7 sm:px-1.5"
                           >
                             Hide
                           </button>
@@ -654,24 +833,39 @@ export function PharmacistQueueView() {
               </div>
 
               {selectedRx.status === "PENDING" ? (
-                /* Pinned Confirm Footer at Bottom of Left Pane */
+                /* Pinned Confirm & Hold Footer at Bottom of Left Pane (P0 F3) */
                 <div className="no-print mt-auto flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-t border-divider bg-surface-subtle px-4 py-2.5 sm:px-5">
                   <span className="text-[13px] text-muted-foreground">
-                    {allChecksPassed
-                      ? "3 of 3 checks completed — ready to dispense."
-                      : `${completedChecksCount} of 3 checks completed.`}
+                    {activeHold
+                      ? "Prescription on hold — clarify with doctor first."
+                      : allChecksPassed
+                        ? "3 of 3 checks completed — ready to dispense."
+                        : `${completedChecksCount} of 3 checks completed.`}
                   </span>
-                  <Button
-                    variant="clinical"
-                    className="min-h-11 sm:min-h-9"
-                    disabled={!allChecksPassed}
-                    onClick={() =>
-                      dispensePrescription(selectedRx.prescription_id)
-                    }
-                  >
-                    <CheckCircleIcon className="size-4" />
-                    Confirm &amp; dispense
-                  </Button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="danger-outline"
+                      className="min-h-11 sm:min-h-9"
+                      onClick={() => {
+                        setHoldReason(activeHold?.reason ?? "")
+                        setHoldDialogOpen(true)
+                      }}
+                    >
+                      <PauseCircleIcon className="size-4" />
+                      {activeHold ? "Edit hold" : "Hold & clarify"}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="clinical"
+                      className="min-h-11 sm:min-h-9"
+                      disabled={!allChecksPassed || Boolean(activeHold) || dispensing}
+                      onClick={() => setDispenseConfirmOpen(true)}
+                    >
+                      <CheckCircleIcon className="size-4" />
+                      {dispensing ? "Dispensing..." : "Confirm & dispense"}
+                    </Button>
+                  </div>
                 </div>
               ) : (
                 /* Post-Dispense Inline Handoff Banner */
@@ -716,7 +910,9 @@ export function PharmacistQueueView() {
                                 p.prescription_id !== selectedRx.prescription_id
                             )
                             if (nextPending) {
-                              setSelectedRxId(nextPending.prescription_id)
+                              setActivePrescriptionId(
+                                nextPending.prescription_id
+                              )
                               resetInspectionState()
                             }
                           }}
@@ -742,7 +938,7 @@ export function PharmacistQueueView() {
                     </h2>
                     <p className="text-xs text-muted-foreground">
                       {counselingGuide
-                        ? `Refined zero-PII slip (${counselingGuide.telemetry.latencyMs} ms)`
+                        ? `Refined bilingual slip (${counselingGuide.telemetry.latencyMs} ms)`
                         : "Ready-to-handover bilingual draft"}
                     </p>
                   </div>
@@ -911,6 +1107,129 @@ export function PharmacistQueueView() {
           </CardContent>
         </Card>
       )}
+
+      {/* P0 F3: PHARMACIST HOLD & CLARIFY WITH PRESCRIBING DOCTOR DIALOG */}
+      <Dialog open={holdDialogOpen} onOpenChange={setHoldDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-clinical-danger">
+              <PauseCircleIcon className="size-5 shrink-0" weight="fill" />
+              Hold prescription &amp; clarify with doctor
+            </DialogTitle>
+            <DialogDescription>
+              Pause dispensing for{" "}
+              <strong className="clinical-code text-foreground">
+                {selectedRx?.rx_code}
+              </strong>{" "}
+              ({selectedRx?.patient_name}) until{" "}
+              <strong className="text-foreground">
+                {selectedRx?.doctor_name}
+              </strong>{" "}
+              confirms clinical safety.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <label
+                htmlFor="rx-hold-reason"
+                className="block text-[13px] font-medium text-foreground"
+              >
+                Reason for clinical hold
+              </label>
+              <Input
+                id="rx-hold-reason"
+                value={holdReason}
+                onChange={(e) => setHoldReason(e.target.value)}
+                placeholder="e.g. Confirm allergy override or dosage adjustment with doctor"
+                className="h-10 text-sm"
+              />
+            </div>
+
+            {prescriberBranch && (
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-surface-subtle px-3 py-2 text-xs">
+                <span className="truncate text-muted-foreground">
+                  {prescriberBranch.name}
+                </span>
+                <a
+                  href={`tel:${prescriberBranch.phone.replace(/[^0-9+]/g, "")}`}
+                  className="clinical-code inline-flex shrink-0 items-center gap-1 rounded font-semibold text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
+                  <PhoneCallIcon className="size-3.5" weight="fill" />
+                  {prescriberBranch.phone}
+                </a>
+              </div>
+            )}
+          </div>
+
+          <DialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:items-center">
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11 sm:min-h-9"
+              onClick={() => setHoldDialogOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              className="min-h-11 sm:min-h-9"
+              disabled={holdReason.trim().length < 5 || !selectedRx}
+              onClick={() => {
+                if (!selectedRx) return
+                toggleHoldPrescription(
+                  selectedRx.prescription_id,
+                  holdReason.trim()
+                )
+                setHoldDialogOpen(false)
+                toast.warning(
+                  `${selectedRx.rx_code} placed on hold pending doctor clarification.`
+                )
+              }}
+            >
+              Place prescription on hold
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* P0 F3: FINAL DISPENSE CONFIRMATION DIALOG */}
+      <AlertDialog
+        open={dispenseConfirmOpen}
+        onOpenChange={(open) => {
+          if (!dispensing) setDispenseConfirmOpen(open)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Confirm medication dispense ({selectedRx?.rx_code})?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              This marks{" "}
+              <strong className="text-foreground">
+                {selectedRx?.items.length ?? 0} medication(s)
+              </strong>{" "}
+              as dispensed for{" "}
+              <strong className="text-foreground">
+                {selectedRx?.patient_name}
+              </strong>{" "}
+              and writes an immutable PDPA 2010 pharmacy log.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={dispensing}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              variant="clinical"
+              disabled={dispensing}
+              onClick={() => void handleConfirmDispense()}
+            >
+              {dispensing ? "Dispensing..." : "Confirm & dispense"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

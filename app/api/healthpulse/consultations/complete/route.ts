@@ -14,10 +14,10 @@ const CompleteConsultationSchema = z.object({
   summaryForPatient: z.string().trim().min(5).max(800),
   clinicalNotes: z.string().trim().min(5).max(3000),
   vitals: z.object({
-    bloodPressure: z.string().trim().min(3).max(32),
-    heartRateBpm: z.number().min(30).max(240),
-    temperatureC: z.number().min(33).max(43),
-    spo2Percent: z.number().min(50).max(100),
+    bloodPressure: z.string().trim().min(3).max(32).optional(),
+    heartRateBpm: z.number().min(30).max(240).optional(),
+    temperatureC: z.number().min(33).max(43).optional(),
+    spo2Percent: z.number().min(50).max(100).optional(),
     recordedAt: z.string(),
   }),
   items: z

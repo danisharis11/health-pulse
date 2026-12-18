@@ -35,15 +35,6 @@ import { AuthLandingView } from "@/components/auth/auth-landing-view"
 import { MotionReveal } from "@/components/shared/motion-reveal"
 import { Button } from "@/components/ui/button"
 import {
-  Command,
-  CommandDialog,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from "@/components/ui/command"
-import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -86,6 +77,13 @@ function WorkspacePanelSkeleton() {
   )
 }
 
+const QuickCommandDialog = dynamic(
+  () =>
+    import("@/components/layout/quick-command-dialog").then(
+      (mod) => mod.QuickCommandDialog
+    ),
+  { ssr: false }
+)
 const PdpaConsentDialog = dynamic(
   () =>
     import("@/components/shared/pdpa-consent-dialog").then(
@@ -169,12 +167,16 @@ export function HealthPulseShell() {
     activeSection,
     activePatientId,
     activeDoctorId,
+    activePrescriptionId,
+    heldPrescriptions,
     setActiveSection,
+    setActivePrescriptionId,
     switchAccount,
     signOut,
   } = useHealthPulse()
 
   const [cmdOpen, setCmdOpen] = React.useState(false)
+  const [cmdMounted, setCmdMounted] = React.useState(false)
   const [pdpaOpen, setPdpaOpen] = React.useState(false)
   const [addAccountOpen, setAddAccountOpen] = React.useState(false)
   const [addAccountMounted, setAddAccountMounted] = React.useState(false)
@@ -183,7 +185,11 @@ export function HealthPulseShell() {
   const [pdpaMounted, setPdpaMounted] = React.useState(false)
   const [assistantMounted, setAssistantMounted] = React.useState(false)
   const [mobileNavOpen, setMobileNavOpen] = React.useState(false)
-  const activeMobileSubTabRef = React.useRef<HTMLButtonElement | null>(null)
+
+  const openCmdPalette = React.useCallback(() => {
+    setCmdMounted(true)
+    setCmdOpen(true)
+  }, [])
 
   const openAddAccountDialog = React.useCallback(() => {
     setAddAccountMounted(true)
@@ -213,30 +219,17 @@ export function HealthPulseShell() {
   }, [])
 
   React.useEffect(() => {
-    const prefersReduced =
-      typeof window !== "undefined" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    activeMobileSubTabRef.current?.scrollIntoView({
-      behavior: prefersReduced ? "auto" : "smooth",
-      inline: "nearest",
-      block: "nearest",
-    })
-  }, [activeSection])
-
-  const supportsQuickNav =
-    activeRole === "PATIENT" || activeRole === "DOCTOR"
-
-  React.useEffect(() => {
-    if (!currentUser || !supportsQuickNav) return
+    if (!currentUser) return
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault()
+        setCmdMounted(true)
         setCmdOpen((open) => !open)
       }
     }
     window.addEventListener("keydown", onKeyDown)
     return () => window.removeEventListener("keydown", onKeyDown)
-  }, [currentUser, supportsQuickNav])
+  }, [currentUser])
 
   const activePatient = React.useMemo(
     () =>
@@ -360,12 +353,39 @@ export function HealthPulseShell() {
     ADMIN: [
       {
         id: "admin-analytics",
-        label: "Branch operations",
-        mobileLabel: "Operations",
+        label: "Overview",
+        mobileLabel: "Overview",
         icon: <BuildingsIcon className="size-4" />,
+      },
+      {
+        id: "admin-schedules",
+        label: "Doctor schedules",
+        mobileLabel: "Schedules",
+        icon: <StethoscopeIcon className="size-4" />,
+        count: state.doctors.length,
+      },
+      {
+        id: "admin-audit",
+        label: "Audit logs",
+        mobileLabel: "Audit",
+        icon: <ShieldCheckIcon className="size-4" />,
+        count: state.auditLogs.length,
       },
     ],
   }
+
+  // Pharmacist live sorted queue for sidebar workbench (allergy-override pending first)
+  const sidebarPrescriptions =
+    activeRole === "PHARMACIST"
+      ? [...state.prescriptions].sort((a, b) => {
+          const rank = (rx: (typeof state.prescriptions)[number]) => {
+            if (rx.status === "PENDING" && rx.allergy_override_reason) return 0
+            if (rx.status === "PENDING") return 1
+            return 2
+          }
+          return rank(a) - rank(b)
+        })
+      : []
 
   const findBranch = (branchId?: string) =>
     state.branches.find((b) => b.branch_id === branchId) ?? state.branches[0]
@@ -404,10 +424,10 @@ export function HealthPulseShell() {
   const renderAccountPopup = () => (
     <Menu.Popup
       aria-label="Account and workspace switcher"
-      className="w-72 space-y-1 rounded-xl border border-border bg-popover p-1.5 shadow-[0_12px_32px_-8px_rgba(7,19,34,0.22)] outline-none"
+      className="w-72 space-y-1 rounded-xl border border-border bg-popover p-1.5 shadow-lg outline-none"
     >
       <div className="flex items-center gap-2.5 px-2 py-1.5">
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-semibold text-primary">
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-semibold text-accent-foreground">
           {displayInitials}
         </span>
         <div className="min-w-0 flex-1">
@@ -546,27 +566,25 @@ export function HealthPulseShell() {
           </button>
         </div>
 
-        {supportsQuickNav && (
-          <div className="px-0.5">
-            <button
-              type="button"
-              onClick={() => {
-                setCmdOpen(true)
-                if (isMobileDrawer) setMobileNavOpen(false)
-              }}
-              aria-label="Quick search (Ctrl K)"
-              className="flex h-8.5 w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-sidebar-border bg-card px-2.5 text-xs text-muted-foreground transition-colors hover:border-input-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none"
-            >
-              <span className="flex items-center gap-2 truncate">
-                <MagnifyingGlassIcon className="size-3.5 shrink-0 text-muted-foreground" />
-                <span className="truncate">Quick jump</span>
-              </span>
-              <kbd className="clinical-code rounded border border-border bg-surface-subtle px-1.5 py-0.5 text-xs text-muted-foreground">
-                Ctrl K
-              </kbd>
-            </button>
-          </div>
-        )}
+        <div className="px-0.5">
+          <button
+            type="button"
+            onClick={() => {
+              openCmdPalette()
+              if (isMobileDrawer) setMobileNavOpen(false)
+            }}
+            aria-label="Quick search (Ctrl K)"
+            className="flex min-h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-sidebar-border bg-card px-2.5 text-xs text-muted-foreground transition-colors hover:border-input-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none sm:min-h-8.5"
+          >
+            <span className="flex items-center gap-2 truncate">
+              <MagnifyingGlassIcon className="size-3.5 shrink-0 text-muted-foreground" />
+              <span className="truncate">Quick jump</span>
+            </span>
+            <kbd className="clinical-code rounded border border-border bg-surface-subtle px-1.5 py-0.5 text-xs text-muted-foreground">
+              Ctrl K
+            </kbd>
+          </button>
+        </div>
 
         <nav aria-label="Primary navigation" className="space-y-0.5">
           {visibleNav.map((item) => {
@@ -581,7 +599,7 @@ export function HealthPulseShell() {
                   if (isMobileDrawer) setMobileNavOpen(false)
                 }}
                 className={cn(
-                  "flex min-h-10 w-full cursor-pointer items-center justify-between gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13.5px] transition-colors focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none sm:min-h-9",
+                  "flex min-h-11 w-full cursor-pointer items-center justify-between gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13.5px] transition-colors focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none sm:min-h-9",
                   active
                     ? "bg-sidebar-accent font-semibold text-sidebar-accent-foreground"
                     : "font-medium text-sidebar-muted hover:bg-secondary/80 hover:text-sidebar-foreground"
@@ -616,19 +634,85 @@ export function HealthPulseShell() {
             )
           })}
 
+          {/* Pharmacist Live Rx Queue Directly Inside Left Rail (Eliminates Wasted Single-Link Rail) */}
+          {activeRole === "PHARMACIST" && sidebarPrescriptions.length > 0 && (
+            <div className="space-y-1 pt-2">
+              <div className="mb-1.5 border-t border-sidebar-border" />
+              <p className="px-2 text-xs font-medium text-sidebar-muted">
+                Live queue ({pendingRxCount} pending)
+              </p>
+              <div className="space-y-1">
+                {sidebarPrescriptions.map((rx) => {
+                  const isSelected = rx.prescription_id === activePrescriptionId
+                  const isHeld = Boolean(heldPrescriptions[rx.prescription_id])
+                  const hasOverride = Boolean(rx.allergy_override_reason)
+                  return (
+                    <button
+                      key={rx.prescription_id}
+                      type="button"
+                      aria-pressed={isSelected}
+                      onClick={() => {
+                        setActivePrescriptionId(rx.prescription_id)
+                        setActiveSection("pharmacist-queue")
+                        if (isMobileDrawer) setMobileNavOpen(false)
+                      }}
+                      className={cn(
+                        "flex min-h-11 w-full cursor-pointer flex-col gap-0.5 rounded-lg border px-2.5 py-1.5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none sm:min-h-10",
+                        isSelected
+                          ? "border-primary/45 bg-sidebar-accent text-sidebar-accent-foreground"
+                          : "border-transparent bg-card/70 text-sidebar-foreground hover:border-sidebar-border hover:bg-card"
+                      )}
+                    >
+                      <div className="flex items-center justify-between gap-1.5">
+                        <span className="clinical-code truncate text-xs font-semibold">
+                          {rx.rx_code}
+                        </span>
+                        <span
+                          className={cn(
+                            "shrink-0 rounded px-1.5 py-0.5 text-xs font-semibold",
+                            rx.status === "DISPENSED"
+                              ? "bg-clinical-emerald-soft text-clinical-emerald"
+                              : isHeld
+                                ? "bg-clinical-amber-soft text-clinical-amber"
+                                : hasOverride
+                                  ? "bg-clinical-danger-soft text-clinical-danger"
+                                  : "bg-clinical-amber-soft text-clinical-amber"
+                          )}
+                        >
+                          {rx.status === "DISPENSED"
+                            ? "Dispensed"
+                            : isHeld
+                              ? "On hold"
+                              : hasOverride
+                                ? "Override"
+                                : "Pending"}
+                        </span>
+                      </div>
+                      <span className="truncate text-xs text-sidebar-muted">
+                        {formatShortName(rx.patient_name)}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+
           <div className="pt-2.5">
             <div className="mb-2 border-t border-sidebar-border" />
-            <button
-              type="button"
-              onClick={() => {
-                openAssistantDrawer()
-                if (isMobileDrawer) setMobileNavOpen(false)
-              }}
-              className="flex min-h-10 w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] font-medium text-primary transition-colors hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none sm:min-h-8.5"
-            >
-              <ChatTeardropTextIcon className="size-4 shrink-0" weight="bold" />
-              <span className="truncate">{assistantMeta.name}</span>
-            </button>
+            {isMobileDrawer && (
+              <button
+                type="button"
+                onClick={() => {
+                  openAssistantDrawer()
+                  setMobileNavOpen(false)
+                }}
+                className="flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] font-medium text-primary transition-colors hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none"
+              >
+                <ChatTeardropTextIcon className="size-4 shrink-0" weight="bold" />
+                <span className="truncate">{assistantMeta.name}</span>
+              </button>
+            )}
             {activeRole === "PATIENT" && (
               <button
                 type="button"
@@ -636,7 +720,7 @@ export function HealthPulseShell() {
                   openPdpaDialog()
                   if (isMobileDrawer) setMobileNavOpen(false)
                 }}
-                className="flex min-h-10 w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] font-normal text-sidebar-muted transition-colors hover:bg-secondary/80 hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none sm:min-h-8.5"
+                className="flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] font-normal text-sidebar-muted transition-colors hover:bg-secondary/80 hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none sm:min-h-8.5"
               >
                 <ShieldCheckIcon className="size-4 shrink-0 text-clinical-emerald" />
                 <span className="truncate">Privacy &amp; consent</span>
@@ -648,7 +732,7 @@ export function HealthPulseShell() {
                 setHelpOpen(true)
                 if (isMobileDrawer) setMobileNavOpen(false)
               }}
-              className="flex min-h-10 w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] font-normal text-sidebar-muted transition-colors hover:bg-secondary/80 hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none sm:min-h-8.5"
+              className="flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] font-normal text-sidebar-muted transition-colors hover:bg-secondary/80 hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none sm:min-h-8.5"
             >
               {activeRole === "PATIENT" ? (
                 <>
@@ -795,7 +879,17 @@ export function HealthPulseShell() {
             </div>
           </div>
 
-          <div className="flex min-w-0 items-center gap-1.5">
+          <div className="flex min-w-0 items-center gap-1">
+            {activeRole === "PATIENT" && (
+              <a
+                href={`tel:${clinicSettings.emergency_contact.emergencyNumber}`}
+                aria-label={`Emergency call ${clinicSettings.emergency_contact.emergencyNumber}`}
+                className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full border border-clinical-danger-border bg-clinical-danger-soft px-2.5 text-xs font-semibold whitespace-nowrap text-clinical-danger focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              >
+                <PhoneCallIcon className="size-3.5 shrink-0" weight="fill" />
+                <span>{clinicSettings.emergency_contact.emergencyNumber}</span>
+              </a>
+            )}
             {activeRole === "PATIENT" &&
               activeSection !== "patient-records" &&
               activePatient &&
@@ -805,7 +899,7 @@ export function HealthPulseShell() {
                   aria-label={`Recorded allergies: ${activePatient.allergies.map((a) => a.allergen).join(", ")}. Open health records.`}
                   onClick={() => setActiveSection("patient-records")}
                   className={cn(
-                    "inline-flex min-h-11 max-w-[112px] cursor-pointer items-center gap-1 rounded-full border px-2 text-xs font-medium whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:max-w-[260px] sm:px-2.5",
+                    "hidden min-h-11 max-w-[200px] cursor-pointer items-center gap-1 rounded-full border px-2.5 text-xs font-medium whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:inline-flex",
                     hasSevereAllergy
                       ? "border-clinical-danger-border bg-clinical-danger-soft text-clinical-danger"
                       : "border-clinical-amber-border bg-clinical-amber-soft text-clinical-amber"
@@ -816,7 +910,7 @@ export function HealthPulseShell() {
                     weight="fill"
                   />
                   <span className="truncate">
-                    <span className="hidden sm:inline">Allergy: </span>
+                    Allergy:{" "}
                     {activePatient.allergies[0].allergen.split("/")[0].trim()}
                   </span>
                   {activePatient.allergies.length > 1 && (
@@ -830,7 +924,7 @@ export function HealthPulseShell() {
               type="button"
               variant="ghost"
               size="icon"
-              className="size-10 shrink-0 cursor-pointer"
+              className="size-11 shrink-0 cursor-pointer"
               onClick={() =>
                 setTheme(resolvedTheme === "dark" ? "light" : "dark")
               }
@@ -843,7 +937,7 @@ export function HealthPulseShell() {
               type="button"
               aria-label={`Open ${assistantMeta.name}`}
               onClick={openAssistantDrawer}
-              className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border bg-card text-xs font-medium text-primary hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:w-auto sm:px-2.5"
+              className="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-2.5 text-xs font-medium text-primary hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             >
               <ChatTeardropTextIcon className="size-4 shrink-0" weight="bold" />
               <span className="hidden sm:inline">
@@ -853,19 +947,22 @@ export function HealthPulseShell() {
             <Menu.Root>
               <Menu.Trigger
                 aria-label={`Account menu (${roleName})`}
-                className="group hidden min-h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-2.5 text-xs font-medium text-foreground hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:inline-flex"
+                className="group inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-2 text-xs font-medium text-foreground hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:px-2.5"
               >
+                <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-semibold text-accent-foreground sm:hidden">
+                  {displayInitials}
+                </span>
                 <span
                   aria-hidden="true"
-                  className="size-1.5 shrink-0 rounded-full bg-clinical-emerald"
+                  className="hidden size-1.5 shrink-0 rounded-full bg-clinical-emerald sm:inline-block"
                 />
-                <span>{roleName}</span>
+                <span className="hidden sm:inline">{roleName}</span>
                 {hasMultipleAccounts && (
-                  <span className="clinical-code text-xs text-muted-foreground">
+                  <span className="clinical-code hidden text-xs text-muted-foreground sm:inline">
                     ({signedInAccounts.length})
                   </span>
                 )}
-                <CaretDownIcon className="size-3.5 shrink-0 text-muted-foreground transition-transform group-data-[popup-open]:rotate-180 motion-reduce:transition-none" />
+                <CaretDownIcon className="hidden size-3.5 shrink-0 text-muted-foreground transition-transform group-data-[popup-open]:rotate-180 motion-reduce:transition-none sm:inline" />
               </Menu.Trigger>
               <Menu.Portal>
                 <Menu.Positioner align="end" sideOffset={6} className="z-50">
@@ -896,69 +993,65 @@ export function HealthPulseShell() {
           </div>
         )}
 
-        {/* MOBILE / TABLET SECTION SUB-TABS */}
-        {visibleNav.length > 1 && (
-          <div className="no-print border-b border-border bg-card lg:hidden">
-            <nav
-              aria-label="Workspace sections"
-              className="flex items-center justify-start gap-1 overflow-x-auto px-2 py-2 sm:gap-2 sm:px-5"
+        {/* MOBILE PATIENT PERSISTENT ALLERGY STRIP (< 640px) */}
+        {activeRole === "PATIENT" &&
+          activeSection !== "patient-records" &&
+          activePatient &&
+          activePatient.allergies.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setActiveSection("patient-records")}
+              className={cn(
+                "no-print flex min-h-10 w-full cursor-pointer items-center justify-between gap-2 border-b px-3.5 py-1.5 text-left text-xs font-medium sm:hidden",
+                hasSevereAllergy
+                  ? "border-clinical-danger-border bg-clinical-danger-soft text-clinical-danger"
+                  : "border-clinical-amber-border bg-clinical-amber-soft text-clinical-amber"
+              )}
             >
-              {visibleNav.map((item) => {
-                const active = activeSection === item.id
-                return (
-                  <button
-                    key={item.id}
-                    ref={active ? activeMobileSubTabRef : null}
-                    type="button"
-                    aria-current={active ? "page" : undefined}
-                    onClick={() => setActiveSection(item.id)}
-                    className={cn(
-                      "inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-1 rounded-lg px-2.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:px-3",
-                      active
-                        ? "bg-brand-blue font-semibold text-white"
-                        : "bg-secondary text-secondary-foreground hover:bg-secondary-hover"
-                    )}
-                  >
-                    <span>{item.mobileLabel}</span>
-                    {item.count !== undefined && item.count > 0 && (
-                      <span className="clinical-code text-xs opacity-90">
-                        {item.count}
-                      </span>
-                    )}
-                  </button>
-                )
-              })}
-            </nav>
-          </div>
-        )}
+              <span className="inline-flex min-w-0 items-center gap-1.5 truncate">
+                <ShieldWarningIcon className="size-3.5 shrink-0" weight="fill" />
+                <span className="truncate">
+                  Allergy:{" "}
+                  {activePatient.allergies
+                    .map((a) => a.allergen.split("/")[0].trim())
+                    .join(", ")}
+                </span>
+              </span>
+              <span className="shrink-0 underline">View</span>
+            </button>
+          )}
 
-        {/* SLIM DESKTOP TOP CONTEXT BAR (48px) */}
+        {/* SLIM DESKTOP TOP CONTEXT BAR (48px — Deduplicated from Sidebar) */}
         <header className="no-print sticky top-0 z-30 hidden h-12 items-center justify-between gap-4 border-b border-border bg-background/95 px-6 backdrop-blur-xs lg:flex">
           <div className="flex min-w-0 items-center gap-2 text-[13px] text-muted-foreground">
-            <span className="truncate font-semibold text-foreground">
-              {visibleNav.find((n) => n.id === activeSection)?.label ??
-                contextLabel}
-            </span>
-            <span aria-hidden="true" className="text-input">
-              /
-            </span>
-            <span className="truncate text-muted-foreground">
+            <span className="truncate font-medium text-foreground">
               {contextLabel}
             </span>
-            <span aria-hidden="true" className="text-input">
-              ·
-            </span>
-            <span className="truncate font-medium text-foreground">
-              {displayUserName}
-            </span>
             {activeRole === "PATIENT" && activePatient && (
-              <span className="clinical-code shrink-0 rounded bg-secondary px-1.5 py-0.5 text-xs font-medium text-muted-foreground">
-                {activePatient.mrn}
-              </span>
+              <>
+                <span aria-hidden="true" className="text-input">
+                  ·
+                </span>
+                <span className="clinical-code shrink-0 rounded bg-secondary px-1.5 py-0.5 text-xs font-medium text-muted-foreground">
+                  {activePatient.mrn}
+                </span>
+              </>
             )}
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5">
+            {activeRole === "PATIENT" && (
+              <a
+                href={`tel:${clinicSettings.emergency_contact.emergencyNumber}`}
+                className="inline-flex h-7.5 shrink-0 items-center gap-1.5 rounded-full border border-clinical-danger-border bg-clinical-danger-soft px-2.5 text-xs font-semibold whitespace-nowrap text-clinical-danger transition-colors hover:bg-clinical-danger-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none"
+              >
+                <PhoneCallIcon className="size-3.5 shrink-0" weight="fill" />
+                <span>
+                  Emergency {clinicSettings.emergency_contact.emergencyNumber}
+                </span>
+              </a>
+            )}
+
             {activeRole === "PATIENT" &&
               activeSection !== "patient-records" &&
               activePatient &&
@@ -1047,7 +1140,10 @@ export function HealthPulseShell() {
         <main
           id="main-workspace"
           tabIndex={-1}
-          className="mx-auto w-full min-w-0 max-w-7xl flex-1 px-4 py-3.5 focus:outline-none sm:px-6 lg:px-6 lg:py-4"
+          className={cn(
+            "mx-auto w-full min-w-0 max-w-7xl flex-1 px-4 py-3.5 focus:outline-none sm:px-6 lg:px-6 lg:py-4",
+            visibleNav.length > 1 && "pb-20 lg:pb-4"
+          )}
         >
           <MotionReveal key={`${currentUser.userId}:${activeSection}`}>
             {activeRole === "PATIENT" &&
@@ -1059,8 +1155,8 @@ export function HealthPulseShell() {
                       Symptom check
                     </h1>
                     <p className="text-xs text-muted-foreground">
-                      Anonymized pre-consultation guidance · Personal details
-                      stripped server-side
+                      Private symptom check · Your NRIC and phone are hidden
+                      automatically
                     </p>
                   </div>
 
@@ -1087,121 +1183,81 @@ export function HealthPulseShell() {
             )}
             {activeRole === "PHARMACIST" &&
               activeSection === "pharmacist-queue" && <PharmacistQueueView />}
-            {activeRole === "ADMIN" && activeSection === "admin-analytics" && (
-              <AdminDashboardView />
-            )}
+            {activeRole === "ADMIN" &&
+              (activeSection === "admin-analytics" ||
+                activeSection === "admin-schedules" ||
+                activeSection === "admin-audit") && <AdminDashboardView />}
           </MotionReveal>
         </main>
+
+        {/* MOBILE / TABLET THUMB-ZONE BOTTOM NAVIGATION BAR (< 1024px) */}
+        {visibleNav.length > 1 && (
+          <nav
+            aria-label="Workspace sections"
+            className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 px-2 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] backdrop-blur-xs lg:hidden"
+          >
+            <div
+              className="mx-auto grid max-w-lg gap-1"
+              style={{
+                gridTemplateColumns: `repeat(${visibleNav.length}, minmax(0, 1fr))`,
+              }}
+            >
+              {visibleNav.map((item) => {
+                const active = activeSection === item.id
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    aria-current={active ? "page" : undefined}
+                    onClick={() => setActiveSection(item.id)}
+                    className={cn(
+                      "relative flex min-h-12 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-lg px-1.5 py-1 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                      active
+                        ? "bg-accent font-semibold text-accent-foreground"
+                        : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground"
+                    )}
+                  >
+                    <span className="relative">
+                      {item.icon}
+                      {item.count !== undefined && item.count > 0 && (
+                        <span className="clinical-code absolute -top-1.5 -right-3 flex min-w-4 items-center justify-center rounded-full bg-brand-blue px-1 text-xs leading-4 font-semibold text-white">
+                          {item.count > 99 ? "99+" : item.count}
+                        </span>
+                      )}
+                    </span>
+                    <span className="max-w-full truncate">
+                      {item.mobileLabel}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          </nav>
+        )}
       </div>
 
-      {/* ROLE-SCOPED KEYBOARD COMMAND PALETTE (Ctrl+K — Multi-View Roles) */}
-      {supportsQuickNav && (
-        <CommandDialog open={cmdOpen} onOpenChange={setCmdOpen}>
-          <Command>
-            <CommandInput placeholder="Jump to a section..." />
-            <CommandList>
-              <CommandEmpty>No matching section found.</CommandEmpty>
-              <CommandGroup heading={`${roleName} navigation`}>
-                {visibleNav.map((item) => (
-                  <CommandItem
-                    key={item.id}
-                    onSelect={() => {
-                      setActiveSection(item.id)
-                      setCmdOpen(false)
-                    }}
-                  >
-                    <span className="text-primary">{item.icon}</span>
-                    <span>{item.label}</span>
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-              {hasMultipleAccounts && (
-                <CommandGroup heading="Switch signed-in account">
-                  {otherSignedInAccounts.map((acct) => (
-                    <CommandItem
-                      key={acct.userId}
-                      onSelect={() => {
-                        setCmdOpen(false)
-                        void switchAccount(acct.userId)
-                      }}
-                    >
-                      <ArrowsLeftRightIcon className="size-4 text-primary" />
-                      <span>
-                        Switch to{" "}
-                        {acct.role === "PATIENT"
-                          ? acct.fullName
-                          : formatShortName(acct.fullName)}{" "}
-                        ({ROLE_LABELS[acct.role]})
-                      </span>
-                    </CommandItem>
-                  ))}
-                </CommandGroup>
-              )}
-              <CommandGroup heading="Account">
-                <CommandItem
-                  onSelect={() => {
-                    setCmdOpen(false)
-                    openAddAccountDialog()
-                  }}
-                >
-                  <UserPlusIcon className="size-4 text-primary" />
-                  <span>Sign in another account</span>
-                </CommandItem>
-                <CommandItem
-                  onSelect={() => {
-                    openAssistantDrawer()
-                    setCmdOpen(false)
-                  }}
-                >
-                  <ChatTeardropTextIcon className="size-4 text-primary" />
-                  <span>Open {assistantMeta.name}</span>
-                </CommandItem>
-                {activeRole === "PATIENT" && (
-                  <CommandItem
-                    onSelect={() => {
-                      openPdpaDialog()
-                      setCmdOpen(false)
-                    }}
-                  >
-                    <ShieldCheckIcon className="size-4 text-clinical-emerald" />
-                    <span>Privacy &amp; PDPA preferences</span>
-                  </CommandItem>
-                )}
-                <CommandItem
-                  onSelect={() => {
-                    setHelpOpen(true)
-                    setCmdOpen(false)
-                  }}
-                >
-                  {activeRole === "PATIENT" ? (
-                    <>
-                      <QuestionIcon className="size-4 text-muted-foreground" />
-                      <span>Clinic locations &amp; help</span>
-                    </>
-                  ) : (
-                    <>
-                      <MapPinIcon className="size-4 text-muted-foreground" />
-                      <span>Branch directory</span>
-                    </>
-                  )}
-                </CommandItem>
-                <CommandItem
-                  onSelect={() => {
-                    setCmdOpen(false)
-                    void signOut()
-                  }}
-                >
-                  <SignOutIcon className="size-4 text-clinical-danger" />
-                  <span>Sign out</span>
-                </CommandItem>
-              </CommandGroup>
-            </CommandList>
-            <div className="flex items-center justify-between border-t border-border bg-surface-subtle px-3.5 py-2 text-xs text-muted-foreground">
-              <span>↑↓ Move · ↵ Open · Esc Close</span>
-              <span>Harmoni Care · Batu Pahat</span>
-            </div>
-          </Command>
-        </CommandDialog>
+      {/* ROLE-SCOPED LAZY KEYBOARD COMMAND PALETTE (Ctrl+K — All 4 Roles) */}
+      {cmdMounted && (
+        <QuickCommandDialog
+          open={cmdOpen}
+          onOpenChange={setCmdOpen}
+          roleName={roleName}
+          activeRole={activeRole}
+          assistantName={assistantMeta.name}
+          navItems={visibleNav.map((item) => ({
+            id: item.id,
+            label: item.label,
+            icon: item.icon,
+          }))}
+          otherSignedInAccounts={otherSignedInAccounts}
+          onSelectSection={setActiveSection}
+          onSwitchAccount={(userId) => void switchAccount(userId)}
+          onOpenAddAccount={openAddAccountDialog}
+          onOpenAssistant={openAssistantDrawer}
+          onOpenPdpa={openPdpaDialog}
+          onOpenHelp={() => setHelpOpen(true)}
+          onSignOut={() => void signOut()}
+        />
       )}
 
       {/* PATIENT-ONLY PDPA CONSENT DIALOG */}
@@ -1244,8 +1300,8 @@ export function HealthPulseShell() {
             </DialogTitle>
             <DialogDescription>
               {activeRole === "PATIENT"
-                ? "All 3 branches share your health records securely under Malaysia PDPA 2010. Contact any clinic directly for urgent desk guidance."
-                : "Direct branch reception lines, operating hours, and 24/7 hospital emergency escalation for Batu Pahat clinic staff."}
+                ? `All ${state.branches.length} branches share your health records under Malaysia PDPA 2010.`
+                : "Direct branch reception lines, operating hours, and 24/7 hospital escalation for clinic staff."}
             </DialogDescription>
           </DialogHeader>
 
@@ -1267,7 +1323,7 @@ export function HealthPulseShell() {
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 text-xs">
                     <a
                       href={`tel:${branch.phone.replace(/[^0-9+]/g, "")}`}
-                      className="clinical-code inline-flex items-center gap-1 font-medium text-primary hover:underline"
+                      className="clinical-code inline-flex items-center gap-1 rounded font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                     >
                       <PhoneCallIcon className="size-3.5" />
                       {branch.phone}
@@ -1307,9 +1363,12 @@ export function HealthPulseShell() {
                 or refer directly to{" "}
                 {clinicSettings.emergency_contact.hospitalName} (
                 {clinicSettings.emergency_contact.hospitalShort} ·{" "}
-                <span className="clinical-code">
+                <a
+                  href={`tel:${clinicSettings.emergency_contact.phone.replace(/[^0-9+]/g, "")}`}
+                  className="clinical-code rounded font-medium underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
                   {clinicSettings.emergency_contact.phone}
-                </span>
+                </a>
                 ).
               </p>
             </div>
@@ -1321,37 +1380,40 @@ export function HealthPulseShell() {
                 </p>
                 <div className="divide-y divide-divider rounded-lg border border-border bg-card">
                   <details className="group px-3.5 py-2.5 text-[13px]">
-                    <summary className="cursor-pointer list-none font-medium text-foreground marker:hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
-                      How does symptom check protect my privacy (PDPA 2010)?
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded font-medium text-foreground marker:hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+                      <span>
+                        How does symptom check protect my privacy (PDPA 2010)?
+                      </span>
+                      <CaretDownIcon className="size-3.5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180 motion-reduce:transition-none" />
                     </summary>
                     <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-                      MyKad numbers, phone numbers, and emails are automatically
-                      redacted before any symptom text is processed. You can
-                      change optional screening or reminder permissions anytime
-                      under Privacy &amp; consent.
+                      Your NRIC, phone number, and email are hidden
+                      automatically before screening. Change optional settings
+                      anytime under Privacy &amp; consent.
                     </p>
                   </details>
                   <details className="group px-3.5 py-2.5 text-[13px]">
-                    <summary className="cursor-pointer list-none font-medium text-foreground marker:hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
-                      How do video consultations work?
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded font-medium text-foreground marker:hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+                      <span>How do video consultations work?</span>
+                      <CaretDownIcon className="size-3.5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180 motion-reduce:transition-none" />
                     </summary>
                     <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-                      Book any available slot under Appointments (
-                      {dynamicFeeRangeLabel} upfront, depending on specialist).
-                      You can cancel free of charge (RM 0.00) in one click
-                      before the visit starts.
+                      Book any open slot under Appointments (
+                      {dynamicFeeRangeLabel} upfront). Cancel free of charge (RM
+                      0.00) in one click before the visit starts.
                     </p>
                   </details>
                   <details className="group px-3.5 py-2.5 text-[13px]">
-                    <summary className="cursor-pointer list-none font-medium text-foreground marker:hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
-                      Can I collect my prescription at another Harmoni Care
-                      branch?
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded font-medium text-foreground marker:hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+                      <span>
+                        Can I collect my prescription at another branch?
+                      </span>
+                      <CaretDownIcon className="size-3.5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180 motion-reduce:transition-none" />
                     </summary>
                     <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-                      Yes. Your doctor&apos;s digital e-prescription is shared
-                      across Parit Raja, Batu Pahat Town, and Sri Gading clinics
-                      so our pharmacists can verify allergies and prepare pickup
-                      at your preferred branch.
+                      Yes. Your e-prescription syncs across all{" "}
+                      {state.branches.length} Harmoni Care clinics for verified
+                      counter pickup.
                     </p>
                   </details>
                 </div>

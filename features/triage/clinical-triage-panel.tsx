@@ -4,6 +4,7 @@ import * as React from "react"
 import {
   ArrowRightIcon,
   CaretDownIcon,
+  CheckIcon,
   PhoneCallIcon,
   ShieldCheckIcon,
   WarningCircleIcon,
@@ -18,6 +19,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { useHealthPulse } from "@/hooks/use-healthpulse"
 import { formatShortTimestamp } from "@/lib/format"
 import { scrubClinicalPii } from "@/lib/groq/pii-scrubber"
+import { evaluateEmergencyRedFlags } from "@/lib/groq/red-flag-guard"
 import type {
   Patient,
   TriageApiResponse,
@@ -155,11 +157,36 @@ export function ClinicalTriagePanel({
   })
   const [submitting, setSubmitting] = React.useState(false)
   const [detailsOpen, setDetailsOpen] = React.useState(false)
+  const [ageOverrideOpen, setAgeOverrideOpen] = React.useState(false)
+  const [confirmDismissEmergency, setConfirmDismissEmergency] =
+    React.useState(false)
   const [formError, setFormError] = React.useState<string | null>(null)
   const [hasScreenedThisSession, setHasScreenedThisSession] =
     React.useState(false)
   const [lastScreenedKey, setLastScreenedKey] = React.useState("")
   const resultPaneRef = React.useRef<HTMLElement | null>(null)
+  const symptomInputRef = React.useRef<HTMLTextAreaElement | null>(null)
+
+  const urgentChipSet = React.useMemo(
+    () =>
+      new Set(
+        symptomGroups.filter((g) => g.urgent).flatMap((g) => g.chips)
+      ),
+    [symptomGroups]
+  )
+
+  // Deterministic client-side instant 999 detection — works immediately even if optional AI consent is OFF (F2)
+  const instantRedFlag = React.useMemo(() => {
+    const selectedUrgent = selectedChips.filter((c) => urgentChipSet.has(c))
+    const textCheck = evaluateEmergencyRedFlags(symptoms, selectedChips)
+    if (selectedUrgent.length > 0 || textCheck.triggered) {
+      const reasons = Array.from(
+        new Set([...selectedUrgent, ...textCheck.matchedFlags])
+      )
+      return { triggered: true, reasons }
+    }
+    return { triggered: false, reasons: [] as string[] }
+  }, [selectedChips, symptoms, urgentChipSet])
 
   // Persist draft in sessionStorage so navigating to Records never wipes input (F8)
   React.useEffect(() => {
@@ -187,10 +214,14 @@ export function ClinicalTriagePanel({
         t.patient_id === patient.patient_id &&
         !(t.red_flag_triggered && t.emergency_dismissed_at)
     ) ?? null
-  const isActiveEmergency = Boolean(
+  const isPersistedEmergency = Boolean(
     latestAssessment?.red_flag_triggered &&
       !latestAssessment?.emergency_dismissed_at
   )
+  const isActiveEmergency = isPersistedEmergency || instantRedFlag.triggered
+  const emergencyReasons = instantRedFlag.triggered
+    ? instantRedFlag.reasons
+    : (latestAssessment?.red_flag_reasons ?? [])
 
   const currentInputKey = buildSnapshotKey(
     selectedChips,
@@ -218,9 +249,16 @@ export function ClinicalTriagePanel({
 
   const toggleChip = (chip: string) => {
     setFormError(null)
-    setSelectedChips((prev) =>
-      prev.includes(chip) ? prev.filter((c) => c !== chip) : [...prev, chip]
-    )
+    setConfirmDismissEmergency(false)
+    setSelectedChips((prev) => {
+      const next = prev.includes(chip)
+        ? prev.filter((c) => c !== chip)
+        : [...prev, chip]
+      if (!prev.includes(chip) && urgentChipSet.has(chip)) {
+        scrollResultIntoViewOnMobile()
+      }
+      return next
+    })
   }
 
   const handleClearIntake = () => {
@@ -371,14 +409,8 @@ export function ClinicalTriagePanel({
             </div>
           )}
 
-          {/* 3 Compact Scannable Symptom Clusters */}
-          <div
-            className={
-              patient.consent_triage_ai
-                ? "space-y-2"
-                : "space-y-2 opacity-75 transition-opacity"
-            }
-          >
+          {/* 3 Compact Scannable Symptom Clusters (Urgent 999 chips ALWAYS active even when AI consent is off) */}
+          <div className="space-y-2">
             {symptomGroups.map((group) => (
               <div key={group.key} className="space-y-1">
                 <p
@@ -394,24 +426,32 @@ export function ClinicalTriagePanel({
                   {group.chips.map((chip) => {
                     const active = selectedChips.includes(chip)
                     const isRedFlagChip = Boolean(group.urgent)
+                    const chipDisabled =
+                      !isRedFlagChip && !patient.consent_triage_ai
                     return (
                       <button
                         key={chip}
                         type="button"
                         aria-pressed={active}
-                        disabled={!patient.consent_triage_ai}
+                        disabled={chipDisabled}
                         onClick={() => toggleChip(chip)}
-                        className={`min-h-11 cursor-pointer rounded-full border px-3 py-1 text-[13px] transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none disabled:cursor-not-allowed sm:min-h-8 sm:px-2.5 sm:text-[12.5px] ${
+                        className={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-[13px] transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-8.5 sm:px-2.5 sm:text-[13px] ${
                           active
                             ? isRedFlagChip
-                              ? "border-destructive bg-destructive font-medium text-white"
-                              : "border-navy bg-navy font-medium text-navy-foreground"
+                              ? "border-destructive bg-destructive font-semibold text-white"
+                              : "border-primary bg-accent font-semibold text-accent-foreground"
                             : isRedFlagChip
-                              ? "border-clinical-danger-border bg-clinical-danger-soft/60 font-normal text-clinical-danger hover:bg-clinical-danger-soft"
+                              ? "border-clinical-danger-border bg-clinical-danger-soft/65 font-normal text-clinical-danger hover:bg-clinical-danger-soft"
                               : "border-border bg-surface-subtle font-normal text-foreground hover:border-input hover:bg-secondary"
                         }`}
                       >
-                        {chip}
+                        {active && (
+                          <CheckIcon
+                            className="size-3.5 shrink-0"
+                            weight="bold"
+                          />
+                        )}
+                        <span>{chip}</span>
                       </button>
                     )
                   })}
@@ -424,21 +464,23 @@ export function ClinicalTriagePanel({
           <div className="space-y-1.5">
             <label
               htmlFor="symptom-input"
-              className="block text-[13px] font-medium text-foreground"
+              className="block text-[13.5px] font-medium text-foreground"
             >
               Additional details or home readings
             </label>
             <Textarea
+              ref={symptomInputRef}
               id="symptom-input"
               value={symptoms}
               onChange={(e) => {
                 setSymptoms(e.target.value)
+                setConfirmDismissEmergency(false)
                 if (formError) setFormError(null)
               }}
               aria-invalid={Boolean(formError)}
               aria-describedby={formError ? "triage-form-error" : undefined}
               rows={2}
-              className="min-h-[52px] bg-card py-1.5 text-[13.5px] leading-snug placeholder:text-muted-foreground"
+              className="min-h-[54px] bg-card py-1.5 text-[13.5px] leading-snug placeholder:text-muted-foreground"
               placeholder="e.g. Home BP 146/92 since Tuesday with mild headache, or fever for 2 days..."
             />
             {formError && (
@@ -456,50 +498,74 @@ export function ClinicalTriagePanel({
             )}
           </div>
 
-          {/* Duration & Age */}
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            <div className="space-y-1">
-              <label
-                htmlFor="duration-select"
-                className="block text-xs font-medium text-foreground"
-              >
+          {/* Touch-Friendly Duration Pills + Quiet Optional Family-Member Age Override (F16) */}
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[13px] font-medium text-foreground">
                 How long?
-              </label>
-              <select
-                id="duration-select"
-                value={durationLabel}
-                onChange={(e) => setDurationLabel(e.target.value)}
-                className="h-10 w-full rounded-md border border-input bg-card px-2.5 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 sm:h-9"
+              </span>
+              <button
+                type="button"
+                onClick={() => setAgeOverrideOpen((v) => !v)}
+                className="cursor-pointer rounded text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               >
-                <option value="Less than 24 hours">Less than 24 hours</option>
-                <option value="1-2 days">1-2 days</option>
-                <option value="3-5 days">3-5 days</option>
-                <option value="Over 1 week">Over 1 week</option>
-                <option value="Ongoing chronic care">
-                  Ongoing chronic care
-                </option>
-              </select>
+                {ageOverrideOpen
+                  ? `Hide age (${ageBand})`
+                  : `Age: ${ageBand} · Change`}
+              </button>
             </div>
-            <div className="space-y-1">
-              <label
-                htmlFor="age-select"
-                className="block text-xs font-medium text-foreground"
-              >
-                Age group
-              </label>
-              <select
-                id="age-select"
-                value={ageBand}
-                onChange={(e) => setAgeBand(e.target.value)}
-                className="h-10 w-full rounded-md border border-input bg-card px-2.5 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 sm:h-9"
-              >
-                <option value="Under 12">Under 12</option>
-                <option value="12-24">12-24</option>
-                <option value="25-44">25-44</option>
-                <option value="45-59">45-59</option>
-                <option value="60 and above">60 and above</option>
-              </select>
+            <div
+              role="group"
+              aria-label="Symptom duration"
+              className="flex flex-wrap gap-1.5"
+            >
+              {[
+                { value: "Less than 24 hours", label: "< 24 hours" },
+                { value: "1-2 days", label: "1–2 days" },
+                { value: "3-5 days", label: "3–5 days" },
+                { value: "Over 1 week", label: "> 1 week" },
+                { value: "Ongoing chronic care", label: "Chronic refill" },
+              ].map((opt) => {
+                const active = durationLabel === opt.value
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setDurationLabel(opt.value)}
+                    className={`min-h-11 cursor-pointer rounded-md border px-2.5 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:min-h-8 ${
+                      active
+                        ? "border-primary bg-accent font-semibold text-accent-foreground"
+                        : "border-border bg-surface-subtle text-muted-foreground hover:border-input hover:text-foreground"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                )
+              })}
             </div>
+            {ageOverrideOpen && (
+              <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                <label
+                  htmlFor="age-select"
+                  className="text-xs font-medium text-muted-foreground"
+                >
+                  Screening age group:
+                </label>
+                <select
+                  id="age-select"
+                  value={ageBand}
+                  onChange={(e) => setAgeBand(e.target.value)}
+                  className="h-10 rounded-md border border-input bg-card px-2.5 pr-8 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 sm:h-8.5"
+                >
+                  <option value="Under 12">Under 12</option>
+                  <option value="12-24">12-24</option>
+                  <option value="25-44">25-44</option>
+                  <option value="45-59">45-59</option>
+                  <option value="60 and above">60 and above</option>
+                </select>
+              </div>
+            )}
           </div>
 
           {/* Quiet Inline PDPA Privacy Protection Preview */}
@@ -569,31 +635,8 @@ export function ClinicalTriagePanel({
             </div>
             <Skeleton className="h-10 w-full rounded-md" />
           </div>
-        ) : !latestAssessment ? (
-          <div className="flex flex-1 flex-col justify-center py-8 text-center">
-            <h2 className="text-[15px] font-semibold text-foreground">
-              Care guidance
-            </h2>
-            <p className="mx-auto mt-1.5 max-w-xs text-sm text-pretty text-muted-foreground">
-              Select your symptoms on the left to see suggested urgency and
-              upfront clinic&nbsp;fees.
-            </p>
-            <div className="mt-4">
-              <Button
-                type="button"
-                variant="outline"
-                className="min-h-11 sm:min-h-9"
-                onClick={() => {
-                  setRecommendedSpecialtyFilter(null)
-                  setActiveSection("patient-booking")
-                }}
-              >
-                Browse all 3 clinics directly
-              </Button>
-            </div>
-          </div>
-        ) : isActiveEmergency && latestAssessment ? (
-          /* EMERGENCY 999 TAKEOVER */
+        ) : isActiveEmergency ? (
+          /* IMMEDIATE 999 EMERGENCY TAKEOVER (Bypasses AI & Works Even if AI Consent Is OFF) */
           <div
             role="alert"
             className="flex flex-1 flex-col justify-between space-y-5"
@@ -609,17 +652,19 @@ export function ClinicalTriagePanel({
                     Seek emergency care now
                   </h2>
                   <p className="mt-0.5 text-[13px] text-clinical-danger/90">
-                    Warning signs noticed:{" "}
-                    {latestAssessment.red_flag_reasons.join(", ")}
+                    Warning signs noticed: {emergencyReasons.join(", ")}
                   </p>
                 </div>
               </div>
 
               <p className="text-sm leading-relaxed text-foreground">
-                {latestAssessment.patient_guidance}
+                {latestAssessment?.red_flag_triggered &&
+                !latestAssessment.emergency_dismissed_at
+                  ? latestAssessment.patient_guidance
+                  : "These symptoms need urgent emergency evaluation. Do not wait for an online consultation slot — call 999 or head to the nearest emergency department immediately."}
               </p>
 
-              <div className="space-y-1 border-t border-clinical-danger-border pt-3.5 text-[13px]">
+              <div className="space-y-1.5 border-t border-clinical-danger-border pt-3.5 text-[13px]">
                 <p className="font-medium text-clinical-danger">
                   Nearest 24/7 Emergency Department
                 </p>
@@ -628,44 +673,100 @@ export function ClinicalTriagePanel({
                   {clinicSettings.emergency_contact.hospitalShort}) ·{" "}
                   {clinicSettings.emergency_contact.region}
                 </p>
-                <p className="clinical-code text-xs text-muted-foreground">
-                  Emergency: {clinicSettings.emergency_contact.emergencyNumber}{" "}
-                  · Hospital: {clinicSettings.emergency_contact.phone}
-                </p>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                  <a
+                    href={`tel:${clinicSettings.emergency_contact.emergencyNumber}`}
+                    className="clinical-code rounded font-semibold text-clinical-danger underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  >
+                    Emergency: {clinicSettings.emergency_contact.emergencyNumber}
+                  </a>
+                  <a
+                    href={`tel:${clinicSettings.emergency_contact.phone.replace(/[^0-9+]/g, "")}`}
+                    className="clinical-code rounded font-medium text-foreground underline underline-offset-2 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  >
+                    Hospital: {clinicSettings.emergency_contact.phone}
+                  </a>
+                </div>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5 pt-2">
+            <div className="space-y-2 pt-2">
               <a
-                href="tel:999"
-                className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-md bg-destructive px-4 text-sm font-semibold text-white transition-colors hover:bg-destructive/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:min-h-10"
+                href={`tel:${clinicSettings.emergency_contact.emergencyNumber}`}
+                className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-md bg-destructive px-4 text-sm font-semibold text-white transition-colors hover:bg-destructive/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:min-h-10"
               >
                 <PhoneCallIcon className="size-4" weight="fill" />
-                Call 999 now
+                Call {clinicSettings.emergency_contact.emergencyNumber} now
               </a>
+              {!confirmDismissEmergency ? (
+                <Button
+                  variant="outline"
+                  className="min-h-11 w-full sm:min-h-9.5"
+                  onClick={() => setConfirmDismissEmergency(true)}
+                >
+                  Not an emergency — go back
+                </Button>
+              ) : (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-clinical-danger-border bg-card p-2.5 text-xs">
+                  <span className="text-foreground">
+                    Confirm you do not have emergency warning signs?
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      className="min-h-9 sm:min-h-7.5"
+                      onClick={() => setConfirmDismissEmergency(false)}
+                    >
+                      Keep alert
+                    </Button>
+                    <Button
+                      size="xs"
+                      variant="danger-outline"
+                      className="min-h-9 sm:min-h-7.5"
+                      onClick={() => {
+                        clearActiveEmergencyFlag(patient.patient_id)
+                        setSelectedChips((prev) =>
+                          prev.filter((c) => !urgentChipSet.has(c))
+                        )
+                        setSymptoms("")
+                        setHasScreenedThisSession(false)
+                        setConfirmDismissEmergency(false)
+                      }}
+                    >
+                      Confirm &amp; clear
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        ) : !latestAssessment ? (
+          <div className="flex flex-1 flex-col justify-center py-6 text-center">
+            <h2 className="text-[15px] font-semibold text-foreground">
+              Care guidance
+            </h2>
+            <p className="mx-auto mt-1.5 max-w-xs text-sm text-pretty text-muted-foreground">
+              Select symptoms on the left to see recommended urgency and upfront
+              clinic fees.
+            </p>
+            <div className="mt-4">
               <Button
+                type="button"
                 variant="outline"
-                className="min-h-11 sm:min-h-10"
+                className="min-h-11 sm:min-h-9"
                 onClick={() => {
-                  clearActiveEmergencyFlag(patient.patient_id)
-                  setSelectedChips((prev) =>
-                    prev.filter((c) => !c.toLowerCase().includes("chest pain"))
-                  )
-                  setSymptoms("")
-                  setHasScreenedThisSession(false)
+                  setRecommendedSpecialtyFilter(null)
+                  setActiveSection("patient-booking")
                 }}
               >
-                Dismiss
+                Browse all {state.branches.length} clinics directly
               </Button>
             </div>
           </div>
         ) : (
           <>
-            <div
-              className={`space-y-4 transition-opacity ${
-                isDirty ? "opacity-65" : "opacity-100"
-              }`}
-            >
+            <div className="space-y-4">
               {/* Dated, Source-Attributed Header */}
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -703,7 +804,7 @@ export function ClinicalTriagePanel({
                   aria-hidden="true"
                   className={`mt-1.5 size-2 shrink-0 rounded-full ${
                     latestAssessment.urgency_level === "HIGH"
-                      ? "bg-destructive"
+                      ? "bg-clinical-high"
                       : latestAssessment.urgency_level === "MODERATE"
                         ? "bg-clinical-amber"
                         : "bg-clinical-emerald"
@@ -722,14 +823,18 @@ export function ClinicalTriagePanel({
               {/* Clean Details Ledger */}
               <dl className="space-y-2 text-[13.5px]">
                 <div className="flex items-baseline justify-between gap-4">
-                  <dt className="text-muted-foreground">Suggested clinic</dt>
+                  <dt className="text-muted-foreground">
+                    Recommended care team
+                  </dt>
                   <dd className="text-right font-medium text-foreground">
                     {latestAssessment.recommended_specialty}
                   </dd>
                 </div>
                 {nearestRecommendedDoctor && (
                   <div className="flex items-baseline justify-between gap-4">
-                    <dt className="text-muted-foreground">Consultation fee</dt>
+                    <dt className="text-muted-foreground">
+                      Upfront fee ({nearestRecommendedDoctor.full_name.split(" ").slice(0, 2).join(" ")})
+                    </dt>
                     <dd className="clinical-code font-medium text-foreground">
                       RM {nearestRecommendedDoctor.consult_fee_rm.toFixed(2)}
                     </dd>
@@ -804,7 +909,7 @@ export function ClinicalTriagePanel({
                       : "View anonymized note for doctor"}
                   </span>
                   <CaretDownIcon
-                    className={`size-3.5 transition-transform ${
+                    className={`size-3.5 transition-transform motion-reduce:transition-none ${
                       detailsOpen ? "rotate-180" : ""
                     }`}
                   />
@@ -840,30 +945,72 @@ export function ClinicalTriagePanel({
 
                     {latestAssessment.clarifying_questions &&
                       latestAssessment.clarifying_questions.length > 0 && (
-                        <div className="space-y-1.5 pt-1">
+                        <div className="space-y-2 pt-1">
                           <p className="text-xs font-medium text-foreground">
-                            Add helpful context
+                            Quick follow-up answers (updates your note)
                           </p>
-                          <div className="flex flex-wrap gap-1.5">
-                            {latestAssessment.clarifying_questions.map((q) => (
-                              <button
-                                key={q}
-                                type="button"
-                                onClick={() => {
-                                  setSymptoms((prev) =>
-                                    prev.includes(q)
-                                      ? prev
-                                      : `${prev.trim()} ${q} `
-                                  )
-                                  toast.info(
-                                    "Added to your symptom note. Run check again to update."
-                                  )
-                                }}
-                                className="min-h-10 cursor-pointer rounded-md border border-border bg-card px-2.5 py-1.5 text-left text-xs text-foreground transition-colors hover:border-primary hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-8 sm:py-1"
-                              >
-                                + {q}
-                              </button>
-                            ))}
+                          <div className="space-y-1.5">
+                            {latestAssessment.clarifying_questions.map((q) => {
+                              const shortTopic = q
+                                .replace(/\?+$/, "")
+                                .replace(/^(do you have|are you experiencing|have you had|any)\s+/i, "")
+                                .trim()
+                              return (
+                                <div
+                                  key={q}
+                                  className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-card px-2.5 py-2 text-xs"
+                                >
+                                  <span className="min-w-0 flex-1 text-foreground">
+                                    {q}
+                                  </span>
+                                  <div className="flex shrink-0 items-center gap-1">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const note = `Yes: ${shortTopic}.`
+                                        setSymptoms((prev) =>
+                                          prev.includes(note)
+                                            ? prev
+                                            : `${prev.trim()} ${note}`.trim()
+                                        )
+                                        toast.info(
+                                          "Answer added. Run Re-check symptoms to update."
+                                        )
+                                      }}
+                                      className="min-h-9 cursor-pointer rounded border border-border bg-surface-subtle px-2 font-medium text-foreground hover:border-primary hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-7"
+                                    >
+                                      Yes
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const note = `No ${shortTopic.toLowerCase()}.`
+                                        setSymptoms((prev) =>
+                                          prev.includes(note)
+                                            ? prev
+                                            : `${prev.trim()} ${note}`.trim()
+                                        )
+                                        toast.info(
+                                          "Answer added. Run Re-check symptoms to update."
+                                        )
+                                      }}
+                                      className="min-h-9 cursor-pointer rounded border border-border bg-surface-subtle px-2 font-medium text-foreground hover:border-primary hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-7"
+                                    >
+                                      No
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        symptomInputRef.current?.focus()
+                                      }}
+                                      className="min-h-9 cursor-pointer rounded border border-border bg-card px-2 font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-7"
+                                    >
+                                      Type
+                                    </button>
+                                  </div>
+                                </div>
+                              )
+                            })}
                           </div>
                         </div>
                       )}

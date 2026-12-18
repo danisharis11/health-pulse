@@ -201,7 +201,7 @@ export function AddAccountDialog({
                         setMfaCode(pendingMfa.authenticatorCode ?? "")
                         setMfaError(null)
                       }}
-                      className="inline-flex min-h-9 cursor-pointer items-center rounded border border-border bg-surface-subtle px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-7 sm:px-2"
+                      className="inline-flex min-h-11 cursor-pointer items-center rounded border border-border bg-surface-subtle px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-7 sm:px-2"
                     >
                       Fill code
                     </button>
@@ -230,12 +230,14 @@ export function AddAccountDialog({
                   setMfaError(null)
                 }}
                 aria-invalid={Boolean(mfaError)}
+                aria-describedby={mfaError ? "add-acct-mfa-error" : undefined}
                 className="clinical-code min-h-11 tracking-widest sm:min-h-9"
               />
             </div>
 
             {mfaError && (
               <div
+                id="add-acct-mfa-error"
                 role="alert"
                 className="flex items-start gap-2 rounded-lg border border-clinical-danger-border bg-clinical-danger-soft px-3 py-2 text-xs text-clinical-danger"
               >
@@ -292,6 +294,7 @@ export function AddAccountDialog({
                   setError(null)
                 }}
                 aria-invalid={Boolean(error)}
+                aria-describedby={error ? "add-acct-error" : undefined}
                 className="min-h-11 sm:min-h-9"
               />
             </div>
@@ -315,13 +318,14 @@ export function AddAccountDialog({
                     setError(null)
                   }}
                   aria-invalid={Boolean(error)}
-                  className="min-h-11 pr-10 sm:min-h-9"
+                  aria-describedby={error ? "add-acct-error" : undefined}
+                  className="min-h-11 pr-11 sm:min-h-9 sm:pr-10"
                 />
                 <button
                   type="button"
                   aria-label={showPwd ? "Hide password" : "Show password"}
                   onClick={() => setShowPwd((v) => !v)}
-                  className="absolute top-1/2 right-1.5 inline-flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  className="absolute inset-y-0 right-0 inline-flex w-11 cursor-pointer items-center justify-center rounded-r-md text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:w-9"
                 >
                   {showPwd ? (
                     <EyeSlashIcon className="size-4" />
@@ -334,6 +338,7 @@ export function AddAccountDialog({
 
             {error && (
               <div
+                id="add-acct-error"
                 role="alert"
                 className="flex items-start gap-2 rounded-lg border border-clinical-danger-border bg-clinical-danger-soft px-3 py-2 text-xs text-clinical-danger"
               >

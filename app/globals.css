@@ -33,6 +33,10 @@
   --color-border: var(--border);
   --color-divider: var(--divider);
   --color-surface-subtle: var(--surface-subtle);
+  --color-surface-elevated: var(--surface-elevated);
+  --color-surface-elevated-border: var(--surface-elevated-border);
+  --color-surface-video: var(--surface-video);
+  --color-switch-off: var(--switch-off);
   --color-input: var(--input);
   --color-input-hover: var(--input-hover);
   --color-ring: var(--ring);
@@ -47,6 +51,9 @@
   --color-clinical-amber: var(--clinical-amber);
   --color-clinical-amber-soft: var(--clinical-amber-soft);
   --color-clinical-amber-border: var(--clinical-amber-border);
+  --color-clinical-high: var(--clinical-high);
+  --color-clinical-high-soft: var(--clinical-high-soft);
+  --color-clinical-high-border: var(--clinical-high-border);
   --color-clinical-danger: var(--clinical-danger);
   --color-clinical-danger-soft: var(--clinical-danger-soft);
   --color-clinical-danger-hover: var(--clinical-danger-hover);
@@ -128,17 +135,24 @@
   --clinical-amber: #92400e;
   --clinical-amber-soft: #fef3c7;
   --clinical-amber-border: #fde68a;
+  --clinical-high: #c2410c;
+  --clinical-high-soft: #ffedd5;
+  --clinical-high-border: #fdba74;
   --clinical-danger: #b91c1c;
   --clinical-danger-soft: #fee2e2;
   --clinical-danger-hover: #fecaca;
   --clinical-danger-border: #fca5a5;
 
-  /* Neutral Hairlines & Balanced 10px Radius */
-  --border: #e1e7e5;
+  /* Neutral Hairlines & WCAG 1.4.11 Verified Control Borders (3:1+) */
+  --border: #dfe6e4;
   --divider: #edf1f0;
   --surface-subtle: #f2f6f5;
-  --input: #cfd8d6;
-  --input-hover: #aebdba;
+  --surface-elevated: #ffffff;
+  --surface-elevated-border: #d5dfdd;
+  --surface-video: #121717;
+  --switch-off: #829692;
+  --input: #829692;
+  --input-hover: #5e7470;
   --ring: #1e7a6e;
   --radius: 0.625rem;
 
@@ -199,6 +213,9 @@
   --clinical-amber: #fcd34d;
   --clinical-amber-soft: #2e230d;
   --clinical-amber-border: #614916;
+  --clinical-high: #fb923c;
+  --clinical-high-soft: #3a1e0c;
+  --clinical-high-border: #7c2d12;
   --clinical-danger: #fca5a5;
   --clinical-danger-soft: #351519;
   --clinical-danger-hover: #471d22;
@@ -207,8 +224,12 @@
   --border: #263130;
   --divider: #1f2928;
   --surface-subtle: #131818;
-  --input: #313f3e;
-  --input-hover: #465957;
+  --surface-elevated: #24302f;
+  --surface-elevated-border: #3a4c4a;
+  --surface-video: #0c1010;
+  --switch-off: #586d6a;
+  --input: #586d6a;
+  --input-hover: #708783;
   --ring: #62c9ba;
 
   --sidebar: #111616;
@@ -285,23 +306,6 @@
   letter-spacing: -0.015em;
 }
 
-@keyframes clinical-wave {
-  0%,
-  100% {
-    transform: scaleY(0.32);
-    opacity: 0.65;
-  }
-  50% {
-    transform: scaleY(1);
-    opacity: 1;
-  }
-}
-
-.clinical-wave-bar {
-  transform-origin: center bottom;
-  animation: clinical-wave 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-}
-
 @keyframes clinical-view-enter {
   from {
     opacity: 0;
@@ -322,12 +326,16 @@
   html {
     scroll-behavior: auto;
   }
-  .clinical-wave-bar {
-    animation: none;
-    transform: scaleY(0.65);
+  .clinical-view-enter,
+  [data-slot="dialog-content"],
+  [data-slot="alert-dialog-content"],
+  [data-slot="dialog-overlay"],
+  [data-slot="alert-dialog-overlay"] {
+    animation: none !important;
   }
-  .clinical-view-enter {
-    animation: none;
+  [data-slot="sheet-content"],
+  [data-slot="sheet-overlay"] {
+    transition: none !important;
   }
 }
 
