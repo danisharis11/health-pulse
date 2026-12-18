@@ -14,6 +14,7 @@ import {
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
+import { NativeSelect } from "@/components/ui/native-select"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Textarea } from "@/components/ui/textarea"
 import { useHealthPulse } from "@/hooks/use-healthpulse"
@@ -552,18 +553,18 @@ export function ClinicalTriagePanel({
                 >
                   Screening age group:
                 </label>
-                <select
+                <NativeSelect
                   id="age-select"
                   value={ageBand}
                   onChange={(e) => setAgeBand(e.target.value)}
-                  className="h-10 rounded-md border border-input bg-card px-2.5 pr-8 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 sm:h-8.5"
+                  className="h-10 sm:h-8.5"
                 >
                   <option value="Under 12">Under 12</option>
                   <option value="12-24">12-24</option>
                   <option value="25-44">25-44</option>
                   <option value="45-59">45-59</option>
                   <option value="60 and above">60 and above</option>
-                </select>
+                </NativeSelect>
               </div>
             )}
           </div>

@@ -3,20 +3,12 @@
 import * as React from "react"
 import { useTheme } from "next-themes"
 import {
-  ArrowLeftIcon,
-  ArrowRightIcon,
-  CheckCircleIcon,
   EyeIcon,
   EyeSlashIcon,
   HeartbeatIcon,
-  LockKeyIcon,
-  MapPinIcon,
   MoonIcon,
   PhoneCallIcon,
-  ShieldCheckIcon,
-  SignInIcon,
   SunIcon,
-  UserPlusIcon,
   WarningCircleIcon,
 } from "@phosphor-icons/react"
 import { toast } from "sonner"
@@ -32,6 +24,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { NativeSelect } from "@/components/ui/native-select"
 import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useHealthPulse } from "@/hooks/use-healthpulse"
@@ -43,6 +36,60 @@ const ROLE_LABELS: Record<UserRole, string> = {
   DOCTOR: "Doctor",
   PHARMACIST: "Pharmacist",
   ADMIN: "Clinic Admin",
+}
+
+function parseNhsDobToIso(
+  dayRaw: string,
+  monthRaw: string,
+  yearRaw: string
+): { iso: string | null; error: string | null } {
+  const dStr = dayRaw.trim()
+  const mStr = monthRaw.trim()
+  const yStr = yearRaw.trim()
+  if (!dStr || !mStr || !yStr) {
+    return { iso: null, error: "Enter day, month, and 4-digit year." }
+  }
+  const day = Number(dStr)
+  const month = Number(mStr)
+  const year = Number(yStr)
+  const now = new Date()
+  const currentYear = now.getFullYear()
+
+  if (
+    !Number.isInteger(day) ||
+    !Number.isInteger(month) ||
+    !Number.isInteger(year) ||
+    yStr.length !== 4 ||
+    year < 1900 ||
+    year > currentYear ||
+    month < 1 ||
+    month > 12 ||
+    day < 1 ||
+    day > 31
+  ) {
+    return { iso: null, error: "Enter a valid birth date (DD / MM / YYYY)." }
+  }
+
+  const candidate = new Date(Date.UTC(year, month - 1, day))
+  if (
+    candidate.getUTCFullYear() !== year ||
+    candidate.getUTCMonth() !== month - 1 ||
+    candidate.getUTCDate() !== day
+  ) {
+    return { iso: null, error: "That calendar date does not exist." }
+  }
+
+  const todayUtc = Date.UTC(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate()
+  )
+  if (candidate.getTime() > todayUtc) {
+    return { iso: null, error: "Date of birth cannot be in the future." }
+  }
+
+  const iso = `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`
+  return { iso, error: null }
 }
 
 export function AuthLandingView() {
@@ -83,11 +130,13 @@ export function AuthLandingView() {
   const [mfaCode, setMfaCode] = React.useState("")
   const [mfaError, setMfaError] = React.useState<string | null>(null)
 
-  // Patient registration state (PDPA 2010 — zero pre-checked toggles, no silent gender default)
+  // Patient registration state (PDPA 2010 — zero pre-checked toggles, NHS 3-field DOB)
   const [regName, setRegName] = React.useState("")
   const [regEmail, setRegEmail] = React.useState("")
   const [regPhone, setRegPhone] = React.useState("")
-  const [regDob, setRegDob] = React.useState("")
+  const [regDobDay, setRegDobDay] = React.useState("")
+  const [regDobMonth, setRegDobMonth] = React.useState("")
+  const [regDobYear, setRegDobYear] = React.useState("")
   const [regGender, setRegGender] = React.useState<"" | "Female" | "Male">("")
   const [regBloodType, setRegBloodType] = React.useState<
     "O+" | "O-" | "A+" | "A-" | "B+" | "B-" | "AB+" | "AB-" | "Unknown"
@@ -115,13 +164,14 @@ export function AuthLandingView() {
     if (regError) setRegError(null)
   }
 
-  const validateRegisterStep1 = (): boolean => {
+  const validateRegisterStep1 = (): string | null => {
     const errors: Record<string, string> = {}
     if (regName.trim().length < 3) {
       errors.regName = "Enter your full name as shown on your NRIC."
     }
-    if (!regDob) {
-      errors.regDob = "Enter your date of birth."
+    const dobCheck = parseNhsDobToIso(regDobDay, regDobMonth, regDobYear)
+    if (dobCheck.error) {
+      errors.regDob = dobCheck.error
     }
     if (!regGender) {
       errors.regGender = "Select your gender for clinical records."
@@ -133,11 +183,11 @@ export function AuthLandingView() {
       errors.regPassword = "Use at least 8 characters."
     }
 
-    if (Object.keys(errors).length > 0) {
+    if (Object.keys(errors).length > 0 || !dobCheck.iso) {
       setRegFieldErrors(errors)
       const firstIdMap: Record<string, string> = {
         regName: "landing-reg-name",
-        regDob: "landing-reg-dob",
+        regDob: "landing-reg-dob-day",
         regGender: "landing-reg-gender-female",
         regEmail: "landing-reg-email",
         regPassword: "landing-reg-password",
@@ -146,12 +196,12 @@ export function AuthLandingView() {
       if (firstKey && firstIdMap[firstKey]) {
         document.getElementById(firstIdMap[firstKey])?.focus()
       }
-      return false
+      return null
     }
 
     setRegFieldErrors({})
     setRegError(null)
-    return true
+    return dobCheck.iso
   }
 
   const handleSignIn = async (e: React.FormEvent) => {
@@ -160,7 +210,9 @@ export function AuthLandingView() {
     const pwd = loginPassword.trim()
 
     if (!email.includes("@") || pwd.length < 6) {
-      setLoginError("Enter your registered email and password (min. 6 characters).")
+      setLoginError(
+        "Enter your registered email and password (min. 6 characters)."
+      )
       return
     }
 
@@ -199,7 +251,9 @@ export function AuthLandingView() {
     if (!pendingMfa) return
     const cleanOtp = mfaCode.trim()
     if (cleanOtp.length !== 6) {
-      setMfaError("Enter the 6-digit verification code issued for this sign-in.")
+      setMfaError(
+        "Enter the 6-digit verification code issued for this sign-in."
+      )
       return
     }
     setSubmitting(true)
@@ -232,11 +286,8 @@ export function AuthLandingView() {
       return
     }
 
-    if (!validateRegisterStep1()) {
-      setRegStep(1)
-      return
-    }
-    if (!regGender) {
+    const dobIso = validateRegisterStep1()
+    if (!dobIso || !regGender) {
       setRegStep(1)
       return
     }
@@ -262,7 +313,7 @@ export function AuthLandingView() {
         phone: regPhone.trim(),
         password: regPassword.trim(),
         branchId: effectiveRegBranchId || undefined,
-        dateOfBirth: regDob,
+        dateOfBirth: dobIso,
         gender: regGender,
         bloodType: regBloodType,
         knownAllergy: regAllergy.trim(),
@@ -285,18 +336,18 @@ export function AuthLandingView() {
 
   return (
     <div className="flex min-h-dvh flex-col bg-background text-foreground">
-      {/* Slim Neutral Top Bar */}
-      <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur-xs">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 px-3 sm:h-13 sm:gap-3 sm:px-6 lg:px-8">
+      {/* Quiet Top Bar */}
+      <header className="sticky top-0 z-40 border-b border-divider bg-background/95 backdrop-blur-xs">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 px-4 sm:h-13 sm:gap-3 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-2.5">
             <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-brand-blue text-white">
               <HeartbeatIcon className="size-4.5" weight="bold" />
             </div>
             <div className="min-w-0">
-              <p className="truncate text-[14.5px] leading-tight font-semibold tracking-tight text-foreground">
+              <p className="truncate text-[15px] leading-tight font-semibold tracking-tight text-foreground">
                 HealthPulse
               </p>
-              <p className="truncate text-xs text-muted-foreground">
+              <p className="truncate text-[13px] leading-tight text-muted-foreground">
                 <span className="sm:hidden">Harmoni Care</span>
                 <span className="hidden sm:inline">
                   Harmoni Care Polyclinic Network
@@ -322,57 +373,70 @@ export function AuthLandingView() {
 
             <a
               href={`tel:${emergency.emergencyNumber}`}
-              className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-clinical-danger-border bg-clinical-danger-soft px-3 text-xs font-semibold whitespace-nowrap text-clinical-danger transition-colors hover:bg-clinical-danger-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-9"
+              className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-clinical-danger-border bg-clinical-danger-soft px-3 text-[13px] font-semibold whitespace-nowrap text-clinical-danger tabular-nums transition-colors hover:bg-clinical-danger-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-9"
             >
               <PhoneCallIcon className="size-3.5 shrink-0" weight="fill" />
-              <span>Emergency: {emergency.emergencyNumber}</span>
+              <span>Emergency {emergency.emergencyNumber}</span>
             </a>
           </div>
         </div>
       </header>
 
-      {/* Main Split Editorial Layout — Proper Reading Order on Mobile & 0 Scroll on Desktop */}
-      <main className="mx-auto my-auto grid w-full max-w-6xl grid-cols-1 gap-5 px-4 py-5 sm:px-6 lg:grid-cols-12 lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-10 lg:gap-y-4 lg:px-8 lg:py-6">
-        {/* 1. Headline & Value Summary (First in DOM & Mobile Visual Order, Top-Left on Desktop) */}
-        <MotionReveal className="lg:col-span-6 lg:col-start-1 lg:row-start-1 lg:pt-2">
-          <div className="space-y-2">
-            <h1 className="text-2xl leading-tight font-bold tracking-tight text-balance text-foreground sm:text-[28px]">
+      {/* Asymmetric Editorial Split (7/5 Desktop — Borderless Left, Single Elevated Card Right) */}
+      <main className="mx-auto my-auto grid w-full max-w-6xl grid-cols-1 gap-6 px-4 py-5 sm:px-6 lg:grid-cols-12 lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-14 lg:gap-y-5 lg:px-8 lg:py-6">
+        {/* 1. Editorial Headline & Live Operating Status (First in DOM & Mobile Visual Order) */}
+        <MotionReveal className="lg:col-span-7 lg:col-start-1 lg:row-start-1 lg:pt-1">
+          <div className="space-y-2.5">
+            <p className="inline-flex items-center gap-2 text-[13px] font-medium text-muted-foreground">
+              <span
+                aria-hidden="true"
+                className="size-2 shrink-0 rounded-full bg-clinical-emerald"
+              />
+              <span>
+                Open daily ·{" "}
+                <span className="tabular-nums">
+                  {publicClinicSettings.operating_hours.defaultHours.replace(
+                    " Daily",
+                    ""
+                  )}{" "}
+                  MYT
+                </span>{" "}
+                · PDPA 2010
+                <span className="hidden sm:inline"> protected</span>
+              </span>
+            </p>
+            <h1 className="text-[28px] leading-[1.12] font-bold tracking-[-0.03em] text-balance text-foreground sm:text-[34px]">
               Unified care across Harmoni Care Batu Pahat
             </h1>
-            <p className="max-w-[54ch] text-sm leading-relaxed text-pretty text-muted-foreground">
+            <p className="max-w-[52ch] text-sm leading-relaxed text-pretty text-muted-foreground">
               Private symptom checks, upfront clinic fees, shared medical
-              records, and live pharmacy tracking across {publicBranches.length}{" "}
+              records, and pharmacy pickup across {publicBranches.length}{" "}
               clinics.
             </p>
           </div>
         </MotionReveal>
 
-        {/* 2. Crisp Neutral Auth & 2-Step Registration Card (Right Column Spanning Both Rows on Desktop) */}
+        {/* 2. Single Elevated Auth & 2-Step Registration Card (Right 5 Columns, Zero Box-in-Box) */}
         <MotionReveal
           delay={0.04}
-          className="lg:col-span-6 lg:col-start-7 lg:row-span-2 lg:row-start-1 lg:self-center"
+          className="lg:col-span-5 lg:col-start-8 lg:row-span-2 lg:row-start-1 lg:self-center"
         >
           <div className="rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6">
-            <div className="mb-4 flex items-center gap-2.5 border-b border-divider pb-3.5">
-              <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-foreground">
-                <LockKeyIcon className="size-4" weight="bold" />
-              </div>
-              <div>
-                <h2 className="text-base font-semibold tracking-tight text-foreground">
-                  {pendingMfa
-                    ? "Two-factor verification"
-                    : tab === "login"
-                      ? "Sign in to HealthPulse"
-                      : "Create patient account"}
-                </h2>
-                <p className="text-[13px] text-muted-foreground">
-                  {pendingMfa
-                    ? "Single-use 6-digit staff verification code"
-                    : tab === "login"
-                      ? "Access for patients and Harmoni Care staff"
-                      : `Step ${regStep} of 2 · ${regStep === 1 ? "Your details" : "Clinic & PDPA 2010 privacy"}`}
-                </p>
-              </div>
+            <div className="mb-3.5 space-y-0.5">
+              <h2 className="text-lg font-semibold tracking-tight text-foreground">
+                {pendingMfa
+                  ? "Two-factor verification"
+                  : tab === "login"
+                    ? "Sign in"
+                    : "Create patient account"}
+              </h2>
+              <p className="text-[13.5px] text-muted-foreground">
+                {pendingMfa
+                  ? "Single-use 6-digit staff verification code"
+                  : tab === "login"
+                    ? "For patients and Harmoni Care staff"
+                    : `Step ${regStep} of 2 · ${regStep === 1 ? "Your details" : "Clinic & PDPA 2010 privacy"}`}
+              </p>
             </div>
 
             <Tabs
@@ -385,15 +449,17 @@ export function AuthLandingView() {
                 setPendingMfa(null)
                 setMfaError(null)
               }}
+              className="gap-4"
             >
               {!pendingMfa && (
-                <TabsList className="mb-4 w-full">
-                  <TabsTrigger value="login" className="flex-1">
-                    <SignInIcon className="size-4" />
+                <TabsList
+                  variant="line"
+                  className="h-9.5 w-full justify-start gap-6 border-b border-divider"
+                >
+                  <TabsTrigger value="login" className="flex-none px-0 pb-2">
                     Sign in
                   </TabsTrigger>
-                  <TabsTrigger value="register" className="flex-1">
-                    <UserPlusIcon className="size-4" />
+                  <TabsTrigger value="register" className="flex-none px-0 pb-2">
                     Register patient
                   </TabsTrigger>
                 </TabsList>
@@ -407,12 +473,12 @@ export function AuthLandingView() {
                     noValidate
                     className="space-y-4"
                   >
-                    <div className="space-y-2 rounded-lg border border-border bg-surface-subtle p-4 text-[13.5px]">
+                    <div className="space-y-2 rounded-lg bg-surface-subtle p-3.5 text-[13.5px]">
                       <p className="font-semibold text-foreground">
                         Staff verification required ({pendingMfa.label})
                       </p>
                       <p className="text-muted-foreground">
-                        Enter the single-use 6-digit code for{" "}
+                        Enter the 6-digit code for{" "}
                         <span className="font-medium text-foreground">
                           {formatShortName(pendingMfa.personName)}
                         </span>{" "}
@@ -420,28 +486,23 @@ export function AuthLandingView() {
                         {Math.round(pendingMfa.expiresInSec / 60)} minutes.
                       </p>
                       {pendingMfa.authenticatorCode && (
-                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-card px-3 py-2 text-xs">
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-card px-3 py-2 text-[13px]">
                           <span className="text-muted-foreground">
                             One-time code:{" "}
                             <strong className="clinical-code text-sm font-semibold tracking-widest text-primary">
                               {pendingMfa.authenticatorCode}
                             </strong>
                           </span>
-                          <div className="flex items-center gap-2">
-                            <span className="text-muted-foreground">
-                              Single-use · 5 min
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setMfaCode(pendingMfa.authenticatorCode ?? "")
-                                setMfaError(null)
-                              }}
-                              className="inline-flex min-h-11 cursor-pointer items-center rounded border border-border bg-surface-subtle px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-7 sm:px-2"
-                            >
-                              Fill code
-                            </button>
-                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setMfaCode(pendingMfa.authenticatorCode ?? "")
+                              setMfaError(null)
+                            }}
+                            className="inline-flex min-h-10 cursor-pointer items-center rounded px-2 text-[13px] font-medium text-primary hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-7"
+                          >
+                            Fill code
+                          </button>
                         </div>
                       )}
                     </div>
@@ -477,7 +538,7 @@ export function AuthLandingView() {
                       <div
                         id="landing-mfa-error"
                         role="alert"
-                        className="flex items-start gap-2 rounded-md border border-clinical-danger-border bg-clinical-danger-soft px-3 py-2.5 text-[13px] text-clinical-danger"
+                        className="flex items-start gap-2 rounded-md bg-clinical-danger-soft px-3 py-2.5 text-[13px] text-clinical-danger"
                       >
                         <WarningCircleIcon
                           className="mt-0.5 size-4 shrink-0"
@@ -487,7 +548,7 @@ export function AuthLandingView() {
                       </div>
                     )}
 
-                    <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:items-center sm:justify-end sm:gap-2.5">
+                    <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:items-center sm:justify-end">
                       <Button
                         type="button"
                         variant="outline"
@@ -498,7 +559,7 @@ export function AuthLandingView() {
                           setMfaCode("")
                         }}
                       >
-                        Back to sign in
+                        Back
                       </Button>
                       <Button
                         type="submit"
@@ -506,7 +567,6 @@ export function AuthLandingView() {
                         className="min-h-11 w-full sm:min-h-10 sm:w-auto"
                         disabled={submitting}
                       >
-                        <ShieldCheckIcon className="size-4" />
                         {submitting ? "Verifying..." : "Verify & continue"}
                       </Button>
                     </div>
@@ -517,11 +577,6 @@ export function AuthLandingView() {
                     noValidate
                     className="space-y-4"
                   >
-                    <p className="text-[13.5px] text-muted-foreground">
-                      Sign in with your email and password. Staff verify with a
-                      6-digit code.
-                    </p>
-
                     <div className="space-y-1.5">
                       <label
                         htmlFor="landing-login-email"
@@ -559,7 +614,7 @@ export function AuthLandingView() {
                         <button
                           type="button"
                           onClick={() => setForgotOpen(true)}
-                          className="cursor-pointer rounded text-xs font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                          className="cursor-pointer rounded text-[13px] font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                         >
                           Forgot password?
                         </button>
@@ -603,7 +658,7 @@ export function AuthLandingView() {
                       <div
                         id="landing-login-error"
                         role="alert"
-                        className="flex items-start gap-2 rounded-md border border-clinical-danger-border bg-clinical-danger-soft px-3 py-2.5 text-[13px] text-clinical-danger"
+                        className="flex items-start gap-2 rounded-md bg-clinical-danger-soft px-3 py-2.5 text-[13px] text-clinical-danger"
                       >
                         <WarningCircleIcon
                           className="mt-0.5 size-4 shrink-0"
@@ -619,12 +674,11 @@ export function AuthLandingView() {
                       className="min-h-11 w-full"
                       disabled={submitting}
                     >
-                      <SignInIcon className="size-4" />
                       {submitting ? "Signing in..." : "Sign in"}
                     </Button>
 
                     <p className="text-center text-[13px] text-muted-foreground">
-                      New to Harmoni Care?{" "}
+                      Staff verify with a 6-digit code. New patient?{" "}
                       <button
                         type="button"
                         onClick={() => {
@@ -634,64 +688,44 @@ export function AuthLandingView() {
                         }}
                         className="cursor-pointer rounded font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                       >
-                        Register a patient account
+                        Register here
                       </button>
                     </p>
                   </form>
                 )}
               </TabsContent>
 
-              {/* REGISTER PATIENT TAB — 2-STEP PROGRESSIVE ONBOARDING (NHS / ONE MEDICAL PATTERN) */}
+              {/* REGISTER PATIENT TAB — CLEAN 2-STEP PROGRESS BAR + NHS 3-FIELD DOB */}
               <TabsContent value="register" className="mt-0 space-y-3.5">
-                {/* Clean 2-Step Progress Indicator */}
-                <div
-                  aria-label="Registration progress"
-                  className="grid grid-cols-2 gap-2"
-                >
-                  <button
-                    type="button"
-                    onClick={() => setRegStep(1)}
-                    className={`flex min-h-9 cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-left text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
-                      regStep === 1
-                        ? "border-primary/45 bg-accent text-accent-foreground"
-                        : "border-border bg-surface-subtle text-foreground hover:border-input"
-                    }`}
+                {/* Minimal 2px Progress Hairline (Zero Box-in-Box Stepper) */}
+                <div className="space-y-1.5">
+                  <div
+                    role="progressbar"
+                    aria-label="Registration step"
+                    aria-valuemin={1}
+                    aria-valuemax={2}
+                    aria-valuenow={regStep}
+                    className="grid grid-cols-2 gap-1.5"
                   >
-                    <span
-                      className={`clinical-code flex size-5 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
-                        regStep === 1
-                          ? "bg-brand-blue text-white"
-                          : "bg-clinical-emerald-soft text-clinical-emerald"
+                    <div className="h-1 rounded-full bg-brand-blue" />
+                    <div
+                      className={`h-1 rounded-full transition-colors ${
+                        regStep === 2 ? "bg-brand-blue" : "bg-secondary"
                       }`}
-                    >
-                      1
-                    </span>
-                    <span className="truncate">Your details</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (regStep === 1 && validateRegisterStep1()) {
-                        setRegStep(2)
-                      }
-                    }}
-                    className={`flex min-h-9 cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-left text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
-                      regStep === 2
-                        ? "border-primary/45 bg-accent text-accent-foreground"
-                        : "border-border bg-surface-subtle text-muted-foreground hover:border-input hover:text-foreground"
-                    }`}
-                  >
-                    <span
-                      className={`clinical-code flex size-5 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
-                        regStep === 2
-                          ? "bg-brand-blue text-white"
-                          : "bg-secondary text-muted-foreground"
-                      }`}
-                    >
-                      2
-                    </span>
-                    <span className="truncate">Clinic &amp; privacy</span>
-                  </button>
+                    />
+                  </div>
+                  {regStep === 2 && (
+                    <div className="flex items-center justify-between text-[13px] text-muted-foreground">
+                      <span>{regName.trim() || "Patient profile"}</span>
+                      <button
+                        type="button"
+                        onClick={() => setRegStep(1)}
+                        className="cursor-pointer rounded font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                      >
+                        Edit details
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 <form
@@ -706,7 +740,8 @@ export function AuthLandingView() {
                           htmlFor="landing-reg-name"
                           className="text-[13.5px] font-medium text-foreground"
                         >
-                          Full name <span className="text-clinical-danger">*</span>
+                          Full name{" "}
+                          <span className="text-clinical-danger">*</span>
                         </label>
                         <Input
                           id="landing-reg-name"
@@ -729,100 +764,144 @@ export function AuthLandingView() {
                         {regFieldErrors.regName && (
                           <p
                             id="landing-reg-name-err"
-                            className="text-xs text-clinical-danger"
+                            className="text-[13px] text-clinical-danger"
                           >
                             {regFieldErrors.regName}
                           </p>
                         )}
                       </div>
 
-                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                        <div className="space-y-1">
-                          <div className="flex items-baseline justify-between gap-2">
-                            <label
-                              htmlFor="landing-reg-dob"
-                              className="text-[13.5px] font-medium text-foreground"
-                            >
-                              Date of birth{" "}
-                              <span className="text-clinical-danger">*</span>
-                            </label>
-                            <span className="clinical-code text-xs text-muted-foreground">
-                              DD/MM/YYYY
-                            </span>
+                      {/* NHS Digital 3-Field Birth Date (Zero US mm/dd/yyyy Confusion) */}
+                      <fieldset className="space-y-1">
+                        <legend className="text-[13.5px] font-medium text-foreground">
+                          Date of birth{" "}
+                          <span className="text-clinical-danger">*</span>
+                        </legend>
+                        <div className="grid grid-cols-12 gap-2">
+                          <div className="col-span-3">
+                            <Input
+                              id="landing-reg-dob-day"
+                              aria-label="Birth day (DD)"
+                              inputMode="numeric"
+                              maxLength={2}
+                              placeholder="DD"
+                              aria-invalid={Boolean(regFieldErrors.regDob)}
+                              aria-describedby={
+                                regFieldErrors.regDob
+                                  ? "landing-reg-dob-err"
+                                  : undefined
+                              }
+                              value={regDobDay}
+                              onChange={(e) => {
+                                setRegDobDay(
+                                  e.target.value.replace(/[^0-9]/g, "")
+                                )
+                                clearRegFieldError("regDob")
+                              }}
+                              className="h-11 text-center tabular-nums sm:h-10"
+                            />
                           </div>
-                          <Input
-                            id="landing-reg-dob"
-                            type="date"
-                            required
-                            aria-invalid={Boolean(regFieldErrors.regDob)}
-                            aria-describedby={
-                              regFieldErrors.regDob
-                                ? "landing-reg-dob-err"
-                                : undefined
-                            }
-                            value={regDob}
-                            max={new Date().toISOString().slice(0, 10)}
-                            onChange={(e) => {
-                              setRegDob(e.target.value)
-                              clearRegFieldError("regDob")
-                            }}
-                            className="h-11 sm:h-10"
-                          />
-                          {regFieldErrors.regDob && (
-                            <p
-                              id="landing-reg-dob-err"
-                              className="text-xs text-clinical-danger"
-                            >
-                              {regFieldErrors.regDob}
-                            </p>
-                          )}
+                          <div className="col-span-3">
+                            <Input
+                              id="landing-reg-dob-month"
+                              aria-label="Birth month (MM)"
+                              inputMode="numeric"
+                              maxLength={2}
+                              placeholder="MM"
+                              aria-invalid={Boolean(regFieldErrors.regDob)}
+                              aria-describedby={
+                                regFieldErrors.regDob
+                                  ? "landing-reg-dob-err"
+                                  : undefined
+                              }
+                              value={regDobMonth}
+                              onChange={(e) => {
+                                setRegDobMonth(
+                                  e.target.value.replace(/[^0-9]/g, "")
+                                )
+                                clearRegFieldError("regDob")
+                              }}
+                              className="h-11 text-center tabular-nums sm:h-10"
+                            />
+                          </div>
+                          <div className="col-span-6">
+                            <Input
+                              id="landing-reg-dob-year"
+                              aria-label="Birth year (YYYY)"
+                              inputMode="numeric"
+                              maxLength={4}
+                              placeholder="YYYY"
+                              aria-invalid={Boolean(regFieldErrors.regDob)}
+                              aria-describedby={
+                                regFieldErrors.regDob
+                                  ? "landing-reg-dob-err"
+                                  : undefined
+                              }
+                              value={regDobYear}
+                              onChange={(e) => {
+                                setRegDobYear(
+                                  e.target.value.replace(/[^0-9]/g, "")
+                                )
+                                clearRegFieldError("regDob")
+                              }}
+                              className="h-11 tabular-nums sm:h-10"
+                            />
+                          </div>
                         </div>
-
-                        <div className="space-y-1">
-                          <span className="block text-[13.5px] font-medium text-foreground">
-                            Gender{" "}
-                            <span className="text-clinical-danger">*</span>
-                          </span>
-                          <div
-                            role="group"
-                            aria-label="Select gender"
-                            className="grid grid-cols-2 gap-2"
+                        {regFieldErrors.regDob && (
+                          <p
+                            id="landing-reg-dob-err"
+                            className="text-[13px] text-clinical-danger"
                           >
-                            {(["Female", "Male"] as const).map((option) => {
-                              const active = regGender === option
-                              return (
-                                <button
-                                  key={option}
-                                  id={
-                                    option === "Female"
-                                      ? "landing-reg-gender-female"
-                                      : "landing-reg-gender-male"
-                                  }
-                                  type="button"
-                                  aria-pressed={active}
-                                  onClick={() => {
-                                    setRegGender(option)
-                                    clearRegFieldError("regGender")
-                                  }}
-                                  className={`min-h-11 cursor-pointer rounded-md border text-[13.5px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:min-h-10 ${
-                                    active
-                                      ? "border-primary bg-accent font-semibold text-accent-foreground"
-                                      : regFieldErrors.regGender
-                                        ? "border-destructive bg-card text-foreground hover:bg-surface-subtle"
-                                        : "border-input bg-card text-foreground hover:border-input-hover hover:bg-surface-subtle"
-                                  }`}
-                                >
-                                  {option}
-                                </button>
-                              )
-                            })}
-                          </div>
-                          {regFieldErrors.regGender && (
-                            <p className="text-xs text-clinical-danger">
-                              {regFieldErrors.regGender}
-                            </p>
-                          )}
+                            {regFieldErrors.regDob}
+                          </p>
+                        )}
+                      </fieldset>
+
+                      <div className="space-y-1">
+                        <span className="block text-[13.5px] font-medium text-foreground">
+                          Gender{" "}
+                          <span className="text-clinical-danger">*</span>
+                        </span>
+                        <div
+                          role="group"
+                          aria-label="Select gender"
+                          className="grid grid-cols-2 gap-2"
+                        >
+                          {(["Female", "Male"] as const).map((option) => {
+                            const active = regGender === option
+                            return (
+                              <button
+                                key={option}
+                                id={
+                                  option === "Female"
+                                    ? "landing-reg-gender-female"
+                                    : "landing-reg-gender-male"
+                                }
+                                type="button"
+                                aria-pressed={active}
+                                onClick={() => {
+                                  setRegGender(option)
+                                  clearRegFieldError("regGender")
+                                }}
+                                className={`min-h-11 cursor-pointer rounded-md border text-[13.5px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:min-h-10 ${
+                                  active
+                                    ? "border-primary bg-accent font-semibold text-accent-foreground"
+                                    : regFieldErrors.regGender
+                                      ? "border-destructive bg-card text-foreground hover:bg-surface-subtle"
+                                      : "border-input bg-card text-foreground hover:border-input-hover hover:bg-surface-subtle"
+                                }`}
+                              >
+                                {option}
+                              </button>
+                            )
+                          })}
                         </div>
+                        {regFieldErrors.regGender && (
+                          <p className="text-[13px] text-clinical-danger">
+                            {regFieldErrors.regGender}
+                          </p>
+                        )}
                       </div>
 
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -831,7 +910,7 @@ export function AuthLandingView() {
                             htmlFor="landing-reg-email"
                             className="text-[13.5px] font-medium text-foreground"
                           >
-                            Email address{" "}
+                            Email{" "}
                             <span className="text-clinical-danger">*</span>
                           </label>
                           <Input
@@ -856,7 +935,7 @@ export function AuthLandingView() {
                           {regFieldErrors.regEmail && (
                             <p
                               id="landing-reg-email-err"
-                              className="text-xs text-clinical-danger"
+                              className="text-[13px] text-clinical-danger"
                             >
                               {regFieldErrors.regEmail}
                             </p>
@@ -888,7 +967,7 @@ export function AuthLandingView() {
                                 setRegPassword(e.target.value)
                                 clearRegFieldError("regPassword")
                               }}
-                              placeholder="Min. 8 characters"
+                              placeholder="Min. 8 chars"
                               className="h-11 pr-11 sm:h-10 sm:pr-10"
                             />
                             <button
@@ -909,7 +988,7 @@ export function AuthLandingView() {
                           {regFieldErrors.regPassword && (
                             <p
                               id="landing-reg-pwd-err"
-                              className="text-xs text-clinical-danger"
+                              className="text-[13px] text-clinical-danger"
                             >
                               {regFieldErrors.regPassword}
                             </p>
@@ -922,8 +1001,7 @@ export function AuthLandingView() {
                         variant="clinical"
                         className="min-h-11 w-full"
                       >
-                        <span>Continue to clinic &amp; privacy</span>
-                        <ArrowRightIcon className="size-4" />
+                        Continue to clinic &amp; privacy
                       </Button>
                     </>
                   ) : (
@@ -936,22 +1014,20 @@ export function AuthLandingView() {
                           >
                             Preferred clinic
                           </label>
-                          <select
+                          <NativeSelect
                             id="landing-reg-branch"
                             value={effectiveRegBranchId}
                             onChange={(e) => setRegBranchId(e.target.value)}
-                            className="h-11 w-full rounded-md border border-input bg-card px-3 pr-8 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 sm:h-10"
                           >
                             {publicBranches.map((b) => (
                               <option key={b.branch_id} value={b.branch_id}>
-                                {b.code} ·{" "}
                                 {b.name
-                                  .replace(" Main Polyclinic (HQ)", " HQ")
+                                  .replace(" Main Polyclinic (HQ)", " (HQ)")
                                   .replace(" Town Centre Clinic", " Town")
                                   .replace(" Community Clinic", "")}
                               </option>
                             ))}
-                          </select>
+                          </NativeSelect>
                         </div>
 
                         <div className="space-y-1">
@@ -961,7 +1037,7 @@ export function AuthLandingView() {
                           >
                             Mobile phone{" "}
                             <span className="font-normal text-muted-foreground">
-                              (optional)
+                              (opt.)
                             </span>
                           </label>
                           <Input
@@ -976,34 +1052,34 @@ export function AuthLandingView() {
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                        <div className="space-y-1 sm:col-span-2">
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
+                        <div className="space-y-1 sm:col-span-7">
                           <label
                             htmlFor="landing-reg-allergy"
                             className="text-[13.5px] font-medium text-foreground"
                           >
-                            Known drug allergy{" "}
+                            Drug allergy{" "}
                             <span className="font-normal text-muted-foreground">
-                              (optional)
+                              (opt.)
                             </span>
                           </label>
                           <Input
                             id="landing-reg-allergy"
                             value={regAllergy}
                             onChange={(e) => setRegAllergy(e.target.value)}
-                            placeholder="e.g. Penicillin, Aspirin"
+                            placeholder="e.g. Penicillin"
                             className="h-11 sm:h-10"
                           />
                         </div>
 
-                        <div className="space-y-1">
+                        <div className="space-y-1 sm:col-span-5">
                           <label
                             htmlFor="landing-reg-blood"
                             className="text-[13.5px] font-medium text-foreground"
                           >
                             Blood type
                           </label>
-                          <select
+                          <NativeSelect
                             id="landing-reg-blood"
                             value={regBloodType}
                             onChange={(e) =>
@@ -1011,7 +1087,6 @@ export function AuthLandingView() {
                                 e.target.value as typeof regBloodType
                               )
                             }
-                            className="h-11 w-full rounded-md border border-input bg-card px-2.5 pr-7 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 sm:h-10"
                           >
                             <option value="Unknown">Unknown</option>
                             <option value="O+">O+</option>
@@ -1022,27 +1097,27 @@ export function AuthLandingView() {
                             <option value="B-">B-</option>
                             <option value="AB+">AB+</option>
                             <option value="AB-">AB-</option>
-                          </select>
+                          </NativeSelect>
                         </div>
                       </div>
 
-                      {/* Lab 1 Zero Dark Patterns: all PDPA toggles strictly default OFF */}
+                      {/* Lab 1 Zero Dark Patterns: Borderless Hairline PDPA Switches Strictly Default OFF */}
                       <div
-                        className={`divide-y divide-divider rounded-lg border bg-surface-subtle ${
+                        className={`divide-y divide-divider border-y ${
                           regFieldErrors.regConsentEmr
                             ? "border-clinical-danger-border"
-                            : "border-border"
+                            : "border-divider"
                         }`}
                       >
-                        <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                        <div className="flex items-center justify-between gap-3 py-2.5">
                           <div>
                             <label
                               htmlFor="landing-consent-emr"
-                              className="cursor-pointer text-[13px] font-semibold text-foreground"
+                              className="cursor-pointer text-[13.5px] font-semibold text-foreground"
                             >
                               Medical record consent (Required)
                             </label>
-                            <p className="text-xs leading-snug text-muted-foreground">
+                            <p className="text-[13px] leading-snug text-muted-foreground">
                               Lets Harmoni Care doctors keep your care history
                               under PDPA 2010.
                             </p>
@@ -1061,17 +1136,17 @@ export function AuthLandingView() {
                             />
                           </div>
                         </div>
-                        <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                        <div className="flex items-center justify-between gap-3 py-2.5">
                           <div>
                             <label
                               htmlFor="landing-consent-triage"
-                              className="cursor-pointer text-[13px] font-medium text-foreground"
+                              className="cursor-pointer text-[13.5px] font-medium text-foreground"
                             >
                               Symptom guidance (Optional)
                             </label>
-                            <p className="text-xs leading-snug text-muted-foreground">
-                              NRIC and phone are hidden automatically. Direct
-                              booking stays open if off.
+                            <p className="text-[13px] leading-snug text-muted-foreground">
+                              NRIC and phone are hidden automatically. Booking
+                              stays open if off.
                             </p>
                           </div>
                           <div className="flex min-h-11 min-w-11 shrink-0 items-center justify-end sm:min-h-9">
@@ -1084,17 +1159,16 @@ export function AuthLandingView() {
                             />
                           </div>
                         </div>
-                        <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                        <div className="flex items-center justify-between gap-3 py-2.5">
                           <div>
                             <label
                               htmlFor="landing-consent-sms"
-                              className="cursor-pointer text-[13px] font-medium text-foreground"
+                              className="cursor-pointer text-[13.5px] font-medium text-foreground"
                             >
                               Visit SMS reminders (Optional)
                             </label>
-                            <p className="text-xs leading-snug text-muted-foreground">
-                              24-hour appointment reminders only. Zero
-                              marketing.
+                            <p className="text-[13px] leading-snug text-muted-foreground">
+                              24-hour visit reminders only. Zero marketing.
                             </p>
                           </div>
                           <div className="flex min-h-11 min-w-11 shrink-0 items-center justify-end sm:min-h-9">
@@ -1113,7 +1187,7 @@ export function AuthLandingView() {
                         <div
                           id="landing-reg-error"
                           role="alert"
-                          className="flex items-start gap-2 rounded-md border border-clinical-danger-border bg-clinical-danger-soft px-3 py-2 text-xs text-clinical-danger"
+                          className="flex items-start gap-2 rounded-md bg-clinical-danger-soft px-3 py-2 text-[13px] text-clinical-danger"
                         >
                           <WarningCircleIcon
                             className="mt-0.5 size-4 shrink-0"
@@ -1123,28 +1197,26 @@ export function AuthLandingView() {
                         </div>
                       )}
 
-                      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center">
+                      <div className="flex flex-col-reverse gap-2 pt-0.5 sm:flex-row sm:items-center">
                         <Button
                           type="button"
                           variant="outline"
-                          className="min-h-11 sm:min-h-10.5"
+                          className="min-h-11 sm:min-h-10"
                           onClick={() => {
                             setRegStep(1)
                             setRegError(null)
                           }}
                         >
-                          <ArrowLeftIcon className="size-4" />
                           Back
                         </Button>
                         <Button
                           type="submit"
                           variant="clinical"
-                          className="min-h-11 flex-1 sm:min-h-10.5"
+                          className="min-h-11 flex-1 sm:min-h-10"
                           disabled={submitting}
                         >
-                          <CheckCircleIcon className="size-4" />
                           {submitting
-                            ? "Creating patient account..."
+                            ? "Creating account..."
                             : "Create patient account"}
                         </Button>
                       </div>
@@ -1156,44 +1228,38 @@ export function AuthLandingView() {
           </div>
         </MotionReveal>
 
-        {/* 3. Live Batu Pahat Clinic Directory & 24/7 HSNI Referral (Bottom-Left on Desktop, Below Auth on Mobile) */}
+        {/* 3. Borderless Editorial Batu Pahat Clinic Directory & Crimson-Bar 999 Notice */}
         <MotionReveal
           delay={0.06}
-          className="space-y-3.5 lg:col-span-6 lg:col-start-1 lg:row-start-2"
+          className="space-y-5 lg:col-span-7 lg:col-start-1 lg:row-start-2"
         >
-          <div className="overflow-hidden rounded-xl border border-border bg-card shadow-2xs">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-divider bg-surface-subtle px-3.5 py-2">
-              <p className="text-xs font-semibold text-foreground">
-                Batu Pahat clinics ({publicBranches.length}) ·{" "}
-                <span className="font-normal text-muted-foreground">
-                  {publicClinicSettings.operating_hours.defaultHours}
-                </span>
+          <div>
+            <div className="flex items-baseline justify-between gap-2 pb-2">
+              <p className="text-[13px] font-semibold tracking-tight text-foreground">
+                Batu Pahat clinics
               </p>
-              <span className="inline-flex items-center gap-1 text-xs font-medium text-clinical-emerald">
-                <ShieldCheckIcon className="size-3.5 shrink-0" weight="fill" />
-                PDPA 2010
+              <span className="text-[13px] text-muted-foreground tabular-nums">
+                {publicBranches.length} connected locations
               </span>
             </div>
-            <div className="divide-y divide-divider">
+            <div className="divide-y divide-divider border-y border-divider">
               {publicBranches.map((branch) => (
-                <div
-                  key={branch.branch_id}
-                  className="space-y-0.5 px-3.5 py-2.5"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="flex min-w-0 items-center gap-1.5 text-[13.5px] font-semibold text-foreground">
-                      <MapPinIcon className="size-3.5 shrink-0 text-primary" />
-                      <span className="truncate">{branch.name}</span>
+                <div key={branch.branch_id} className="space-y-0.5 py-3">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <p className="truncate text-sm font-semibold text-foreground">
+                      {branch.name}
                     </p>
-                    <span className="clinical-code shrink-0 rounded bg-secondary px-1.5 py-0.5 text-xs font-medium text-muted-foreground">
+                    <span className="clinical-code shrink-0 text-xs font-medium text-muted-foreground">
                       {branch.code}
                     </span>
                   </div>
-                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
-                    <span className="min-w-0 truncate">{branch.address}</span>
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 text-[13px] text-muted-foreground">
+                    <span className="min-w-0 sm:truncate">
+                      {branch.address}
+                    </span>
                     <a
                       href={`tel:${branch.phone.replace(/[^0-9+]/g, "")}`}
-                      className="clinical-code shrink-0 rounded font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                      className="shrink-0 rounded font-medium text-primary tabular-nums hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                     >
                       {branch.phone}
                     </a>
@@ -1203,23 +1269,23 @@ export function AuthLandingView() {
             </div>
           </div>
 
-          {/* Concise 24/7 Emergency Department Referral with Clickable tel: Links */}
-          <div className="rounded-xl border border-clinical-danger-border bg-clinical-danger-soft/75 px-3.5 py-2.5 text-[13px] leading-snug text-foreground">
+          {/* Editorial Left-Accent 24/7 Emergency Notice (Zero Pink Card Clutter) */}
+          <div className="border-l-2 border-destructive py-0.5 pl-3.5 text-[13.5px] leading-snug">
             <p className="font-semibold text-clinical-danger">
               24/7 Emergency · Call{" "}
               <a
                 href={`tel:${emergency.emergencyNumber}`}
-                className="clinical-code rounded underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                className="rounded tabular-nums underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               >
                 {emergency.emergencyNumber}
               </a>
             </p>
-            <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-              For chest pain, severe breathing trouble, or sudden weakness,
-              visit {emergency.hospitalName} ({emergency.hospitalShort} ·{" "}
+            <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
+              For chest pain, severe breathing trouble, or sudden weakness, go
+              directly to {emergency.hospitalName} ({emergency.hospitalShort} ·{" "}
               <a
                 href={`tel:${emergency.phone.replace(/[^0-9+]/g, "")}`}
-                className="clinical-code rounded font-medium text-foreground underline underline-offset-2 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                className="rounded font-medium text-foreground tabular-nums underline underline-offset-2 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               >
                 {emergency.phone}
               </a>
@@ -1246,25 +1312,25 @@ export function AuthLandingView() {
               Call your nearest Batu Pahat clinic desk with your NRIC or MRN to
               verify identity and issue a one-time password reset link.
             </p>
-            <div className="divide-y divide-divider rounded-lg border border-border bg-surface-subtle text-xs">
+            <div className="divide-y divide-divider border-y border-divider text-[13px]">
               {publicBranches.map((branch) => (
                 <div
                   key={branch.branch_id}
-                  className="flex items-center justify-between gap-2 px-3 py-2"
+                  className="flex items-center justify-between gap-2 py-2.5"
                 >
                   <span className="truncate font-medium text-foreground">
                     {branch.name}
                   </span>
                   <a
                     href={`tel:${branch.phone.replace(/[^0-9+]/g, "")}`}
-                    className="clinical-code shrink-0 rounded font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    className="shrink-0 rounded font-medium text-primary tabular-nums hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                   >
                     {branch.phone}
                   </a>
                 </div>
               ))}
             </div>
-            <p className="text-xs">
+            <p className="text-[13px]">
               <strong className="font-semibold text-foreground">
                 Clinic staff:
               </strong>{" "}

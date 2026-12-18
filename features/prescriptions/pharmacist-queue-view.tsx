@@ -345,10 +345,12 @@ export function PharmacistQueueView() {
                   : "border-transparent text-muted-foreground hover:text-foreground"
               }`}
             >
-              {opt.label}
-              {opt.value === "PENDING" && pendingTotal > 0
-                ? ` (${pendingTotal})`
-                : ""}
+              <span>{opt.label}</span>
+              {opt.value === "PENDING" && pendingTotal > 0 && (
+                <span className="ml-1.5 text-muted-foreground tabular-nums">
+                  {pendingTotal}
+                </span>
+              )}
             </button>
           ))}
         </div>
@@ -862,7 +864,6 @@ export function PharmacistQueueView() {
                       disabled={!allChecksPassed || Boolean(activeHold) || dispensing}
                       onClick={() => setDispenseConfirmOpen(true)}
                     >
-                      <CheckCircleIcon className="size-4" />
                       {dispensing ? "Dispensing..." : "Confirm & dispense"}
                     </Button>
                   </div>
@@ -1101,7 +1102,7 @@ export function PharmacistQueueView() {
                 className="min-h-10 sm:min-h-8.5"
                 onClick={() => handleFilterChange("ALL")}
               >
-                Show all prescriptions ({state.prescriptions.length})
+                Show all {state.prescriptions.length} prescriptions
               </Button>
             )}
           </CardContent>

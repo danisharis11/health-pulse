@@ -28,6 +28,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { NativeSelect } from "@/components/ui/native-select"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Switch } from "@/components/ui/switch"
 import {
@@ -457,13 +458,14 @@ export function AdminDashboardView() {
         </div>
 
         <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2 xl:shrink-0 xl:flex-nowrap">
-          <select
+          <NativeSelect
             id="admin-branch-filter"
             name="branchFilter"
             aria-label="Filter admin analytics by branch"
             value={branchFilter}
             onChange={(e) => setBranchFilter(e.target.value)}
-            className="h-11 w-full max-w-full min-w-0 truncate rounded-md border border-input bg-card px-2.5 pr-8 text-xs font-medium text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring sm:h-8.5 sm:w-auto"
+            wrapperClassName="w-full max-w-full min-w-0 sm:w-auto"
+            className="h-11 truncate text-xs font-medium sm:h-8.5"
           >
             <option value="ALL">
               All {state.branches.length} Batu Pahat branches
@@ -473,7 +475,7 @@ export function AdminDashboardView() {
                 {b.code} — {b.name}
               </option>
             ))}
-          </select>
+          </NativeSelect>
 
           <Button
             size="sm"
@@ -585,11 +587,17 @@ export function AdminDashboardView() {
           <TabsTrigger value="overview" className="px-3 text-xs">
             Overview
           </TabsTrigger>
-          <TabsTrigger value="schedules" className="px-3 text-xs">
-            Doctor schedules ({filteredDoctors.length})
+          <TabsTrigger value="schedules" className="gap-1.5 px-3 text-xs">
+            <span>Doctor schedules</span>
+            <span className="text-muted-foreground tabular-nums">
+              {filteredDoctors.length}
+            </span>
           </TabsTrigger>
-          <TabsTrigger value="audit" className="px-3 text-xs">
-            Audit logs ({visibleAuditRows.length})
+          <TabsTrigger value="audit" className="gap-1.5 px-3 text-xs">
+            <span>Audit logs</span>
+            <span className="text-muted-foreground tabular-nums">
+              {visibleAuditRows.length}
+            </span>
           </TabsTrigger>
         </TabsList>
 
@@ -604,10 +612,10 @@ export function AdminDashboardView() {
           <div className="flex min-w-0 flex-col xl:col-span-7">
             <div className="flex items-center justify-between gap-2 border-b border-divider px-4 py-3 sm:px-5">
               <h2 className="text-[14.5px] font-semibold text-foreground">
-                Visits by branch ({totalBranchVisits} live)
+                Visits by branch
               </h2>
-              <span className="clinical-code shrink-0 whitespace-nowrap text-xs text-muted-foreground">
-                {state.branches.length} branches
+              <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground tabular-nums">
+                {totalBranchVisits} live · {state.branches.length} branches
               </span>
             </div>
             <div className="space-y-3.5 px-4 py-4 sm:px-5">
@@ -851,10 +859,10 @@ export function AdminDashboardView() {
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-divider px-4 py-3 sm:px-5">
           <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
             <h2 className="text-[15px] font-semibold text-foreground">
-              Activity &amp; audit log ({visibleAuditRows.length})
+              Activity &amp; audit log
             </h2>
-            <span className="text-[13px] text-muted-foreground">
-              Append-only clinical &amp; PDPA events
+            <span className="text-[13px] text-muted-foreground tabular-nums">
+              {visibleAuditRows.length} append-only events
             </span>
           </div>
           <Button
@@ -864,7 +872,7 @@ export function AdminDashboardView() {
             onClick={handleExportAuditCsv}
           >
             <DownloadSimpleIcon className="size-3.5 text-primary" />
-            Export audit CSV ({visibleAuditRows.length})
+            Export audit CSV
           </Button>
         </div>
 
@@ -891,7 +899,7 @@ export function AdminDashboardView() {
               </button>
             )}
           </div>
-          <select
+          <NativeSelect
             id="admin-audit-role-filter"
             name="auditRoleFilter"
             aria-label="Filter audit log by role"
@@ -899,14 +907,15 @@ export function AdminDashboardView() {
             onChange={(e) =>
               setAuditRoleFilter(e.target.value as "ALL" | UserRole)
             }
-            className="h-10 w-full rounded-md border border-input bg-card px-3 text-[13px] font-medium text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 sm:h-9 sm:w-auto"
+            wrapperClassName="w-full sm:w-auto"
+            className="h-10 text-[13px] font-medium sm:h-9"
           >
             <option value="ALL">All roles</option>
             <option value="PATIENT">Patient</option>
             <option value="DOCTOR">Doctor</option>
             <option value="PHARMACIST">Pharmacist</option>
             <option value="ADMIN">Clinic Admin</option>
-          </select>
+          </NativeSelect>
         </div>
 
         {/* Mobile & Tablet Stacked Audit Cards (Zero Horizontal Scroll < xl) */}

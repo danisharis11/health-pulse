@@ -50,6 +50,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { NativeSelect } from "@/components/ui/native-select"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
@@ -1026,7 +1027,10 @@ export function DoctorWorkspaceView() {
                   : "border-transparent text-muted-foreground hover:text-foreground"
               }`}
             >
-              My queue ({myActiveQueue.length})
+              My queue{" "}
+              <span className="ml-0.5 text-muted-foreground tabular-nums">
+                {myActiveQueue.length}
+              </span>
             </button>
             <button
               type="button"
@@ -1038,7 +1042,10 @@ export function DoctorWorkspaceView() {
                   : "border-transparent text-muted-foreground hover:text-foreground"
               }`}
             >
-              All clinics ({allActiveQueue.length})
+              All clinics{" "}
+              <span className="ml-0.5 text-muted-foreground tabular-nums">
+                {allActiveQueue.length}
+              </span>
             </button>
           </div>
           {(showPastQueue ? scopedAppointments : activeQueue).map((appt) => {
@@ -1121,8 +1128,11 @@ export function DoctorWorkspaceView() {
                 <TabsTrigger value="consult" className="flex-none pb-2">
                   Consult
                 </TabsTrigger>
-                <TabsTrigger value="emr" className="flex-none pb-2">
-                  History ({pastRecords.length})
+                <TabsTrigger value="emr" className="flex-none gap-1.5 pb-2">
+                  <span>History</span>
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    {pastRecords.length}
+                  </span>
                 </TabsTrigger>
               </TabsList>
             </div>
@@ -1696,8 +1706,11 @@ export function DoctorWorkspaceView() {
                 <TabsTrigger value="notes" className="flex-none pb-2">
                   Assessment
                 </TabsTrigger>
-                <TabsTrigger value="rx" className="flex-none pb-2">
-                  Prescription ({draftItems.length})
+                <TabsTrigger value="rx" className="flex-none gap-1.5 pb-2">
+                  <span>Prescription</span>
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    {draftItems.length}
+                  </span>
                 </TabsTrigger>
               </TabsList>
             </div>
@@ -1866,19 +1879,19 @@ export function DoctorWorkspaceView() {
                 >
                   Primary diagnosis (ICD-10)
                 </label>
-                <select
+                <NativeSelect
                   id="doctor-icd10"
                   disabled={isCompletedAppt}
                   value={icd10Code}
                   onChange={(e) => setIcd10Code(e.target.value)}
-                  className="h-10 w-full rounded-md border border-input bg-card px-3 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-65 sm:h-9.5"
+                  className="h-10 sm:h-9.5"
                 >
                   {icd10Catalog.map((item) => (
                     <option key={item.code} value={item.code}>
                       {item.code} — {item.title}
                     </option>
                   ))}
-                </select>
+                </NativeSelect>
               </div>
 
               {/* Clinical Notes + Ambient Shorthand-to-SOAP Co-Pilot */}
@@ -2074,19 +2087,20 @@ export function DoctorWorkspaceView() {
 
               {/* Formulary Selector + Add */}
               <div className="flex items-center gap-2">
-                <select
+                <NativeSelect
                   aria-label="Select medication from formulary"
                   disabled={isCompletedAppt}
                   value={selectedMedName}
                   onChange={(e) => setSelectedMedName(e.target.value)}
-                  className="h-11 min-w-0 flex-1 truncate rounded-md border border-input bg-card px-3 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-65 sm:h-9.5"
+                  wrapperClassName="min-w-0 flex-1"
+                  className="h-11 truncate sm:h-9.5"
                 >
                   {medicationFormulary.map((med) => (
                     <option key={med.name} value={med.name}>
                       {med.name} ({med.genericClass})
                     </option>
                   ))}
-                </select>
+                </NativeSelect>
                 <Button
                   variant="outline"
                   className="min-h-11 shrink-0 sm:min-h-9.5"
@@ -2303,7 +2317,12 @@ export function DoctorWorkspaceView() {
                     className="min-h-10 sm:min-h-9"
                     onClick={() => setRightTab("rx")}
                   >
-                    Review prescription ({draftItems.length})
+                    Review prescription
+                    {draftItems.length > 0 && (
+                      <span className="ml-0.5 opacity-85 tabular-nums">
+                        · {draftItems.length}
+                      </span>
+                    )}
                     <ArrowRightIcon className="size-4" />
                   </Button>
                 </div>
@@ -2324,7 +2343,6 @@ export function DoctorWorkspaceView() {
                   className="min-h-10 sm:min-h-9"
                   onClick={requestSignAndDispatch}
                 >
-                  <CheckCircleIcon className="size-4" />
                   {draftItems.length > 0
                     ? "Sign & send prescription"
                     : "Sign & save EMR"}
@@ -2367,8 +2385,9 @@ export function DoctorWorkspaceView() {
             </div>
             {draftItems.length > 0 && (
               <div className="border-t border-divider pt-2">
-                <p className="font-medium text-muted-foreground">
-                  Prescription items ({draftItems.length})
+                <p className="flex items-center justify-between font-medium text-muted-foreground">
+                  <span>Prescription items</span>
+                  <span className="tabular-nums">{draftItems.length}</span>
                 </p>
                 <ul className="mt-1 space-y-0.5">
                   {draftItems.map((item) => (

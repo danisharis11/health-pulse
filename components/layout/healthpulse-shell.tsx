@@ -768,8 +768,9 @@ export function HealthPulseShell() {
 
         {hasMultipleAccounts && (
           <div className="space-y-0.5 rounded-lg border border-sidebar-border bg-card p-1.5">
-            <p className="px-2 pt-0.5 pb-0.5 text-xs font-medium text-muted-foreground">
-              Quick switch ({signedInAccounts.length})
+            <p className="flex items-center justify-between px-2 pt-0.5 pb-0.5 text-xs font-medium text-muted-foreground">
+              <span>Quick switch</span>
+              <span className="tabular-nums">{signedInAccounts.length}</span>
             </p>
             {otherSignedInAccounts.map((acct) => {
               const isSwitching = switchingAccountId === acct.userId
@@ -958,8 +959,8 @@ export function HealthPulseShell() {
                 />
                 <span className="hidden sm:inline">{roleName}</span>
                 {hasMultipleAccounts && (
-                  <span className="clinical-code hidden text-xs text-muted-foreground sm:inline">
-                    ({signedInAccounts.length})
+                  <span className="hidden text-xs text-muted-foreground tabular-nums sm:inline">
+                    · {signedInAccounts.length}
                   </span>
                 )}
                 <CaretDownIcon className="hidden size-3.5 shrink-0 text-muted-foreground transition-transform group-data-[popup-open]:rotate-180 motion-reduce:transition-none sm:inline" />

@@ -40,6 +40,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { NativeSelect } from "@/components/ui/native-select"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useHealthPulse } from "@/hooks/use-healthpulse"
 import { useLocalMedia } from "@/hooks/use-local-media"
@@ -304,12 +305,15 @@ export function PatientAppointmentsView() {
         </div>
 
         <TabsList className="h-11 sm:h-9">
-          <TabsTrigger value="book" className="px-3 text-xs">
-            Book a doctor ({filteredDoctors.length})
+          <TabsTrigger value="book" className="gap-1.5 px-3 text-xs">
+            <span>Book a doctor</span>
+            <span className="text-xs font-medium text-muted-foreground tabular-nums">
+              {filteredDoctors.length}
+            </span>
           </TabsTrigger>
           <TabsTrigger value="visits" className="gap-1.5 px-3 text-xs">
             <span>My visits</span>
-            <span className="clinical-code rounded-full bg-accent px-1.5 py-0.5 text-xs font-semibold text-accent-foreground">
+            <span className="rounded-full bg-accent px-1.5 py-0.5 text-xs font-semibold text-accent-foreground tabular-nums">
               {activeAppointments.length}
             </span>
           </TabsTrigger>
@@ -408,7 +412,6 @@ export function PatientAppointmentsView() {
               className="min-h-11 sm:min-h-8"
               onClick={() => setCancelTarget(nextUpcoming)}
             >
-              <XCircleIcon className="size-3.5" />
               Cancel visit
             </Button>
           </div>
@@ -511,8 +514,11 @@ export function PatientAppointmentsView() {
                   onClick={() => setPastOpen((v) => !v)}
                   className="flex min-h-10 w-full cursor-pointer items-center justify-between px-4 py-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
                 >
-                  <span>
-                    Past &amp; cancelled visits ({pastAppointments.length})
+                  <span className="flex items-center gap-1.5">
+                    <span>Past &amp; cancelled visits</span>
+                    <span className="tabular-nums">
+                      {pastAppointments.length}
+                    </span>
                   </span>
                   <CaretDownIcon
                     className={`size-3.5 transition-transform motion-reduce:transition-none ${
@@ -632,11 +638,12 @@ export function PatientAppointmentsView() {
               })}
             </div>
 
-            <select
+            <NativeSelect
               aria-label="Filter by branch"
               value={branchFilter}
               onChange={(e) => setBranchFilter(e.target.value)}
-              className="h-11 w-full rounded-md border border-input bg-background px-2.5 pr-8 text-xs font-medium text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring sm:h-8.5 sm:w-auto"
+              wrapperClassName="w-full sm:w-auto"
+              className="h-11 bg-background text-xs font-medium sm:h-8.5"
             >
               <option value="ALL">
                 All {state.branches.length} Batu Pahat branches
@@ -646,7 +653,7 @@ export function PatientAppointmentsView() {
                   {b.name}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </div>
         </div>
 
