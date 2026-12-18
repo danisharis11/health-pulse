@@ -215,16 +215,16 @@ export function AuthLandingView() {
   const emergency = publicClinicSettings.emergency_contact
 
   return (
-    <div className="min-h-dvh bg-muted/35 text-foreground dark:bg-background">
-      {/* Architectural Top Bar (UTHM-Go Inspired) */}
+    <div className="flex min-h-dvh flex-col bg-background text-foreground">
+      {/* Slim Neutral Top Bar */}
       <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur-xs">
-        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 px-4 sm:h-16 sm:px-6 lg:px-8">
+        <div className="mx-auto flex h-13 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-navy text-navy-foreground shadow-xs dark:bg-brand-blue dark:text-white">
+            <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-brand-blue text-white">
               <HeartbeatIcon className="size-4.5" weight="bold" />
             </div>
             <div className="min-w-0">
-              <p className="truncate text-[15px] leading-tight font-bold tracking-tight text-primary">
+              <p className="truncate text-[14.5px] leading-tight font-semibold tracking-tight text-foreground">
                 HealthPulse
               </p>
               <p className="truncate text-xs text-muted-foreground">
@@ -250,7 +250,7 @@ export function AuthLandingView() {
 
             <a
               href={`tel:${emergency.emergencyNumber}`}
-              className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-clinical-danger-border bg-clinical-danger-soft px-3 text-xs font-semibold whitespace-nowrap text-clinical-danger transition-colors hover:bg-clinical-danger-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-9"
+              className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-clinical-danger-border bg-clinical-danger-soft px-3 text-xs font-semibold whitespace-nowrap text-clinical-danger transition-colors hover:bg-clinical-danger-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             >
               <PhoneCallIcon className="size-3.5 shrink-0" weight="fill" />
               <span>Emergency: {emergency.emergencyNumber}</span>
@@ -259,126 +259,92 @@ export function AuthLandingView() {
         </div>
       </header>
 
-      {/* Main Split Architectural Layout (Mobile: Sign-In First; Desktop: Navy Network Panel Left / Auth Card Right) */}
-      <main className="mx-auto grid max-w-7xl grid-cols-1 gap-8 px-4 py-6 sm:px-6 sm:py-10 lg:grid-cols-12 lg:items-start lg:gap-10 lg:px-8 lg:py-12">
-        {/* Left on Desktop / Second on Mobile: Deep Architectural Navy Framing Panel (UTHM-Go Signature) */}
+      {/* Main Split Editorial Layout — Fits Single Desktop Viewport (0 Scroll on Sign-In) */}
+      <main className="mx-auto my-auto grid w-full max-w-6xl grid-cols-1 gap-6 px-4 py-5 sm:px-6 lg:grid-cols-12 lg:items-center lg:gap-10 lg:px-8 lg:py-6">
+        {/* Left on Desktop / Second on Mobile: Clean Neutral Clinical Directory (Zero AI Glow/Grid) */}
         <MotionReveal className="order-2 lg:order-1 lg:col-span-6">
-          <section
-            className="relative overflow-hidden rounded-2xl border border-[#64B5F6]/25 bg-[#0B1929] p-6 text-white shadow-xl shadow-[#071322]/15 sm:p-8 dark:shadow-black/45"
-            style={{
-              backgroundImage:
-                "linear-gradient(135deg, #071322 0%, #0B1929 52%, #102A43 100%)",
-            }}
-          >
-            {/* Subtle architectural grid & single ambient blue luminance (Max 2 GPU layers) */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 opacity-50"
-              style={{
-                backgroundImage:
-                  "linear-gradient(to right, rgba(100, 181, 246, 0.08) 1px, transparent 1px), linear-gradient(to bottom, rgba(100, 181, 246, 0.08) 1px, transparent 1px)",
-                backgroundSize: "40px 40px",
-                maskImage:
-                  "radial-gradient(ellipse 85% 85% at 85% 15%, black 18%, transparent 88%)",
-                WebkitMaskImage:
-                  "radial-gradient(ellipse 85% 85% at 85% 15%, black 18%, transparent 88%)",
-              }}
-            />
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -top-24 -right-24 h-72 w-72 rounded-full blur-3xl"
-              style={{
-                background:
-                  "radial-gradient(circle, rgba(25, 118, 210, 0.34) 0%, rgba(100, 181, 246, 0.1) 50%, transparent 74%)",
-              }}
-            />
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent via-[#64B5F6]/50 to-transparent"
-            />
+          <section className="space-y-4">
+            <div className="space-y-2">
+              <h1 className="text-2xl leading-tight font-bold tracking-tight text-balance text-foreground sm:text-[28px]">
+                Unified care across Harmoni Care Batu Pahat
+              </h1>
+              <p className="max-w-[56ch] text-[13.5px] leading-relaxed text-pretty text-muted-foreground">
+                Access anonymized symptom pre-triage, upfront-fee clinic and
+                video appointments, cross-branch health records, and live
+                pharmacy dispensing across all {publicBranches.length} clinics.
+              </p>
+            </div>
 
-            <div className="relative z-10 space-y-6">
-              <div className="space-y-3">
-                <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#4ADE80]">
-                  <ShieldCheckIcon className="size-4 shrink-0" weight="fill" />
-                  <span>
-                    Malaysia PDPA 2010 Protected · Encrypted Clinic Sessions
-                  </span>
-                </p>
-                <h1 className="text-2xl leading-tight font-bold tracking-tight text-balance text-white sm:text-3xl">
-                  Unified care across Harmoni Care Batu Pahat
-                </h1>
-                <p className="max-w-[62ch] text-sm leading-relaxed text-pretty text-white/80">
-                  Sign in with your Harmoni Care patient or staff credentials to
-                  access anonymized symptom pre-triage, transparent clinic and
-                  video appointments, cross-branch health records, and pharmacy
-                  dispensing.
-                </p>
-              </div>
-
-              {/* Live Clinic Network Directory from Supabase */}
-              <div className="space-y-2.5">
-                <p className="text-xs font-semibold text-[#64B5F6]">
+            {/* Compact Live Clinic Network Directory from Supabase */}
+            <div className="overflow-hidden rounded-xl border border-border bg-card shadow-2xs">
+              <div className="flex items-center justify-between border-b border-divider bg-surface-subtle px-3.5 py-2">
+                <p className="text-xs font-semibold text-foreground">
                   Connected Batu Pahat clinics ({publicBranches.length})
                 </p>
-                <div className="divide-y divide-white/10 rounded-xl border border-white/15 bg-white/[0.04] backdrop-blur-xs">
-                  {publicBranches.map((branch) => (
-                    <div key={branch.branch_id} className="space-y-1 p-4">
-                      <div className="flex items-baseline justify-between gap-2">
-                        <p className="flex items-center gap-1.5 text-[13.5px] font-semibold text-white">
-                          <MapPinIcon className="size-3.5 shrink-0 text-[#64B5F6]" />
-                          <span>{branch.name}</span>
-                        </p>
-                        <span className="clinical-code rounded bg-[#64B5F6]/15 px-1.5 py-0.5 text-xs font-semibold text-[#64B5F6]">
-                          {branch.code}
-                        </span>
-                      </div>
-                      <p className="text-xs text-pretty text-white/75">
-                        {branch.address}
+                <span className="inline-flex items-center gap-1 text-xs font-medium text-clinical-emerald">
+                  <ShieldCheckIcon className="size-3.5 shrink-0" weight="fill" />
+                  PDPA 2010 Protected
+                </span>
+              </div>
+              <div className="divide-y divide-divider">
+                {publicBranches.map((branch) => (
+                  <div
+                    key={branch.branch_id}
+                    className="space-y-0.5 px-3.5 py-2.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="flex min-w-0 items-center gap-1.5 text-[13.5px] font-semibold text-foreground">
+                        <MapPinIcon className="size-3.5 shrink-0 text-primary" />
+                        <span className="truncate">{branch.name}</span>
                       </p>
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 text-xs text-white/75">
-                        <span className="clinical-code font-medium text-white">
-                          {branch.phone}
-                        </span>
-                        <span>{branch.operating_hours}</span>
-                      </div>
+                      <span className="clinical-code shrink-0 rounded bg-secondary px-1.5 py-0.5 text-xs font-medium text-muted-foreground">
+                        {branch.code}
+                      </span>
                     </div>
-                  ))}
-                </div>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {branch.address}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+                      <span className="clinical-code font-medium text-foreground">
+                        {branch.phone}
+                      </span>
+                      <span>{branch.operating_hours}</span>
+                    </div>
+                  </div>
+                ))}
               </div>
+            </div>
 
-              {/* Emergency & Privacy Notice */}
-              <div className="rounded-xl border border-[#F87171]/30 bg-[#3B1219]/65 p-4 text-xs leading-relaxed text-white/85">
-                <p className="font-semibold text-[#FCA5A5]">
-                  24/7 Emergency Department Referral
-                </p>
-                <p className="mt-1">
-                  For chest pain, severe breathing difficulty, or sudden
-                  weakness, do not wait for an online slot. Call{" "}
-                  <strong className="clinical-code text-[#FCA5A5]">
-                    {emergency.emergencyNumber}
-                  </strong>{" "}
-                  or go directly to {emergency.hospitalName} (
-                  {emergency.hospitalShort} ·{" "}
-                  <span className="clinical-code text-white">
-                    {emergency.phone}
-                  </span>
-                  ).
-                </p>
-              </div>
+            {/* Concise 24/7 Emergency Department Referral */}
+            <div className="rounded-xl border border-clinical-danger-border bg-clinical-danger-soft/75 px-3.5 py-2.5 text-xs leading-relaxed text-foreground">
+              <p className="font-semibold text-clinical-danger">
+                24/7 Emergency Referral · Call{" "}
+                <span className="clinical-code">
+                  {emergency.emergencyNumber}
+                </span>
+              </p>
+              <p className="mt-0.5 text-muted-foreground">
+                For chest pain, severe breathing difficulty, or sudden weakness,
+                do not wait for an online slot. Visit {emergency.hospitalName} (
+                {emergency.hospitalShort} ·{" "}
+                <span className="clinical-code font-medium text-foreground">
+                  {emergency.phone}
+                </span>
+                ).
+              </p>
             </div>
           </section>
         </MotionReveal>
 
-        {/* Right on Desktop / First on Mobile: Real Authentication & Patient Registration Card */}
-        <MotionReveal delay={0.05} className="order-1 lg:order-2 lg:col-span-6">
-          <div className="rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-8">
-            <div className="mb-5 flex items-center gap-2.5 border-b border-divider pb-4">
-              <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent text-primary">
-                <LockKeyIcon className="size-4.5" weight="bold" />
+        {/* Right on Desktop / First on Mobile: Crisp Neutral Auth & Patient Registration Card */}
+        <MotionReveal delay={0.04} className="order-1 lg:order-2 lg:col-span-6">
+          <div className="rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6">
+            <div className="mb-4 flex items-center gap-2.5 border-b border-divider pb-3.5">
+              <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-foreground">
+                <LockKeyIcon className="size-4" weight="bold" />
               </div>
               <div>
-                <h2 className="text-lg font-bold tracking-tight text-primary">
+                <h2 className="text-base font-semibold tracking-tight text-foreground">
                   {pendingMfa
                     ? "Two-factor verification"
                     : tab === "login"
@@ -406,7 +372,7 @@ export function AuthLandingView() {
               }}
             >
               {!pendingMfa && (
-                <TabsList className="mb-5 w-full">
+                <TabsList className="mb-4 w-full">
                   <TabsTrigger value="login" className="flex-1">
                     <SignInIcon className="size-4" />
                     Sign in
@@ -654,17 +620,17 @@ export function AuthLandingView() {
               </TabsContent>
 
               {/* REGISTER PATIENT TAB */}
-              <TabsContent value="register" className="mt-0 space-y-4">
+              <TabsContent value="register" className="mt-0 space-y-3">
                 <form
                   onSubmit={handleRegister}
                   noValidate
-                  className="space-y-3.5"
+                  className="space-y-2.5"
                 >
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div className="space-y-1.5">
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    <div className="space-y-1">
                       <label
                         htmlFor="landing-reg-name"
-                        className="text-[13px] font-medium text-foreground"
+                        className="text-xs font-medium text-foreground"
                       >
                         Full name
                       </label>
@@ -678,13 +644,13 @@ export function AuthLandingView() {
                           setRegError(null)
                         }}
                         placeholder="Full name as on NRIC"
-                        className="h-11 sm:h-9.5"
+                        className="h-10 sm:h-9"
                       />
                     </div>
-                    <div className="space-y-1.5">
+                    <div className="space-y-1">
                       <label
                         htmlFor="landing-reg-phone"
-                        className="text-[13px] font-medium text-foreground"
+                        className="text-xs font-medium text-foreground"
                       >
                         Mobile phone (optional)
                       </label>
@@ -695,16 +661,16 @@ export function AuthLandingView() {
                         value={regPhone}
                         onChange={(e) => setRegPhone(e.target.value)}
                         placeholder="012-XXXXXXX"
-                        className="h-11 sm:h-9.5"
+                        className="h-10 sm:h-9"
                       />
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                    <div className="space-y-1.5">
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                    <div className="space-y-1">
                       <label
                         htmlFor="landing-reg-dob"
-                        className="text-[13px] font-medium text-foreground"
+                        className="text-xs font-medium text-foreground"
                       >
                         Date of birth
                       </label>
@@ -718,13 +684,13 @@ export function AuthLandingView() {
                           setRegDob(e.target.value)
                           setRegError(null)
                         }}
-                        className="h-11 sm:h-9.5"
+                        className="h-10 sm:h-9"
                       />
                     </div>
-                    <div className="space-y-1.5">
+                    <div className="space-y-1">
                       <label
                         htmlFor="landing-reg-gender"
-                        className="text-[13px] font-medium text-foreground"
+                        className="text-xs font-medium text-foreground"
                       >
                         Gender
                       </label>
@@ -734,16 +700,16 @@ export function AuthLandingView() {
                         onChange={(e) =>
                           setRegGender(e.target.value as "Female" | "Male")
                         }
-                        className="h-11 w-full rounded-md border border-input bg-card px-2.5 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 sm:h-9.5"
+                        className="h-10 w-full rounded-md border border-input bg-card px-2.5 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 sm:h-9"
                       >
                         <option value="Female">Female</option>
                         <option value="Male">Male</option>
                       </select>
                     </div>
-                    <div className="space-y-1.5">
+                    <div className="space-y-1">
                       <label
                         htmlFor="landing-reg-blood"
-                        className="text-[13px] font-medium text-foreground"
+                        className="text-xs font-medium text-foreground"
                       >
                         Blood type
                       </label>
@@ -755,7 +721,7 @@ export function AuthLandingView() {
                             e.target.value as typeof regBloodType
                           )
                         }
-                        className="h-11 w-full rounded-md border border-input bg-card px-2.5 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 sm:h-9.5"
+                        className="h-10 w-full rounded-md border border-input bg-card px-2.5 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 sm:h-9"
                       >
                         <option value="Unknown">Unknown</option>
                         <option value="O+">O+</option>
@@ -770,11 +736,11 @@ export function AuthLandingView() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div className="space-y-1.5">
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    <div className="space-y-1">
                       <label
                         htmlFor="landing-reg-branch"
-                        className="text-[13px] font-medium text-foreground"
+                        className="text-xs font-medium text-foreground"
                       >
                         Primary clinic branch
                       </label>
@@ -782,7 +748,7 @@ export function AuthLandingView() {
                         id="landing-reg-branch"
                         value={effectiveRegBranchId}
                         onChange={(e) => setRegBranchId(e.target.value)}
-                        className="h-11 w-full rounded-md border border-input bg-card px-2.5 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 sm:h-9.5"
+                        className="h-10 w-full rounded-md border border-input bg-card px-2.5 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 sm:h-9"
                       >
                         {publicBranches.map((b) => (
                           <option key={b.branch_id} value={b.branch_id}>
@@ -795,10 +761,10 @@ export function AuthLandingView() {
                         ))}
                       </select>
                     </div>
-                    <div className="space-y-1.5">
+                    <div className="space-y-1">
                       <label
                         htmlFor="landing-reg-allergy"
-                        className="text-[13px] font-medium text-foreground"
+                        className="text-xs font-medium text-foreground"
                       >
                         Known drug allergy (optional)
                       </label>
@@ -806,17 +772,17 @@ export function AuthLandingView() {
                         id="landing-reg-allergy"
                         value={regAllergy}
                         onChange={(e) => setRegAllergy(e.target.value)}
-                        placeholder="e.g. Penicillin, Aspirin (optional)"
-                        className="h-11 sm:h-9.5"
+                        placeholder="e.g. Penicillin, Aspirin"
+                        className="h-10 sm:h-9"
                       />
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div className="space-y-1.5">
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    <div className="space-y-1">
                       <label
                         htmlFor="landing-reg-email"
-                        className="text-[13px] font-medium text-foreground"
+                        className="text-xs font-medium text-foreground"
                       >
                         Email address
                       </label>
@@ -831,15 +797,15 @@ export function AuthLandingView() {
                           setRegError(null)
                         }}
                         placeholder="you@example.my"
-                        className="h-11 sm:h-9.5"
+                        className="h-10 sm:h-9"
                       />
                     </div>
-                    <div className="space-y-1.5">
+                    <div className="space-y-1">
                       <label
                         htmlFor="landing-reg-password"
-                        className="text-[13px] font-medium text-foreground"
+                        className="text-xs font-medium text-foreground"
                       >
-                        Password (min. 8 characters)
+                        Password (min. 8 chars)
                       </label>
                       <div className="relative">
                         <Input
@@ -852,8 +818,8 @@ export function AuthLandingView() {
                             setRegPassword(e.target.value)
                             setRegError(null)
                           }}
-                          placeholder="Create a strong password"
-                          className="h-11 pr-11 sm:h-9.5 sm:pr-10"
+                          placeholder="Create password"
+                          className="h-10 pr-10 sm:h-9"
                         />
                         <button
                           type="button"
@@ -861,7 +827,7 @@ export function AuthLandingView() {
                             showRegPwd ? "Hide password" : "Show password"
                           }
                           onClick={() => setShowRegPwd((v) => !v)}
-                          className="absolute inset-y-0 right-0 inline-flex w-11 cursor-pointer items-center justify-center text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:w-10"
+                          className="absolute inset-y-0 right-0 inline-flex w-10 cursor-pointer items-center justify-center text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                         >
                           {showRegPwd ? (
                             <EyeSlashIcon className="size-4" />
@@ -875,21 +841,19 @@ export function AuthLandingView() {
 
                   {/* Lab 1 Zero Dark Patterns: all PDPA toggles strictly default OFF */}
                   <div className="divide-y divide-divider rounded-lg border border-border bg-surface-subtle">
-                    <div className="flex items-start justify-between gap-3 px-3.5 py-2.5">
+                    <div className="flex items-center justify-between gap-3 px-3 py-2">
                       <div>
                         <label
                           htmlFor="landing-consent-emr"
-                          className="cursor-pointer text-[13px] font-semibold text-foreground"
+                          className="cursor-pointer text-xs font-semibold text-foreground"
                         >
-                          Essential PDPA 2010 EMR &amp; treatment consent
-                          (Required)
+                          Essential PDPA 2010 EMR consent (Required)
                         </label>
                         <p className="text-xs text-muted-foreground">
-                          Allows Harmoni Care clinicians across Batu Pahat
-                          branches to maintain your clinical record securely.
+                          Allows Harmoni Care clinicians to maintain your record.
                         </p>
                       </div>
-                      <div className="flex min-h-10 min-w-11 shrink-0 items-center justify-end">
+                      <div className="flex min-h-9 min-w-10 shrink-0 items-center justify-end">
                         <Switch
                           id="landing-consent-emr"
                           checked={regConsentEmr}
@@ -900,20 +864,19 @@ export function AuthLandingView() {
                         />
                       </div>
                     </div>
-                    <div className="flex items-start justify-between gap-3 px-3.5 py-2.5">
+                    <div className="flex items-center justify-between gap-3 px-3 py-2">
                       <div>
                         <label
                           htmlFor="landing-consent-triage"
-                          className="cursor-pointer text-[13px] font-medium text-foreground"
+                          className="cursor-pointer text-xs font-medium text-foreground"
                         >
-                          Anonymized symptom pre-triage (Optional — starts off)
+                          Anonymized symptom pre-triage (Optional)
                         </label>
                         <p className="text-xs text-muted-foreground">
-                          Personal details are removed server-side before
-                          screening. You can still book directly if kept off.
+                          PII removed server-side. Direct booking stays open if off.
                         </p>
                       </div>
-                      <div className="flex min-h-10 min-w-11 shrink-0 items-center justify-end">
+                      <div className="flex min-h-9 min-w-10 shrink-0 items-center justify-end">
                         <Switch
                           id="landing-consent-triage"
                           checked={regConsentTriage}
@@ -923,20 +886,19 @@ export function AuthLandingView() {
                         />
                       </div>
                     </div>
-                    <div className="flex items-start justify-between gap-3 px-3.5 py-2.5">
+                    <div className="flex items-center justify-between gap-3 px-3 py-2">
                       <div>
                         <label
                           htmlFor="landing-consent-sms"
-                          className="cursor-pointer text-[13px] font-medium text-foreground"
+                          className="cursor-pointer text-xs font-medium text-foreground"
                         >
-                          Appointment SMS reminders (Optional — starts off)
+                          Appointment SMS reminders (Optional)
                         </label>
                         <p className="text-xs text-muted-foreground">
-                          Reminders 24 hours before booked visits. Zero
-                          marketing messages.
+                          24-hour visit reminders only. Zero marketing.
                         </p>
                       </div>
-                      <div className="flex min-h-10 min-w-11 shrink-0 items-center justify-end">
+                      <div className="flex min-h-9 min-w-10 shrink-0 items-center justify-end">
                         <Switch
                           id="landing-consent-sms"
                           checked={regConsentSms}
@@ -949,7 +911,7 @@ export function AuthLandingView() {
                   {regError && (
                     <div
                       role="alert"
-                      className="flex items-start gap-2 rounded-md border border-clinical-danger-border bg-clinical-danger-soft px-3 py-2.5 text-[13px] text-clinical-danger"
+                      className="flex items-start gap-2 rounded-md border border-clinical-danger-border bg-clinical-danger-soft px-3 py-2 text-xs text-clinical-danger"
                     >
                       <WarningCircleIcon
                         className="mt-0.5 size-4 shrink-0"
@@ -962,7 +924,7 @@ export function AuthLandingView() {
                   <Button
                     type="submit"
                     variant="clinical"
-                    className="min-h-11 w-full"
+                    className="min-h-10.5 w-full"
                     disabled={submitting}
                   >
                     <CheckCircleIcon className="size-4" />

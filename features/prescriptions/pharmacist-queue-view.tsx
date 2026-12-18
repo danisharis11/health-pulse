@@ -358,11 +358,11 @@ export function PharmacistQueueView() {
             branchName={getBranchName(selectedRx.branch_id)}
           />
 
-          {/* 3. UNIFIED SPLIT-PANE VERIFICATION + COUNSELING SHEET (xl:1280px Split So 1024px Table Never Clips) */}
-          <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-border bg-card shadow-xs xl:grid-cols-12 xl:divide-x xl:divide-divider print:grid-cols-1 print:divide-x-0">
-            {/* LEFT (col-span-7): Verification Items + Hairline Safety Checklist + Confirm Footer */}
-            <div className="flex min-w-0 flex-col xl:col-span-7 print:col-span-1">
-              <div className="flex items-start justify-between gap-3 border-b border-divider px-4 py-2.5 sm:px-5">
+          {/* 3. VIEWPORT-LOCKED SPLIT-PANE VERIFICATION + COUNSELING SHEET */}
+          <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-border bg-card shadow-2xs xl:h-[calc(100dvh-10.5rem)] xl:grid-cols-12 xl:divide-x xl:divide-divider print:h-auto print:grid-cols-1 print:divide-x-0 print:overflow-visible">
+            {/* LEFT (col-span-7): Verification Items + Hairline Safety Checklist + Pinned Confirm Footer */}
+            <div className="flex min-h-0 min-w-0 flex-col xl:col-span-7 print:col-span-1">
+              <div className="flex shrink-0 items-start justify-between gap-3 border-b border-divider px-4 py-2.5 sm:px-5">
                 <div className="min-w-0">
                   <h2 className="text-[15.5px] font-semibold text-foreground">
                     Prescription{" "}
@@ -388,6 +388,7 @@ export function PharmacistQueueView() {
                 </Badge>
               </div>
 
+              <div className="min-h-0 flex-1 overflow-y-auto print:overflow-visible">
               {/* Closed-Loop Doctor Allergy Override Visibility Alert */}
               {selectedRx.allergy_override_reason && (
                 <div
@@ -648,30 +649,33 @@ export function PharmacistQueueView() {
                       ))}
                     </div>
                   </div>
-
-                  {/* Flush Confirm Footer Directly Below Checklist (Always Above 800px Fold) */}
-                  <div className="no-print flex flex-wrap items-center justify-between gap-2.5 border-y border-divider bg-surface-subtle px-4 py-2.5 sm:px-5">
-                    <span className="text-[13px] text-muted-foreground">
-                      {allChecksPassed
-                        ? "3 of 3 checks completed — ready to dispense."
-                        : `${completedChecksCount} of 3 checks completed.`}
-                    </span>
-                    <Button
-                      variant="clinical"
-                      className="min-h-11 sm:min-h-9"
-                      disabled={!allChecksPassed}
-                      onClick={() =>
-                        dispensePrescription(selectedRx.prescription_id)
-                      }
-                    >
-                      <CheckCircleIcon className="size-4" />
-                      Confirm &amp; dispense
-                    </Button>
-                  </div>
                 </>
+              ) : null}
+              </div>
+
+              {selectedRx.status === "PENDING" ? (
+                /* Pinned Confirm Footer at Bottom of Left Pane */
+                <div className="no-print mt-auto flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-t border-divider bg-surface-subtle px-4 py-2.5 sm:px-5">
+                  <span className="text-[13px] text-muted-foreground">
+                    {allChecksPassed
+                      ? "3 of 3 checks completed — ready to dispense."
+                      : `${completedChecksCount} of 3 checks completed.`}
+                  </span>
+                  <Button
+                    variant="clinical"
+                    className="min-h-11 sm:min-h-9"
+                    disabled={!allChecksPassed}
+                    onClick={() =>
+                      dispensePrescription(selectedRx.prescription_id)
+                    }
+                  >
+                    <CheckCircleIcon className="size-4" />
+                    Confirm &amp; dispense
+                  </Button>
+                </div>
               ) : (
                 /* Post-Dispense Inline Handoff Banner */
-                <div className="border-y border-clinical-emerald-border bg-clinical-emerald-soft px-5 py-3">
+                <div className="mt-auto shrink-0 border-t border-clinical-emerald-border bg-clinical-emerald-soft px-5 py-3">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center gap-2 text-sm font-medium text-clinical-emerald">
                       <CheckCircleIcon
@@ -727,8 +731,8 @@ export function PharmacistQueueView() {
               )}
             </div>
 
-            {/* RIGHT (col-span-5): Always-Populated Bilingual Counseling Pane */}
-            <div className="print-slip-card flex min-w-0 flex-col border-t border-divider bg-surface-subtle/50 xl:col-span-5 xl:border-t-0 print:col-span-1 print:bg-white">
+            {/* RIGHT (col-span-5): Scrollable Bilingual Counseling Pane */}
+            <div className="print-slip-card flex min-h-0 min-w-0 flex-col border-t border-divider bg-surface-subtle/50 xl:col-span-5 xl:overflow-y-auto xl:border-t-0 print:col-span-1 print:overflow-visible print:bg-white">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-divider px-4 py-3 sm:px-5">
                 <div className="flex items-center gap-2">
                   <TranslateIcon className="size-4.5 text-primary" />

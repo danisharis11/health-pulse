@@ -123,13 +123,13 @@ export function SecureMessagingView({
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="mx-auto flex max-w-5xl flex-col gap-3 lg:h-[calc(100dvh-5.5rem)]">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5">
         <div>
-          <h1 className="text-[22px] leading-tight font-bold tracking-tight text-primary">
+          <h1 className="text-[19px] leading-tight font-semibold tracking-tight text-foreground">
             Messages
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             Care thread with {otherName}.
           </p>
         </div>
@@ -220,17 +220,17 @@ export function SecureMessagingView({
         </div>
       </div>
 
-      <Card className="gap-0 overflow-hidden p-0">
+      <Card className="flex min-h-0 flex-1 flex-col gap-0 overflow-hidden p-0">
         {/* Thread Identity Strip */}
-        <div className="flex items-center gap-3 border-b border-divider bg-card px-4 py-3 sm:px-5 sm:py-3.5">
-          <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold text-foreground">
+        <div className="flex shrink-0 items-center gap-3 border-b border-divider bg-card px-4 py-2.5">
+          <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold text-foreground">
             {otherInitials}
           </div>
           <div className="min-w-0">
-            <p className="truncate text-[15px] font-semibold text-foreground">
+            <p className="truncate text-sm font-semibold text-foreground">
               {otherName}
             </p>
-            <p className="text-[13px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               {perspective === "PATIENT" ? (
                 doctor?.specialty
               ) : (
@@ -240,12 +240,12 @@ export function SecureMessagingView({
           </div>
         </div>
 
-        {/* Warm Paper Message Stream */}
+        {/* Message Stream (Fills Viewport Height Cleanly — 0 Outer Scroll) */}
         <div
           role="log"
           aria-live="polite"
           aria-label="Encrypted clinical message thread"
-          className="min-h-[240px] max-h-[48dvh] space-y-4 overflow-y-auto bg-background px-3.5 py-4 sm:min-h-[280px] sm:max-h-[420px] sm:px-5 sm:py-5"
+          className="min-h-[240px] flex-1 space-y-3 overflow-y-auto bg-background px-3.5 py-3.5 sm:px-5"
         >
           {thread.length === 0 ? (
             <div className="flex h-full min-h-[220px] items-center justify-center text-center text-sm text-muted-foreground">
@@ -266,9 +266,9 @@ export function SecureMessagingView({
                     </span>
                   </span>
                   <div
-                    className={`max-w-[88%] break-words rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed sm:max-w-[78%] sm:px-4 ${
+                    className={`max-w-[88%] break-words rounded-2xl px-3.5 py-2 text-sm leading-relaxed sm:max-w-[78%] sm:px-4 ${
                       isOwn
-                        ? "bg-primary text-primary-foreground"
+                        ? "bg-brand-blue text-white"
                         : "bg-secondary text-foreground"
                     }`}
                   >
@@ -281,8 +281,8 @@ export function SecureMessagingView({
           <div ref={streamEndRef} />
         </div>
 
-        {/* Quick Replies & Composer */}
-        <div className="space-y-3 border-t border-divider bg-card px-3.5 py-3.5 sm:px-5">
+        {/* Quick Replies & Pinned Composer */}
+        <div className="shrink-0 space-y-2.5 border-t border-divider bg-card px-3.5 py-3 sm:px-4">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-xs font-medium text-muted-foreground">
               Quick replies:

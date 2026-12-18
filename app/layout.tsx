@@ -25,8 +25,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#102A43" },
-    { media: "(prefers-color-scheme: dark)", color: "#0B1929" },
+    { media: "(prefers-color-scheme: light)", color: "#F7F9F8" },
+    { media: "(prefers-color-scheme: dark)", color: "#0F1313" },
   ],
 }
 
@@ -53,7 +53,7 @@ export default function RootLayout({
             {children}
             <Toaster
               position="top-right"
-              offset={68}
+              offset={56}
               duration={3000}
               visibleToasts={2}
               closeButton
@@ -65,7 +65,7 @@ export default function RootLayout({
                   borderRadius: "10px",
                   fontSize: "13.5px",
                   maxWidth: "380px",
-                  boxShadow: "0 10px 24px -8px rgba(7, 19, 34, 0.18)",
+                  boxShadow: "0 10px 24px -8px rgba(0, 0, 0, 0.16)",
                 },
               }}
             />

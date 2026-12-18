@@ -1016,16 +1016,16 @@ export function DoctorWorkspaceView() {
         branchName={getBranchName(patient.primary_branch_id)}
       />
 
-      {/* 3. UNIFIED SPLIT-PANE CLINICAL WORKSPACE */}
-      <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-border bg-card shadow-xs xl:grid-cols-12 xl:divide-x xl:divide-divider">
+      {/* 3. VIEWPORT-LOCKED SPLIT-PANE CLINICAL WORKSPACE (Independent Pane Scroll + Sticky Sign Footer) */}
+      <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-border bg-card shadow-2xs xl:h-[calc(100dvh-10.75rem)] xl:grid-cols-12 xl:divide-x xl:divide-divider">
         {/* LEFT PANE (col-span-5): Consult & Triage | History & BP Trend */}
-        <div className="xl:col-span-5">
+        <div className="flex min-h-0 flex-col xl:col-span-5">
           <Tabs
             value={leftTab}
             onValueChange={(v) => setLeftTab(v as "consult" | "emr")}
-            className="gap-0"
+            className="flex min-h-0 flex-1 flex-col gap-0"
           >
-            <div className="overflow-x-auto overflow-y-hidden border-b border-divider px-4 pt-2 sm:px-5">
+            <div className="shrink-0 overflow-x-auto overflow-y-hidden border-b border-divider px-4 pt-1.5 sm:px-5">
               <TabsList
                 variant="line"
                 className="w-max min-w-full justify-start gap-5 border-0"
@@ -1040,7 +1040,10 @@ export function DoctorWorkspaceView() {
             </div>
 
             {/* LEFT TAB 1: Mode-Aware Calm Neutral Consultation Bar + Pre-Triage Note */}
-            <TabsContent value="consult" className="space-y-4 p-4 sm:p-5">
+            <TabsContent
+              value="consult"
+              className="min-h-0 flex-1 space-y-3.5 overflow-y-auto p-4"
+            >
               {selectedAppt.mode === "TELEMEDICINE" ? (
                 <div className="rounded-lg bg-surface-subtle p-3.5">
                   <div className="flex items-center justify-between gap-2.5">
@@ -1274,7 +1277,10 @@ export function DoctorWorkspaceView() {
             </TabsContent>
 
             {/* LEFT TAB 2: Cross-Branch EMR Digest + Full-Width BP Sparkline + Timeline */}
-            <TabsContent value="emr" className="space-y-3.5 p-4">
+            <TabsContent
+              value="emr"
+              className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4"
+            >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-[15px] font-semibold text-foreground">
                   Cross-branch medical history
@@ -1522,13 +1528,13 @@ export function DoctorWorkspaceView() {
         </div>
 
         {/* RIGHT PANE (col-span-7): Assessment & E-Prescription */}
-        <div className="flex flex-col border-t border-divider xl:col-span-7 xl:border-t-0">
+        <div className="flex min-h-0 flex-col border-t border-divider xl:col-span-7 xl:border-t-0">
           {/* Pane Header */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-divider px-4 py-3 sm:px-5">
-            <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-foreground">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-divider px-4 py-2.5 sm:px-5">
+            <h2 className="text-[14.5px] font-semibold tracking-[-0.015em] text-foreground">
               Clinical note &amp; prescription
             </h2>
-            <span className="text-[13px] text-muted-foreground">
+            <span className="text-xs text-muted-foreground">
               {doctor?.full_name}
             </span>
           </div>
@@ -1584,9 +1590,9 @@ export function DoctorWorkspaceView() {
           <Tabs
             value={rightTab}
             onValueChange={(v) => setRightTab(v as "notes" | "rx")}
-            className="gap-0"
+            className="flex min-h-0 flex-1 flex-col gap-0"
           >
-            <div className="overflow-x-auto overflow-y-hidden border-b border-divider px-4 pt-1.5 sm:px-5">
+            <div className="shrink-0 overflow-x-auto overflow-y-hidden border-b border-divider px-4 pt-1 sm:px-5">
               <TabsList
                 variant="line"
                 className="w-max min-w-full justify-start gap-5 border-0"
@@ -1601,7 +1607,10 @@ export function DoctorWorkspaceView() {
             </div>
 
             {/* RIGHT TAB 1: Vitals, ICD-10, Clinical Notes & Bilingual Summary */}
-            <TabsContent value="notes" className="space-y-3.5 px-4 py-4 sm:px-5">
+            <TabsContent
+              value="notes"
+              className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3.5 sm:px-5"
+            >
               {Object.keys(formErrors).length > 0 && (
                 <div
                   role="alert"
@@ -1858,7 +1867,10 @@ export function DoctorWorkspaceView() {
             </TabsContent>
 
             {/* RIGHT TAB 2: E-Prescription Builder & Live Allergy Guard */}
-            <TabsContent value="rx" className="space-y-3.5 px-4 py-4 sm:px-5">
+            <TabsContent
+              value="rx"
+              className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3.5 sm:px-5"
+            >
               {/* Compact Diagnosis & Vitals Context Strip (No Memory Bridge) */}
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-surface-subtle px-3 py-2 text-xs text-muted-foreground">
                 <span className="font-medium text-foreground">
@@ -2040,8 +2052,8 @@ export function DoctorWorkspaceView() {
             </TabsContent>
           </Tabs>
 
-          {/* FLUSH NON-STICKY ACTION FOOTER (Guided Safety Gate — Prevents Unreviewed Sign & Double Sign) */}
-          <div className="mt-auto flex flex-wrap items-center justify-between gap-2.5 border-t border-divider bg-surface-subtle px-4 py-3 sm:px-5">
+          {/* PINNED ACTION FOOTER (Always Visible Inside Viewport-Locked Pane) */}
+          <div className="mt-auto flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-t border-divider bg-surface-subtle px-4 py-2.5 sm:px-5">
             {isCompletedAppt ? (
               <>
                 <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-clinical-emerald">

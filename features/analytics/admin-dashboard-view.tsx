@@ -72,6 +72,9 @@ export function AdminDashboardView() {
     "ALL" | UserRole
   >("ALL")
   const [showAllAudits, setShowAllAudits] = React.useState(false)
+  const [adminTab, setAdminTab] = React.useState<
+    "overview" | "schedules" | "audit"
+  >("overview")
   const [briefDialogOpen, setBriefDialogOpen] = React.useState(false)
   const [loadingBrief, setLoadingBrief] = React.useState(false)
   const [execBrief, setExecBrief] = React.useState<{
@@ -337,14 +340,14 @@ export function AdminDashboardView() {
   }
 
   return (
-    <div className="space-y-5">
-      {/* 1. SINGLE-ROW EXECUTIVE HEADER (Wraps Gracefully on 1024px, Single-Row >= xl) */}
-      <div className="flex flex-wrap items-end justify-between gap-3 xl:flex-nowrap">
+    <div className="space-y-3.5">
+      {/* 1. COMPACT SINGLE-ROW EXECUTIVE HEADER */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5 xl:flex-nowrap">
         <div className="min-w-0">
-          <h1 className="truncate text-[22px] leading-tight font-bold tracking-tight text-primary">
+          <h1 className="truncate text-[19px] leading-tight font-semibold tracking-tight text-foreground">
             Branch operations
           </h1>
-          <p className="mt-1 text-sm text-pretty text-muted-foreground">
+          <p className="text-xs text-pretty text-muted-foreground">
             Harmoni Care Batu Pahat · Live clinic activity across{" "}
             {state.branches.length}&nbsp;branches.
           </p>
@@ -357,7 +360,7 @@ export function AdminDashboardView() {
             aria-label="Filter admin analytics by branch"
             value={branchFilter}
             onChange={(e) => setBranchFilter(e.target.value)}
-            className="h-11 w-full max-w-full min-w-0 truncate rounded-md border border-input bg-card px-3 text-[13px] font-medium text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 sm:h-9.5 sm:w-auto"
+            className="h-9.5 w-full max-w-full min-w-0 truncate rounded-md border border-input bg-card px-2.5 text-xs font-medium text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring sm:h-8.5 sm:w-auto"
           >
             <option value="ALL">All 3 Batu Pahat branches</option>
             {state.branches.map((b) => (
@@ -370,7 +373,7 @@ export function AdminDashboardView() {
           <Button
             size="sm"
             variant="outline"
-            className="min-h-11 sm:min-h-9"
+            className="min-h-9.5 sm:min-h-8.5"
             disabled={loadingAnomaly}
             onClick={() => void handleRunAnomalyScan()}
           >
@@ -381,7 +384,7 @@ export function AdminDashboardView() {
           <Button
             size="sm"
             variant="outline"
-            className="min-h-11 sm:min-h-9"
+            className="min-h-9.5 sm:min-h-8.5"
             disabled={loadingBrief}
             onClick={handleGenerateExecutiveBrief}
           >
@@ -392,7 +395,7 @@ export function AdminDashboardView() {
           <Button
             size="sm"
             variant="clinical"
-            className="min-h-11 sm:min-h-9"
+            className="min-h-9.5 sm:min-h-8.5"
             onClick={handleExportCsv}
           >
             <DownloadSimpleIcon className="size-4" />
@@ -401,14 +404,14 @@ export function AdminDashboardView() {
         </div>
       </div>
 
-      {/* 2. QUIET HAIRLINE 4-KPI LEDGER STRIP (F19: Clean 2x2 Mobile & 4-Up Desktop Borders) */}
-      <div className="grid grid-cols-2 overflow-hidden rounded-xl border border-border bg-card shadow-xs [&>*]:min-w-0 [&>*]:border-divider [&>*:nth-child(even)]:border-l [&>*:nth-child(n+3)]:border-t lg:grid-cols-4 lg:[&>*]:border-t-0 lg:[&>*:not(:first-child)]:border-l">
-        <div className="px-3 py-3 sm:px-4 sm:py-3.5">
+      {/* 2. COMPACT HAIRLINE 4-KPI LEDGER STRIP */}
+      <div className="grid grid-cols-2 overflow-hidden rounded-xl border border-border bg-card shadow-2xs [&>*]:min-w-0 [&>*]:border-divider [&>*:nth-child(even)]:border-l [&>*:nth-child(n+3)]:border-t lg:grid-cols-4 lg:[&>*]:border-t-0 lg:[&>*:not(:first-child)]:border-l">
+        <div className="px-3.5 py-2.5">
           <p className="text-xs font-medium text-muted-foreground">
             Registered patients
           </p>
-          <div className="mt-1 flex items-baseline gap-2">
-            <span className="clinical-code text-xl font-semibold text-foreground">
+          <div className="mt-0.5 flex items-baseline gap-2">
+            <span className="clinical-code text-lg font-semibold text-foreground">
               {livePatientCount.toLocaleString("en-MY")}
             </span>
             <span className="shrink-0 whitespace-nowrap text-xs text-clinical-emerald">
@@ -417,34 +420,34 @@ export function AdminDashboardView() {
           </div>
         </div>
 
-        <div className="px-3 py-3 sm:px-4 sm:py-3.5">
+        <div className="px-3.5 py-2.5">
           <p className="text-xs font-medium text-muted-foreground">
             Video consultations
           </p>
-          <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+          <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
             {activeApptCount > 0 ? (
               <>
-                <span className="clinical-code text-xl font-semibold text-foreground">
+                <span className="clinical-code text-lg font-semibold text-foreground">
                   {teleconsultPct}%
                 </span>
                 <span className="clinical-code text-xs text-muted-foreground">
-                  ({teleconsultCount}/{activeApptCount} live · Target &ge;35%)
+                  ({teleconsultCount}/{activeApptCount} · Target &ge;35%)
                 </span>
               </>
             ) : (
               <span className="text-xs text-muted-foreground">
-                No live visits yet · Target &ge;35%
+                No live visits · Target &ge;35%
               </span>
             )}
           </div>
         </div>
 
-        <div className="px-3 py-3 sm:px-4 sm:py-3.5">
+        <div className="px-3.5 py-2.5">
           <p className="text-xs font-medium text-muted-foreground">
             Prescriptions dispensed
           </p>
-          <div className="mt-1 flex items-baseline gap-2">
-            <span className="clinical-code text-xl font-semibold text-foreground">
+          <div className="mt-0.5 flex items-baseline gap-2">
+            <span className="clinical-code text-lg font-semibold text-foreground">
               {dispensedCount}
               <span className="text-sm font-normal text-muted-foreground">
                 /{dispensedCount + pendingCount}
@@ -456,12 +459,12 @@ export function AdminDashboardView() {
           </div>
         </div>
 
-        <div className="px-3 py-3 sm:px-4 sm:py-3.5">
+        <div className="px-3.5 py-2.5">
           <p className="text-xs font-medium text-muted-foreground">
             Audit events
           </p>
-          <div className="mt-1 flex items-baseline gap-2">
-            <span className="clinical-code text-xl font-semibold text-foreground">
+          <div className="mt-0.5 flex items-baseline gap-2">
+            <span className="clinical-code text-lg font-semibold text-foreground">
               {filteredAudits.length}
             </span>
             <span className="shrink-0 whitespace-nowrap text-xs text-clinical-emerald">
@@ -471,19 +474,73 @@ export function AdminDashboardView() {
         </div>
       </div>
 
-      {/* 3. UNIFIED MIDDLE SPLIT-PANE (xl:1280px Split Prevents Cramped Doctor Table at 1024px) */}
-      <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-border bg-card shadow-xs xl:grid-cols-12 xl:divide-x xl:divide-divider">
-        <div className="flex min-w-0 flex-col xl:col-span-6">
-          <div className="flex items-center justify-between gap-2 border-b border-divider px-4 py-3.5 sm:px-5">
-            <h2 className="text-[15px] font-semibold text-foreground">
-              Visits by branch ({totalBranchVisits} live)
-            </h2>
-            <span className="clinical-code shrink-0 whitespace-nowrap text-xs text-muted-foreground">
-              {state.branches.length} branches
-            </span>
-          </div>
-          <div className="flex flex-1 flex-col justify-between gap-4 px-4 py-4 sm:px-5">
-            <div className="space-y-3">
+      {/* 3. SEGMENTED OPERATIONS TAB BAR (Eliminates 1,600px Vertical Stack) */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div
+          role="tablist"
+          aria-label="Admin workspace views"
+          className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-border bg-secondary p-0.5"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={adminTab === "overview"}
+            onClick={() => setAdminTab("overview")}
+            className={`min-h-9 cursor-pointer rounded-md px-3 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-8 ${
+              adminTab === "overview"
+                ? "bg-card font-semibold text-foreground shadow-2xs"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            Overview
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={adminTab === "schedules"}
+            onClick={() => setAdminTab("schedules")}
+            className={`min-h-9 cursor-pointer rounded-md px-3 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-8 ${
+              adminTab === "schedules"
+                ? "bg-card font-semibold text-foreground shadow-2xs"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            Doctor schedules ({filteredDoctors.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={adminTab === "audit"}
+            onClick={() => setAdminTab("audit")}
+            className={`min-h-9 cursor-pointer rounded-md px-3 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-8 ${
+              adminTab === "audit"
+                ? "bg-card font-semibold text-foreground shadow-2xs"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            Audit logs ({visibleAuditRows.length})
+          </button>
+        </div>
+
+        <span className="inline-flex items-center gap-1.5 text-xs text-clinical-emerald">
+          <ShieldCheckIcon className="size-3.5" />
+          PDPA append-only ledger active
+        </span>
+      </div>
+
+      {/* TAB 1: OVERVIEW (Visits by Branch + Triage Priority) */}
+      {adminTab === "overview" && (
+        <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-border bg-card shadow-2xs xl:grid-cols-12 xl:divide-x xl:divide-divider">
+          <div className="flex min-w-0 flex-col xl:col-span-7">
+            <div className="flex items-center justify-between gap-2 border-b border-divider px-4 py-3 sm:px-5">
+              <h2 className="text-[14.5px] font-semibold text-foreground">
+                Visits by branch ({totalBranchVisits} live)
+              </h2>
+              <span className="clinical-code shrink-0 whitespace-nowrap text-xs text-muted-foreground">
+                {state.branches.length} branches
+              </span>
+            </div>
+            <div className="space-y-3.5 px-4 py-4 sm:px-5">
               {branchDistribution.map((row) => {
                 const widthPct =
                   row.dailyConsults > 0
@@ -509,9 +566,9 @@ export function AdminDashboardView() {
                         {row.dailyConsults === 1 ? "visit" : "visits"}
                       </span>
                     </div>
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-secondary">
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-secondary">
                       <div
-                        className="h-full rounded-full bg-primary transition-all duration-300 motion-reduce:transition-none"
+                        className="h-full rounded-full bg-brand-blue transition-all duration-300 motion-reduce:transition-none"
                         style={{ width: `${widthPct}%` }}
                       />
                     </div>
@@ -519,69 +576,90 @@ export function AdminDashboardView() {
                 )
               })}
             </div>
+          </div>
 
-            <div className="space-y-2 border-t border-divider pt-3.5">
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="text-[13px] font-semibold text-foreground">
-                  Triage priority
-                </span>
-                <span className="clinical-code shrink-0 whitespace-nowrap text-xs text-muted-foreground">
-                  {totalTriage} screened
-                </span>
-              </div>
-              <div
-                role="img"
-                aria-label={`Pre-triage urgency distribution: ${triageBreakdown
-                  .map((i) => `${i.label} ${i.pct}%`)
-                  .join(", ")}`}
-                className="flex h-2 w-full gap-0.5 overflow-hidden rounded-full bg-secondary"
-              >
-                {triageBreakdown.map((item) => {
-                  const widthPct = item.pct > 0 ? Math.max(2, item.pct) : 0
-                  return (
+          <div className="flex min-w-0 flex-col border-t border-divider xl:col-span-5 xl:border-t-0">
+            <div className="flex items-center justify-between gap-2 border-b border-divider px-4 py-3 sm:px-5">
+              <h2 className="text-[14.5px] font-semibold text-foreground">
+                Triage priority mix
+              </h2>
+              <span className="clinical-code shrink-0 whitespace-nowrap text-xs text-muted-foreground">
+                {totalTriage} screened
+              </span>
+            </div>
+            <div className="flex flex-1 flex-col justify-between gap-4 px-4 py-4 sm:px-5">
+              <div className="space-y-3">
+                <div
+                  role="img"
+                  aria-label={`Pre-triage urgency distribution: ${triageBreakdown
+                    .map((i) => `${i.label} ${i.pct}%`)
+                    .join(", ")}`}
+                  className="flex h-2.5 w-full gap-0.5 overflow-hidden rounded-full bg-secondary"
+                >
+                  {triageBreakdown.map((item) => {
+                    const widthPct = item.pct > 0 ? Math.max(2, item.pct) : 0
+                    return (
+                      <div
+                        key={item.label}
+                        title={`${item.fullLabel}: ${item.pct}%`}
+                        style={{
+                          width: `${widthPct}%`,
+                          backgroundColor: item.color,
+                        }}
+                        className="h-full transition-all duration-300 motion-reduce:transition-none"
+                      />
+                    )
+                  })}
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  {triageBreakdown.map((item) => (
                     <div
                       key={item.label}
-                      title={`${item.fullLabel}: ${item.pct}%`}
-                      style={{
-                        width: `${widthPct}%`,
-                        backgroundColor: item.color,
-                      }}
-                      className="h-full transition-all duration-300 motion-reduce:transition-none"
-                    />
-                  )
-                })}
+                      className="flex items-center justify-between rounded-lg border border-divider bg-surface-subtle px-3 py-2 text-xs"
+                    >
+                      <span className="flex items-center gap-1.5 text-muted-foreground">
+                        <span
+                          className="size-2 shrink-0 rounded-full"
+                          style={{ backgroundColor: item.color }}
+                        />
+                        {item.label}
+                      </span>
+                      <span className="clinical-code font-semibold text-foreground">
+                        {item.pct}%
+                      </span>
+                    </div>
+                  ))}
+                </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                {triageBreakdown.map((item) => (
-                  <div
-                    key={item.label}
-                    className="flex items-center gap-1.5 text-xs"
-                  >
-                    <span
-                      className="size-2 shrink-0 rounded-full"
-                      style={{ backgroundColor: item.color }}
-                    />
-                    <span className="truncate text-muted-foreground">
-                      {item.label}
-                    </span>
-                    <span className="clinical-code font-medium text-foreground">
-                      {item.pct}%
-                    </span>
-                  </div>
-                ))}
+              <div className="flex items-center justify-between border-t border-divider pt-3 text-xs text-muted-foreground">
+                <span>
+                  {filteredDoctors.filter((d) => d.teleconsult_enabled).length}/
+                  {filteredDoctors.length} doctors open for video
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setAdminTab("schedules")}
+                  className="cursor-pointer font-medium text-primary hover:underline"
+                >
+                  Manage schedules
+                </button>
               </div>
             </div>
           </div>
         </div>
+      )}
 
-        <div className="min-w-0 border-t border-divider xl:col-span-6 xl:border-t-0">
-          <div className="flex items-center justify-between gap-2 border-b border-divider px-4 py-3.5 sm:px-5">
-            <h2 className="text-[15px] font-semibold text-foreground">
+      {/* TAB 2: DOCTOR VIDEO AVAILABILITY SCHEDULES */}
+      {adminTab === "schedules" && (
+        <div className="overflow-hidden rounded-xl border border-border bg-card shadow-2xs">
+          <div className="flex items-center justify-between gap-2 border-b border-divider px-4 py-3 sm:px-5">
+            <h2 className="text-[14.5px] font-semibold text-foreground">
               Doctor video availability
             </h2>
             <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">
-              Live schedule
+              Live schedule controls
             </span>
           </div>
 
@@ -683,9 +761,10 @@ export function AdminDashboardView() {
             </Table>
           </div>
         </div>
-      </div>
+      )}
 
-      {/* 4. LIVE IMMUTABLE CLINICAL & SECURITY AUDIT LOG */}
+      {/* TAB 3: LIVE IMMUTABLE CLINICAL & SECURITY AUDIT LOG */}
+      {adminTab === "audit" && (
       <Card className="gap-0 overflow-hidden p-0">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-divider px-4 py-3.5 sm:px-5">
           <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
@@ -804,8 +883,8 @@ export function AdminDashboardView() {
           )}
         </div>
 
-        {/* Desktop 6-Column Audit Ledger (>= xl) */}
-        <div className="hidden xl:block">
+        {/* Desktop 6-Column Audit Ledger (>= xl, Viewport-Bounded Internal Scroll) */}
+        <div className="hidden xl:block xl:max-h-[calc(100dvh-21.5rem)] xl:overflow-y-auto">
           <Table>
             <TableHeader>
               <TableRow>
@@ -894,6 +973,7 @@ export function AdminDashboardView() {
           </div>
         )}
       </Card>
+      )}
 
       {/* ZERO-JUMP 3-BRANCH EXECUTIVE BRIEF DIALOG */}
       <Dialog open={briefDialogOpen} onOpenChange={setBriefDialogOpen}>

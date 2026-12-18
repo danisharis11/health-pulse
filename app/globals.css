@@ -54,6 +54,7 @@
 
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-muted: var(--sidebar-muted);
   --color-sidebar-primary: var(--sidebar-primary);
   --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
   --color-sidebar-accent: var(--sidebar-accent);
@@ -75,55 +76,56 @@
 }
 
 /*
- * HealthPulse — Architectural Navy & Clinical Blue Tokens (Inspired by UTHM-Go)
+ * HealthPulse — True Neutral & Soft Clinical Mint-Teal Tokens
  * WCAG 2.1 AA/AAA Verified:
- *   Light --primary (#102A43) on #FFFFFF     => 14.64:1 (AAA)
- *   Light --foreground (#1F2937) on #FFFFFF  => 14.68:1 (AAA)
- *   Light --brand-blue (#1976D2) + #FFFFFF   =>  4.60:1 (AA)
- *   Light --accent (#EAF3FC) + #102A43       => 13.06:1 (AAA)
- *   Dark  --primary (#64B5F6) on #102A43     =>  6.61:1 (AA)
- *   Dark  --foreground (#F1F5F9) on #0B1929  => 15.65:1 (AAA)
+ *   Light --foreground (#141F1E) on #FFFFFF   => 16.87:1 (AAA)
+ *   Light --muted-foreground (#52605E)        =>  6.58:1 (AA)
+ *   Light --primary (#1E7A6E) + #FFFFFF       =>  5.17:1 (AA)
+ *   Light --accent (#EAF5F3) + #176359        =>  6.36:1 (AA)
+ *   Dark  --foreground (#EDF2F1) on #0F1313   => 16.54:1 (AAA)
+ *   Dark  --brand-blue (#1C7C70) + #FFFFFF    =>  5.04:1 (AA)
+ *   Dark  --primary (#62C9BA) on #161C1C      =>  8.70:1 (AAA)
  */
 :root {
-  --background: #ffffff;
-  --foreground: #1f2937;
+  --background: #f7f9f8;
+  --foreground: #141f1e;
   --card: #ffffff;
-  --card-foreground: #1f2937;
+  --card-foreground: #141f1e;
   --popover: #ffffff;
-  --popover-foreground: #1f2937;
+  --popover-foreground: #141f1e;
 
-  /* Architectural Navy Structural Anchor + Royal Blue Interactive Action */
-  --primary: #102a43;
-  --primary-hover: #1b3b5c;
+  /* Single Restrained Interactive Accent: Soft Clinical Mint-Teal */
+  --primary: #1e7a6e;
+  --primary-hover: #176359;
   --primary-foreground: #ffffff;
-  --primary-soft: #eaf3fc;
+  --primary-soft: #eaf5f3;
 
-  --brand-blue: #1976d2;
-  --brand-blue-hover: #1565c0;
-  --brand-accent: #64b5f6;
+  --brand-blue: #1e7a6e;
+  --brand-blue-hover: #176359;
+  --brand-accent: #176359;
 
-  /* Navy Authority Surface */
-  --navy: #102a43;
-  --navy-hover: #1b3b5c;
+  /* Neutral Dark Ink Surface (used sparingly for active pill chips / high-contrast tags) */
+  --navy: #141f1e;
+  --navy-hover: #243331;
   --navy-foreground: #ffffff;
 
-  /* Crisp Ice & Slate Neutrals */
-  --secondary: #eaf3fc;
-  --secondary-hover: #dcebfb;
-  --secondary-foreground: #102a43;
-  --muted: #eaf3fc;
-  --muted-foreground: #4b5563;
-  --accent: #eaf3fc;
-  --accent-foreground: #102a43;
-  --accent-border: #bfdbfe;
+  /* True Crisp Neutrals (Zero Pastel Wash) */
+  --secondary: #eef3f2;
+  --secondary-hover: #e3ecea;
+  --secondary-foreground: #141f1e;
+  --muted: #eef3f2;
+  --muted-foreground: #52605e;
+  --accent: #eaf5f3;
+  --accent-foreground: #176359;
+  --accent-border: #bfdfd9;
 
-  /* Quarantined Clinical Safety & Alert Palette */
+  /* Quarantined Clinical Safety & Status Palette */
   --destructive: #b91c1c;
   --destructive-foreground: #ffffff;
   --clinical-emerald: #15803d;
   --clinical-emerald-soft: #dcfce7;
   --clinical-emerald-border: #bbf7d0;
-  --clinical-amber: #b45309;
+  --clinical-amber: #92400e;
   --clinical-amber-soft: #fef3c7;
   --clinical-amber-border: #fde68a;
   --clinical-danger: #b91c1c;
@@ -131,97 +133,99 @@
   --clinical-danger-hover: #fecaca;
   --clinical-danger-border: #fca5a5;
 
-  /* Architectural Hairlines & Balanced 10px Radius */
-  --border: #d0e2f5;
-  --divider: #e4effa;
-  --surface-subtle: #f5f9fe;
-  --input: #cbd5e1;
-  --input-hover: #94b8dc;
-  --ring: #1976d2;
+  /* Neutral Hairlines & Balanced 10px Radius */
+  --border: #e1e7e5;
+  --divider: #edf1f0;
+  --surface-subtle: #f2f6f5;
+  --input: #cfd8d6;
+  --input-hover: #aebdba;
+  --ring: #1e7a6e;
   --radius: 0.625rem;
 
-  /* Deep Architectural Navy Sidebar (UTHM-Go Signature) */
-  --sidebar: #102a43;
-  --sidebar-foreground: #ffffff;
-  --sidebar-primary: #1976d2;
+  /* Quiet Light Neutral Sidebar */
+  --sidebar: #f2f6f5;
+  --sidebar-foreground: #141f1e;
+  --sidebar-muted: #4f605e;
+  --sidebar-primary: #1e7a6e;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #1b3b5c;
-  --sidebar-accent-foreground: #ffffff;
-  --sidebar-border: #1e3a5f;
-  --sidebar-ring: #64b5f6;
+  --sidebar-accent: #e6f2f0;
+  --sidebar-accent-foreground: #176359;
+  --sidebar-border: #e1e7e5;
+  --sidebar-ring: #1e7a6e;
 
   /* Clinical Data Visualization Scale */
-  --chart-1: #102a43;
-  --chart-2: #1976d2;
+  --chart-1: #1e7a6e;
+  --chart-2: #3b9c8e;
   --chart-3: #15803d;
   --chart-4: #b45309;
   --chart-5: #b91c1c;
 }
 
 .dark {
-  --background: #0b1929;
-  --foreground: #f1f5f9;
-  --card: #102a43;
-  --card-foreground: #f1f5f9;
-  --popover: #102a43;
-  --popover-foreground: #f1f5f9;
+  --background: #0f1313;
+  --foreground: #edf2f1;
+  --card: #161c1c;
+  --card-foreground: #edf2f1;
+  --popover: #161c1c;
+  --popover-foreground: #edf2f1;
 
-  --primary: #64b5f6;
-  --primary-hover: #90caf9;
-  --primary-foreground: #0b1929;
-  --primary-soft: #173554;
+  --primary: #62c9ba;
+  --primary-hover: #76d6c8;
+  --primary-foreground: #0b1413;
+  --primary-soft: #152d2a;
 
-  --brand-blue: #2563eb;
-  --brand-blue-hover: #1d4ed8;
-  --brand-accent: #64b5f6;
+  --brand-blue: #1c7c70;
+  --brand-blue-hover: #17695e;
+  --brand-accent: #62c9ba;
 
-  --navy: #173554;
-  --navy-hover: #1e4268;
-  --navy-foreground: #f1f5f9;
+  --navy: #24302f;
+  --navy-hover: #2d3c3a;
+  --navy-foreground: #edf2f1;
 
-  --secondary: #132b45;
-  --secondary-hover: #1b3b5c;
-  --secondary-foreground: #f1f5f9;
-  --muted: #132b45;
-  --muted-foreground: #cbd5e1;
-  --accent: #173554;
-  --accent-foreground: #f1f5f9;
-  --accent-border: #27496d;
+  --secondary: #1d2525;
+  --secondary-hover: #25302f;
+  --secondary-foreground: #edf2f1;
+  --muted: #1d2525;
+  --muted-foreground: #95a6a4;
+  --accent: #152d2a;
+  --accent-foreground: #62c9ba;
+  --accent-border: #254a45;
 
   --destructive: #dc2626;
   --destructive-foreground: #ffffff;
-  --clinical-emerald: #4ade80;
-  --clinical-emerald-soft: #0f2f1e;
-  --clinical-emerald-border: #166534;
-  --clinical-amber: #fbbf24;
-  --clinical-amber-soft: #352509;
-  --clinical-amber-border: #92400e;
+  --clinical-emerald: #6ee7b7;
+  --clinical-emerald-soft: #102b20;
+  --clinical-emerald-border: #1d4d38;
+  --clinical-amber: #fcd34d;
+  --clinical-amber-soft: #2e230d;
+  --clinical-amber-border: #614916;
   --clinical-danger: #fca5a5;
-  --clinical-danger-soft: #3b1219;
-  --clinical-danger-hover: #4c1620;
+  --clinical-danger-soft: #351519;
+  --clinical-danger-hover: #471d22;
   --clinical-danger-border: #7f1d1d;
 
-  --border: #1e3a5f;
-  --divider: #193252;
-  --surface-subtle: #0e2238;
-  --input: #27496d;
-  --input-hover: #3b6794;
-  --ring: #64b5f6;
+  --border: #263130;
+  --divider: #1f2928;
+  --surface-subtle: #131818;
+  --input: #313f3e;
+  --input-hover: #465957;
+  --ring: #62c9ba;
 
-  --sidebar: #081320;
-  --sidebar-foreground: #f1f5f9;
-  --sidebar-primary: #1976d2;
+  --sidebar: #111616;
+  --sidebar-foreground: #edf2f1;
+  --sidebar-muted: #95a6a4;
+  --sidebar-primary: #1c7c70;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #132b45;
-  --sidebar-accent-foreground: #f1f5f9;
-  --sidebar-border: #1e3a5f;
-  --sidebar-ring: #64b5f6;
+  --sidebar-accent: #1a2423;
+  --sidebar-accent-foreground: #62c9ba;
+  --sidebar-border: #222c2b;
+  --sidebar-ring: #62c9ba;
 
-  --chart-1: #64b5f6;
-  --chart-2: #3b82f6;
-  --chart-3: #4ade80;
-  --chart-4: #fbbf24;
-  --chart-5: #f87171;
+  --chart-1: #62c9ba;
+  --chart-2: #2ea192;
+  --chart-3: #6ee7b7;
+  --chart-4: #fcd34d;
+  --chart-5: #fca5a5;
 }
 
 @layer base {
@@ -238,7 +242,7 @@
   body {
     @apply bg-background text-foreground antialiased;
     font-size: 14px;
-    line-height: 1.55;
+    line-height: 1.5;
     caret-color: var(--ring);
     overflow-x: clip;
   }
@@ -253,12 +257,12 @@
   }
 
   ::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
+    width: 7px;
+    height: 7px;
   }
 
   ::-webkit-scrollbar-track {
-    background: var(--surface-subtle);
+    background: transparent;
   }
 
   ::-webkit-scrollbar-thumb {
@@ -301,7 +305,7 @@
 @keyframes clinical-view-enter {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(4px);
   }
   to {
     opacity: 1;
@@ -310,17 +314,13 @@
 }
 
 .clinical-view-enter {
-  animation: clinical-view-enter 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: clinical-view-enter 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+/* Reduced motion: disable movement and looping animations while keeping quick color/focus state feedback */
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
+  html {
+    scroll-behavior: auto;
   }
   .clinical-wave-bar {
     animation: none;
@@ -339,7 +339,7 @@
   body {
     background: #ffffff !important;
     background-image: none !important;
-    color: #102a43 !important;
+    color: #141f1e !important;
   }
 
   aside,
@@ -353,6 +353,8 @@
   main {
     padding: 0 !important;
     max-width: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
   }
 
   [class*="sticky"] {
@@ -362,9 +364,9 @@
 
   .print-slip-card {
     break-inside: avoid;
-    border: 1px solid #102a43 !important;
+    border: 1px solid #141f1e !important;
     background: #ffffff !important;
-    color: #102a43 !important;
+    color: #141f1e !important;
     box-shadow: none !important;
   }
 }

@@ -149,19 +149,20 @@ export function PatientRecordsView() {
         </div>
       )}
 
-      {/* Page Header */}
-      <div className="no-print flex flex-wrap items-end justify-between gap-3">
+      {/* Compact Page Header */}
+      <div className="no-print flex flex-wrap items-center justify-between gap-2.5">
         <div>
-          <h1 className="text-[22px] leading-tight font-bold tracking-tight text-balance text-primary">
+          <h1 className="text-[19px] leading-tight font-semibold tracking-tight text-balance text-foreground">
             Health records
           </h1>
-          <p className="mt-1 text-sm text-pretty text-muted-foreground">
+          <p className="text-xs text-pretty text-muted-foreground">
             Synced across all 3 Harmoni Care Batu Pahat&nbsp;clinics.
           </p>
         </div>
         <Button
+          size="sm"
           variant="outline"
-          className="min-h-11 sm:min-h-9"
+          className="min-h-10 sm:min-h-8.5"
           onClick={() => window.print()}
         >
           <PrinterIcon className="size-4 text-primary" />
@@ -174,7 +175,7 @@ export function PatientRecordsView() {
         <div
           role="region"
           aria-label="Recorded drug allergies"
-          className={`no-print flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-3 text-[13.5px] ${
+          className={`no-print flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-[13px] ${
             activePatient.allergies.length > 0
               ? "border-clinical-danger-border bg-clinical-danger-soft text-clinical-danger"
               : "border-clinical-emerald-border bg-clinical-emerald-soft text-clinical-emerald"
@@ -214,15 +215,15 @@ export function PatientRecordsView() {
         </div>
       )}
 
-      {/* Unified Split-Pane Record Sheet */}
-      <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-border bg-card shadow-xs lg:grid-cols-12 lg:divide-x lg:divide-divider print:grid-cols-1 print:divide-x-0">
+      {/* Viewport-Locked Split-Pane Record Sheet (Independent Pane Scroll on Desktop) */}
+      <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-border bg-card shadow-2xs lg:h-[calc(100dvh-11.25rem)] lg:grid-cols-12 lg:divide-x lg:divide-divider print:h-auto print:grid-cols-1 print:divide-x-0 print:overflow-visible">
         {/* Visit History */}
-        <section className="min-w-0 p-4 sm:p-6 lg:col-span-7 print:col-span-1">
-          <div className="border-b border-divider pb-3.5">
-            <h2 className="text-[15.5px] font-semibold text-foreground">
+        <section className="min-w-0 p-4 sm:p-5 lg:col-span-7 lg:overflow-y-auto print:col-span-1 print:overflow-visible">
+          <div className="border-b border-divider pb-2.5">
+            <h2 className="text-[15px] font-semibold text-foreground">
               Visit history
             </h2>
-            <p className="mt-0.5 text-[13px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               {records.length} recorded visits across Harmoni Care clinics.
             </p>
           </div>
@@ -381,12 +382,12 @@ export function PatientRecordsView() {
         </section>
 
         {/* Prescriptions */}
-        <section className="min-w-0 border-t border-divider bg-surface-subtle/50 p-4 sm:p-6 lg:col-span-5 lg:border-t-0 print:col-span-1 print:bg-white">
-          <div className="border-b border-divider pb-3.5">
-            <h2 className="text-[15.5px] font-semibold text-foreground">
+        <section className="min-w-0 border-t border-divider bg-surface-subtle/50 p-4 sm:p-5 lg:col-span-5 lg:overflow-y-auto lg:border-t-0 print:col-span-1 print:overflow-visible print:bg-white">
+          <div className="border-b border-divider pb-2.5">
+            <h2 className="text-[15px] font-semibold text-foreground">
               Prescriptions
             </h2>
-            <p className="mt-0.5 text-[13px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               Live status synced with Harmoni Care Pharmacy.
             </p>
           </div>

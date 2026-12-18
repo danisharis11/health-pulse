@@ -335,15 +335,15 @@ export function ClinicalTriagePanel({
           : "border-border"
       }`}
     >
-      {/* LEFT PANE: Compact Patient-Authentic Symptom Intake (Fits Above 1280x800 Fold — F6) */}
-      <section className="flex flex-col justify-between gap-4 p-5 sm:p-6 lg:col-span-7">
-        <div className="space-y-3.5">
+      {/* LEFT PANE: Compact Patient-Authentic Symptom Intake (Fits Above 1280x800 Fold) */}
+      <section className="flex flex-col justify-between gap-3 p-4 sm:p-5 lg:col-span-7">
+        <div className="space-y-2.5">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <h2 className="text-[15.5px] font-semibold tracking-[-0.015em] text-foreground">
+              <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-foreground">
                 What are you experiencing?
               </h2>
-              <p className="mt-0.5 text-[13.5px] text-pretty text-muted-foreground">
+              <p className="text-[13px] text-pretty text-muted-foreground">
                 Select any that apply, or describe your symptoms&nbsp;below.
               </p>
             </div>
@@ -371,12 +371,12 @@ export function ClinicalTriagePanel({
             </div>
           )}
 
-          {/* 3 Small Scannable Symptom Clusters (Single-Row Fit at 1280px, 44px Mobile Touch) */}
+          {/* 3 Compact Scannable Symptom Clusters */}
           <div
             className={
               patient.consent_triage_ai
-                ? "space-y-2.5"
-                : "space-y-2.5 opacity-75 transition-opacity"
+                ? "space-y-2"
+                : "space-y-2 opacity-75 transition-opacity"
             }
           >
             {symptomGroups.map((group) => (
@@ -438,7 +438,7 @@ export function ClinicalTriagePanel({
               aria-invalid={Boolean(formError)}
               aria-describedby={formError ? "triage-form-error" : undefined}
               rows={2}
-              className="min-h-[62px] bg-card py-2 text-[14px] leading-relaxed placeholder:text-muted-foreground"
+              className="min-h-[52px] bg-card py-1.5 text-[13.5px] leading-snug placeholder:text-muted-foreground"
               placeholder="e.g. Home BP 146/92 since Tuesday with mild headache, or fever for 2 days..."
             />
             {formError && (
@@ -457,11 +457,11 @@ export function ClinicalTriagePanel({
           </div>
 
           {/* Duration & Age */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             <div className="space-y-1">
               <label
                 htmlFor="duration-select"
-                className="block text-[13px] font-medium text-foreground"
+                className="block text-xs font-medium text-foreground"
               >
                 How long?
               </label>
@@ -469,7 +469,7 @@ export function ClinicalTriagePanel({
                 id="duration-select"
                 value={durationLabel}
                 onChange={(e) => setDurationLabel(e.target.value)}
-                className="h-11 w-full rounded-md border border-input bg-card px-3 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 sm:h-9.5"
+                className="h-10 w-full rounded-md border border-input bg-card px-2.5 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 sm:h-9"
               >
                 <option value="Less than 24 hours">Less than 24 hours</option>
                 <option value="1-2 days">1-2 days</option>
@@ -483,7 +483,7 @@ export function ClinicalTriagePanel({
             <div className="space-y-1">
               <label
                 htmlFor="age-select"
-                className="block text-[13px] font-medium text-foreground"
+                className="block text-xs font-medium text-foreground"
               >
                 Age group
               </label>
@@ -491,7 +491,7 @@ export function ClinicalTriagePanel({
                 id="age-select"
                 value={ageBand}
                 onChange={(e) => setAgeBand(e.target.value)}
-                className="h-11 w-full rounded-md border border-input bg-card px-3 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 sm:h-9.5"
+                className="h-10 w-full rounded-md border border-input bg-card px-2.5 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 sm:h-9"
               >
                 <option value="Under 12">Under 12</option>
                 <option value="12-24">12-24</option>
@@ -503,7 +503,7 @@ export function ClinicalTriagePanel({
           </div>
 
           {/* Quiet Inline PDPA Privacy Protection Preview */}
-          <div className="border-t border-divider pt-2.5">
+          <div className="border-t border-divider pt-2">
             <div className="flex items-center gap-1.5 text-xs font-medium text-clinical-emerald">
               <ShieldCheckIcon className="size-4 shrink-0" weight="fill" />
               <span>
@@ -513,7 +513,7 @@ export function ClinicalTriagePanel({
               </span>
             </div>
             {livePiiPreview.scrubbedCount > 0 && symptoms.trim() && (
-              <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
+              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
                 {renderHighlightedRedactions(livePiiPreview.sanitizedText)}
               </p>
             )}
@@ -521,7 +521,7 @@ export function ClinicalTriagePanel({
         </div>
 
         {/* Clean Action Row — Visible Above Fold on 1280x800 */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-divider pt-3">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-divider pt-2.5">
           <button
             type="button"
             onClick={onOpenPdpa}
@@ -553,10 +553,10 @@ export function ClinicalTriagePanel({
         </div>
       </section>
 
-      {/* RIGHT PANE: Care Recommendation (Dated, Source-Attributed, Stale-Dimmed on Edit — F5) */}
+      {/* RIGHT PANE: Care Recommendation */}
       <section
         ref={resultPaneRef}
-        className="flex scroll-mt-28 flex-col justify-between gap-4 border-t border-divider bg-surface-subtle/75 p-5 sm:p-6 lg:col-span-5 lg:border-t-0"
+        className="flex scroll-mt-24 flex-col justify-between gap-3 border-t border-divider bg-surface-subtle/75 p-4 sm:p-5 lg:col-span-5 lg:border-t-0"
       >
         {submitting ? (
           <div className="space-y-4 py-1" role="status" aria-live="polite">
