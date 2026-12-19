@@ -306,11 +306,11 @@ export function PatientRecordsView() {
         </button>
       </div>
 
-      {/* Balanced Split-Pane Record Sheet (Natural Fit, Caps Cleanly Within 1280x800 Viewport) */}
-      <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-border bg-card shadow-2xs lg:max-h-[calc(100dvh-13.75rem)] lg:grid-cols-12 lg:divide-x lg:divide-divider print:max-h-none print:grid-cols-1 print:divide-x-0 print:overflow-visible print:bg-white">
+      {/* Balanced Split-Pane Record Sheet (Inner Panes Cap Cleanly Within 1280x800 Viewport) */}
+      <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-border bg-card shadow-2xs lg:grid-cols-12 lg:divide-x lg:divide-divider print:grid-cols-1 print:divide-x-0 print:overflow-visible print:bg-white">
         {/* Visit History */}
         <section
-          className={`min-w-0 p-4 sm:p-5 lg:col-span-7 lg:block lg:overflow-y-auto print:col-span-1 print:block print:overflow-visible ${
+          className={`min-w-0 p-4 sm:p-5 lg:col-span-7 lg:block lg:max-h-[calc(100dvh-14.5rem)] lg:overflow-y-auto print:col-span-1 print:block print:max-h-none print:overflow-visible ${
             mobilePane === "visits" ? "block" : "hidden"
           }`}
         >
@@ -485,7 +485,7 @@ export function PatientRecordsView() {
 
         {/* Prescriptions */}
         <section
-          className={`min-w-0 border-t border-divider bg-surface-subtle/50 p-4 sm:p-5 lg:col-span-5 lg:block lg:overflow-y-auto lg:border-t-0 print:col-span-1 print:block print:overflow-visible print:bg-white ${
+          className={`min-w-0 border-t border-divider bg-surface-subtle/50 p-4 sm:p-5 lg:col-span-5 lg:block lg:max-h-[calc(100dvh-14.5rem)] lg:overflow-y-auto lg:border-t-0 print:col-span-1 print:block print:max-h-none print:overflow-visible print:bg-white ${
             mobilePane === "prescriptions" ? "block border-t-0" : "hidden"
           }`}
         >

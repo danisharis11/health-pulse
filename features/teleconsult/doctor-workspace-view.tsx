@@ -1259,8 +1259,8 @@ export function DoctorWorkspaceView() {
         ))}
       </div>
 
-      {/* 3. BALANCED SPLIT-PANE CLINICAL WORKSPACE (Natural Fit, Caps Cleanly Within 1280x800) */}
-      <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-border bg-card shadow-2xs xl:max-h-[calc(100dvh-14.5rem)] xl:grid-cols-12 xl:divide-x xl:divide-divider">
+      {/* 3. BALANCED SPLIT-PANE CLINICAL WORKSPACE (Inner Panes Cap Cleanly — Footer Never Clips) */}
+      <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-border bg-card shadow-2xs xl:grid-cols-12 xl:divide-x xl:divide-divider">
         {/* LEFT PANE (col-span-5): Consult & Triage | History & BP Trend */}
         <div
           className={`min-h-0 flex-col xl:col-span-5 xl:flex ${
@@ -1292,7 +1292,7 @@ export function DoctorWorkspaceView() {
             {/* LEFT TAB 1: Mode-Aware Calm Neutral Consultation Bar + Pre-Triage Note */}
             <TabsContent
               value="consult"
-              className="min-h-0 flex-1 space-y-3.5 overflow-y-auto p-4"
+              className="min-h-0 flex-1 space-y-3.5 overflow-y-auto p-4 xl:max-h-[calc(100dvh-17rem)]"
             >
               {selectedAppt.mode === "TELEMEDICINE" ? (
                 <div className="rounded-lg bg-surface-subtle p-3.5">
@@ -1552,19 +1552,20 @@ export function DoctorWorkspaceView() {
               )}
             </TabsContent>
 
-            {/* LEFT TAB 2: Cross-Branch EMR Digest + Full-Width BP Sparkline + Timeline */}
+            {/* LEFT TAB 2: Cross-Branch EMR Digest + Compact BP Trend + Clean Timeline */}
             <TabsContent
               value="emr"
-              className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4"
+              className="min-h-0 flex-1 space-y-3.5 overflow-y-auto p-4 xl:max-h-[calc(100dvh-17rem)]"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-[15px] font-semibold text-foreground">
-                  Cross-branch medical history
-                </h2>
+                <span className="text-[13px] font-medium text-muted-foreground tabular-nums">
+                  {pastRecords.length}{" "}
+                  {pastRecords.length === 1 ? "visit" : "visits"} across clinics
+                </span>
                 <Button
-                  size="sm"
-                  variant="outline"
-                  className="min-h-11 sm:min-h-8"
+                  size="xs"
+                  variant="ghost"
+                  className="min-h-11 text-primary hover:bg-accent/60 hover:text-primary sm:min-h-7.5"
                   disabled={loadingDigest || pastRecords.length === 0}
                   onClick={handleGenerateEmrDigest}
                 >
@@ -1573,7 +1574,7 @@ export function DoctorWorkspaceView() {
               </div>
 
               {loadingDigest && (
-                <div className="space-y-2 rounded-lg border border-accent-border bg-surface-subtle/75 p-3">
+                <div className="space-y-2 rounded-lg bg-surface-subtle/75 p-3">
                   <Skeleton className="h-4 w-44" />
                   <Skeleton className="h-4 w-full" />
                   <Skeleton className="h-4 w-5/6" />
@@ -1581,16 +1582,20 @@ export function DoctorWorkspaceView() {
               )}
 
               {!loadingDigest && emrDigest && (
-                <div className="space-y-2.5 rounded-lg border border-accent-border bg-accent/45 p-3">
+                <div className="space-y-2 rounded-lg bg-accent/45 p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-[13px] font-semibold text-foreground">
-                      Cross-branch clinical digest
+                      Clinical digest
                     </span>
-                    <span className="text-xs text-muted-foreground">
-                      De-identified summary
-                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setEmrDigest(null)}
+                      className="cursor-pointer rounded px-1.5 text-xs text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    >
+                      Hide
+                    </button>
                   </div>
-                  <p className="text-sm font-semibold text-foreground">
+                  <p className="text-[13.5px] font-medium text-foreground">
                     {emrDigest.data.headlineTrend}
                   </p>
                   <ul className="list-disc space-y-1 pl-4 text-[13px] leading-snug text-foreground/85">
@@ -1601,7 +1606,7 @@ export function DoctorWorkspaceView() {
                   {emrDigest.data.safetyWatchouts.map((warn, idx) => (
                     <p
                       key={idx}
-                      className="rounded-md border border-clinical-danger-border bg-clinical-danger-soft px-3 py-2 text-[13px] font-semibold text-clinical-danger"
+                      className="rounded-md bg-clinical-danger-soft px-2.5 py-1.5 text-[13px] font-medium text-clinical-danger"
                     >
                       Watchout: {warn}
                     </p>
@@ -1609,7 +1614,7 @@ export function DoctorWorkspaceView() {
                 </div>
               )}
 
-              {/* Longitudinal Cross-Branch BP Trend Sparkline */}
+              {/* Compact Borderless Blood Pressure Trend Strip */}
               {(() => {
                 const parseBp = (raw?: string) => {
                   const m = raw?.match(/(\d{2,3})\s*\/\s*(\d{2,3})/)
@@ -1643,15 +1648,15 @@ export function DoctorWorkspaceView() {
                   : historical
                 if (points.length < 2) return null
 
-                const minVal = 60
+                const minVal = 65
                 const maxVal = Math.max(
-                  170,
-                  ...points.map((p) => p.sys + 14)
+                  160,
+                  ...points.map((p) => p.sys + 12)
                 )
                 const w = 380
-                const h = 72
-                const padX = 48
-                const padY = 12
+                const h = 44
+                const padX = 46
+                const padY = 8
                 const mapX = (i: number) =>
                   padX + (i / Math.max(1, points.length - 1)) * (w - padX * 2)
                 const mapY = (v: number) => {
@@ -1676,31 +1681,29 @@ export function DoctorWorkspaceView() {
                 const ref140Y = mapY(140)
 
                 return (
-                  <div className="rounded-md border border-border bg-background p-3.5">
-                    <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                  <div className="rounded-lg bg-surface-subtle/75 px-3.5 py-2.5">
+                    <div className="mb-1 flex items-baseline justify-between gap-2">
                       <span className="text-[13px] font-semibold text-foreground">
-                        Blood pressure trend
+                        Blood pressure
                       </span>
-                      <div className="flex items-center gap-2.5 text-xs">
-                        <span className="text-muted-foreground">
-                          Solid: Sys · Dashed: Dia
+                      <span
+                        className={`text-[13px] font-semibold tabular-nums ${
+                          latest.sys >= 140
+                            ? "text-clinical-amber"
+                            : "text-foreground"
+                        }`}
+                      >
+                        {latest.sys}/{latest.dia}{" "}
+                        <span className="font-normal text-muted-foreground">
+                          mmHg
                         </span>
-                        <span
-                          className={`clinical-code font-semibold ${
-                            latest.sys >= 140
-                              ? "text-clinical-amber"
-                              : "text-primary"
-                          }`}
-                        >
-                          {latest.sys}/{latest.dia} mmHg
-                        </span>
-                      </div>
+                      </span>
                     </div>
                     <svg
-                      viewBox={`0 0 ${w} ${h + 36}`}
+                      viewBox={`0 0 ${w} ${h + 30}`}
                       role="img"
                       aria-label={`Longitudinal blood pressure trend ending at ${latest.sys}/${latest.dia} mmHg`}
-                      className="h-28 w-full"
+                      className="h-16 w-full"
                     >
                       <line
                         x1={padX}
@@ -1708,14 +1711,14 @@ export function DoctorWorkspaceView() {
                         x2={w - padX}
                         y2={ref140Y}
                         stroke="var(--clinical-amber)"
-                        strokeOpacity="0.5"
+                        strokeOpacity="0.45"
                         strokeDasharray="3 3"
                         strokeWidth="1"
                       />
                       <text
-                        x={w - padX + 5}
-                        y={ref140Y + 4}
-                        fontSize="11"
+                        x={w - padX + 6}
+                        y={ref140Y + 3.5}
+                        fontSize="10.5"
                         fill="var(--clinical-amber)"
                       >
                         140
@@ -1723,7 +1726,7 @@ export function DoctorWorkspaceView() {
                       <polyline
                         fill="none"
                         stroke="var(--muted-foreground)"
-                        strokeWidth="1.5"
+                        strokeWidth="1.4"
                         strokeDasharray="2 2"
                         points={diaPath}
                       />
@@ -1744,15 +1747,15 @@ export function DoctorWorkspaceView() {
                             <circle
                               cx={x}
                               cy={yDia}
-                              r="2.5"
+                              r="2.25"
                               fill="var(--card)"
                               stroke="var(--muted-foreground)"
-                              strokeWidth="1.5"
+                              strokeWidth="1.4"
                             />
                             <circle
                               cx={x}
                               cy={ySys}
-                              r="3.5"
+                              r="3.25"
                               fill={
                                 p.sys >= 140
                                   ? "var(--clinical-amber)"
@@ -1763,15 +1766,15 @@ export function DoctorWorkspaceView() {
                             />
                             <text
                               x={x}
-                              y={h + 14}
+                              y={h + 12}
                               textAnchor="middle"
-                              fontSize="11"
+                              fontSize="10.5"
                               fill="var(--muted-foreground)"
                             >
                               <tspan x={x} dy="0">
                                 {p.label}
                               </tspan>
-                              <tspan x={x} dy="13" fontSize="11">
+                              <tspan x={x} dy="12.5" fontSize="10.5" fontWeight="600" fill="var(--foreground)">
                                 {p.sys}/{p.dia}
                               </tspan>
                             </text>
@@ -1783,34 +1786,42 @@ export function DoctorWorkspaceView() {
                 )
               })()}
 
-              {/* Past Cross-Branch Visits */}
-              <div className="divide-y divide-divider">
-                {pastRecords.map((rec) => (
-                  <article
-                    key={rec.record_id}
-                    className="space-y-1 py-3 first:pt-0 last:pb-0"
-                  >
-                    <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-semibold text-foreground">
+              {/* Past Cross-Branch Visits (Uniform Single-Line Header + Quiet Muted Meta) */}
+              <div className="divide-y divide-divider border-t border-divider">
+                {pastRecords.map((rec) => {
+                  const branchCode =
+                    state.branches.find((b) => b.branch_id === rec.branch_id)
+                      ?.code ?? ""
+                  return (
+                    <article
+                      key={rec.record_id}
+                      className="space-y-1 py-3 last:pb-1"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="text-[13.5px] leading-snug font-semibold text-foreground">
                           {rec.diagnosis_title}
                         </span>
-                        <span className="clinical-code rounded bg-secondary px-1.5 py-0.5 text-xs font-medium text-foreground">
+                        <span className="clinical-code shrink-0 rounded bg-secondary px-1.5 py-0.5 text-xs font-medium text-muted-foreground">
                           {rec.icd10_code}
                         </span>
                       </div>
-                      <time className="clinical-code text-xs text-muted-foreground">
+                      <p
+                        title={`${rec.author_doctor_name} · ${getBranchName(rec.branch_id)}`}
+                        className="text-xs text-muted-foreground tabular-nums"
+                      >
                         {formatShortTimestamp(rec.created_at)}
-                      </time>
-                    </div>
-                    <p className="text-[13px] leading-5 text-muted-foreground">
-                      {rec.clinical_notes}
-                    </p>
-                    <p className="text-[13px] font-medium text-primary">
-                      {getBranchName(rec.branch_id)} · {rec.author_doctor_name}
-                    </p>
-                  </article>
-                ))}
+                        {rec.vitals?.bloodPressure
+                          ? ` · BP ${rec.vitals.bloodPressure.replace(/\s*mmHg$/i, "")}`
+                          : ""}
+                        {branchCode ? ` · ${branchCode}` : ""} ·{" "}
+                        {formatShortName(rec.author_doctor_name)}
+                      </p>
+                      <p className="pt-0.5 text-[13px] leading-relaxed text-foreground/85">
+                        {rec.clinical_notes}
+                      </p>
+                    </article>
+                  )
+                })}
               </div>
             </TabsContent>
           </Tabs>
@@ -1896,7 +1907,7 @@ export function DoctorWorkspaceView() {
             {/* RIGHT TAB 1: Vitals, ICD-10, Clinical Notes & Bilingual Summary */}
             <TabsContent
               value="notes"
-              className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3.5 sm:px-5"
+              className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3.5 sm:px-5 xl:max-h-[calc(100dvh-20.5rem)]"
             >
               {Object.keys(formErrors).length > 0 && (
                 <div
@@ -2324,7 +2335,7 @@ export function DoctorWorkspaceView() {
             {/* RIGHT TAB 2: E-Prescription Builder & Live Allergy Guard */}
             <TabsContent
               value="rx"
-              className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3.5 sm:px-5"
+              className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3.5 sm:px-5 xl:max-h-[calc(100dvh-20.5rem)]"
             >
               {/* Compact Diagnosis & Vitals Context Strip (Never Renders Blank Units) */}
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-divider pb-2 text-[13px] text-muted-foreground">
@@ -2378,11 +2389,61 @@ export function DoctorWorkspaceView() {
                 </Button>
               </div>
 
-              {/* Staged Medication List with Inline Editable Dose/Frequency/Duration/Qty */}
+              {/* Staged Medication List or 1-Click Dynamic Clinic Formulary Quick-Add */}
               {draftItems.length === 0 ? (
-                <div className="border-y border-divider py-5 text-center text-[13px] text-muted-foreground">
-                  No medications staged yet. Select a formulary item above or
-                  sign consultation notes without a prescription.
+                <div className="space-y-2.5 pt-1">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-xs font-medium text-muted-foreground">
+                      Quick-add from clinic formulary
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      Optional — or sign without Rx
+                    </span>
+                  </div>
+                  <div className="divide-y divide-divider border-y border-divider">
+                    {medicationFormulary.slice(0, 5).map((med) => {
+                      const conflict = patient
+                        ? checkAllergyConflict(
+                            med.name,
+                            med.genericClass,
+                            patient.allergies
+                          )
+                        : null
+                      return (
+                        <div
+                          key={med.name}
+                          className="flex items-center justify-between gap-3 py-2"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="truncate text-[13.5px] font-medium text-foreground">
+                                {med.name}
+                              </span>
+                              {conflict && (
+                                <span className="rounded bg-clinical-danger-soft px-1.5 py-0.5 text-xs font-medium text-clinical-danger">
+                                  Allergy: {conflict.allergen}
+                                </span>
+                              )}
+                            </div>
+                            <p className="truncate text-xs text-muted-foreground">
+                              {med.genericClass} · {med.defaultDosage} ·{" "}
+                              {med.defaultFrequency}
+                            </p>
+                          </div>
+                          <Button
+                            type="button"
+                            size="xs"
+                            variant={conflict ? "danger-outline" : "outline"}
+                            disabled={isCompletedAppt}
+                            className="min-h-10 shrink-0 sm:min-h-7.5"
+                            onClick={() => addDraftMedication(med)}
+                          >
+                            + Add
+                          </Button>
+                        </div>
+                      )
+                    })}
+                  </div>
                 </div>
               ) : (
                 <div

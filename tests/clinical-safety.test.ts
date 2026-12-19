@@ -125,6 +125,14 @@ test("checkAllergyConflict blocks Amoxicillin for Penicillin-allergic patients a
     allergies
   )
   assert.equal(safeDrug, null)
+
+  // Regression: "(Penicillin-Safe)" qualifier in genericClass must NEVER false-flag as Penicillin conflict
+  const safeMacrolide = checkAllergyConflict(
+    "Azithromycin 250mg Tablet",
+    "Macrolide Antibiotic (Penicillin-Safe)",
+    allergies
+  )
+  assert.equal(safeMacrolide, null)
 })
 
 test("formatRM and roundPercentagesTo100 maintain exact clinical telemetry invariants", () => {

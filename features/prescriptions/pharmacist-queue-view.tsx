@@ -510,8 +510,8 @@ export function PharmacistQueueView({
             </button>
           </div>
 
-          {/* 3. BALANCED SPLIT-PANE VERIFICATION + COUNSELING SHEET (Natural Fit, Caps Cleanly Within 1280x800) */}
-          <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-border bg-card shadow-2xs xl:max-h-[calc(100dvh-9rem)] xl:grid-cols-12 xl:divide-x xl:divide-divider print:max-h-none print:grid-cols-1 print:divide-x-0 print:overflow-visible print:bg-white">
+          {/* 3. BALANCED SPLIT-PANE VERIFICATION + COUNSELING SHEET (Inner Panes Cap Cleanly — Footers Never Clip) */}
+          <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-border bg-card shadow-2xs xl:grid-cols-12 xl:divide-x xl:divide-divider print:grid-cols-1 print:divide-x-0 print:overflow-visible print:bg-white">
             {/* LEFT (col-span-7): Verification Items + Hairline Safety Checklist + Pinned Confirm Footer */}
             <div
               className={`min-h-0 min-w-0 flex-col xl:col-span-7 xl:flex print:col-span-1 print:flex ${
@@ -546,7 +546,7 @@ export function PharmacistQueueView({
                 </Badge>
               </div>
 
-              <div className="min-h-0 flex-1 overflow-y-auto print:overflow-visible">
+              <div className="min-h-0 flex-1 overflow-y-auto xl:max-h-[calc(100dvh-16.5rem)] print:max-h-none print:overflow-visible">
               {/* Closed-Loop Doctor Allergy Override Visibility Alert */}
               {selectedRx.allergy_override_reason && (
                 <div
@@ -920,7 +920,7 @@ export function PharmacistQueueView({
 
               {selectedRx.status === "PENDING" ? (
                 /* Pinned Confirm & Hold Footer Aligned Level With Right Counseling Footer */
-                <div className="no-print mt-auto flex min-h-[57px] shrink-0 flex-wrap items-center justify-between gap-2.5 border-t border-divider bg-surface-subtle/80 px-4 py-2.5 sm:px-5">
+                <div className="no-print mt-auto flex min-h-[57px] shrink-0 flex-wrap items-center justify-between gap-2.5 border-t border-divider bg-surface-subtle/80 px-4 py-2.5 sm:h-[57px] sm:px-5">
                   <span className="text-[13px] text-muted-foreground">
                     {activeHold
                       ? "On hold — awaiting doctor clarification."
@@ -1103,7 +1103,7 @@ export function PharmacistQueueView({
                 )}
               </div>
 
-              <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5 print:overflow-visible">
+              <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5 xl:max-h-[calc(100dvh-16.5rem)] print:max-h-none print:overflow-visible">
                 {loadingGuide ? (
                   <div className="space-y-3">
                     <div className="space-y-1.5 rounded-md bg-background p-3">
@@ -1237,7 +1237,7 @@ export function PharmacistQueueView({
               </div>
 
               {selectedRx.status === "PENDING" && activeCounselingData && (
-                <div className="no-print mt-auto flex min-h-[57px] shrink-0 items-center justify-between gap-2 border-t border-divider bg-surface-subtle/80 px-4 py-2.5 text-xs text-muted-foreground sm:px-5">
+                <div className="no-print mt-auto flex min-h-[57px] shrink-0 items-center justify-between gap-2 border-t border-divider bg-surface-subtle/80 px-4 py-2.5 text-xs text-muted-foreground sm:h-[57px] sm:px-5">
                   <span>Prints in both EN &amp; BM</span>
                   <div className="flex items-center gap-3">
                     {counselingGuide && (

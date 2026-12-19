@@ -31,7 +31,13 @@ export function checkAllergyConflict(
   genericClass: string,
   allergies: Array<{ allergen: string; severity: string; reaction: string }>
 ): { allergen: string; severity: string; reaction: string } | null {
-  const medLower = `${medicationName} ${genericClass}`.toLowerCase()
+  // Strip explicit safe/exclusion qualifiers (e.g. "Penicillin-Safe", "Non-NSAID", "Sulfa-Free")
+  // so safe substitutes are never false-flagged as allergen matches.
+  const sanitizedClass = genericClass
+    .toLowerCase()
+    .replace(/\bnon[- ]?[a-z0-9-]+\b/g, " ")
+    .replace(/\b[a-z0-9-]+[- ]?(safe|free)\b/g, " ")
+  const medLower = `${medicationName.toLowerCase()} ${sanitizedClass}`
 
   for (const allergy of allergies) {
     const tokens = allergy.allergen
