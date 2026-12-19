@@ -415,13 +415,13 @@ export function ClinicalTriagePanel({
             {symptomGroups.map((group) => (
               <div key={group.key} className="space-y-1">
                 <p
-                  className={`text-xs font-medium ${
+                  className={`text-[13px] font-medium ${
                     group.urgent
                       ? "text-clinical-danger"
                       : "text-muted-foreground"
                   }`}
                 >
-                  {group.title}
+                  {group.title.replace(" (999)", " · Call 999")}
                 </p>
                 <div className="flex flex-wrap gap-1.5">
                   {group.chips.map((chip) => {
@@ -508,10 +508,10 @@ export function ClinicalTriagePanel({
               <button
                 type="button"
                 onClick={() => setAgeOverrideOpen((v) => !v)}
-                className="cursor-pointer rounded text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                className="cursor-pointer rounded text-[13px] font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               >
                 {ageOverrideOpen
-                  ? `Hide age (${ageBand})`
+                  ? `Hide age · ${ageBand}`
                   : `Age: ${ageBand} · Change`}
               </button>
             </div>
@@ -534,7 +534,7 @@ export function ClinicalTriagePanel({
                     type="button"
                     aria-pressed={active}
                     onClick={() => setDurationLabel(opt.value)}
-                    className={`min-h-11 cursor-pointer rounded-md border px-2.5 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:min-h-8 ${
+                    className={`min-h-11 cursor-pointer rounded-md border px-2.5 text-[13px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:min-h-8 ${
                       active
                         ? "border-primary bg-accent font-semibold text-accent-foreground"
                         : "border-border bg-surface-subtle text-muted-foreground hover:border-input hover:text-foreground"
@@ -571,7 +571,7 @@ export function ClinicalTriagePanel({
 
           {/* Quiet Inline PDPA Privacy Protection Preview */}
           <div className="border-t border-divider pt-2">
-            <div className="flex items-center gap-1.5 text-xs font-medium text-clinical-emerald">
+            <div className="flex items-center gap-1.5 text-[13px] font-medium text-clinical-emerald">
               <ShieldCheckIcon className="size-4 shrink-0" weight="fill" />
               <span>
                 {livePiiPreview.scrubbedCount > 0
@@ -824,9 +824,7 @@ export function ClinicalTriagePanel({
               {/* Clean Details Ledger */}
               <dl className="space-y-2 text-[13.5px]">
                 <div className="flex items-baseline justify-between gap-4">
-                  <dt className="text-muted-foreground">
-                    Recommended care team
-                  </dt>
+                  <dt className="shrink-0 text-muted-foreground">Care team</dt>
                   <dd className="text-right font-medium text-foreground">
                     {latestAssessment.recommended_specialty}
                   </dd>
@@ -843,8 +841,8 @@ export function ClinicalTriagePanel({
                 )}
                 <div className="flex items-baseline justify-between gap-4">
                   <dt className="text-muted-foreground">Cancellation</dt>
-                  <dd className="font-medium text-clinical-emerald">
-                    Free (RM 0.00 fee)
+                  <dd className="font-medium text-clinical-emerald tabular-nums">
+                    RM 0.00 · Free
                   </dd>
                 </div>
               </dl>
@@ -854,7 +852,7 @@ export function ClinicalTriagePanel({
                 <p className="text-sm leading-relaxed text-pretty text-foreground">
                   {latestAssessment.patient_guidance}
                 </p>
-                <p className="text-xs leading-relaxed text-pretty text-muted-foreground">
+                <p className="text-[13px] leading-relaxed text-pretty text-muted-foreground">
                   {latestAssessment.disclaimer.replace(
                     /(\S+)\s+(\S+)$/,
                     "$1\u00A0$2"
@@ -902,7 +900,7 @@ export function ClinicalTriagePanel({
                   type="button"
                   aria-expanded={detailsOpen}
                   onClick={() => setDetailsOpen((v) => !v)}
-                  className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded text-left text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:min-h-8"
+                  className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded text-left text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:min-h-8"
                 >
                   <span>
                     {detailsOpen

@@ -2,20 +2,13 @@
 
 import * as React from "react"
 import {
-  ArrowCounterClockwiseIcon,
-  ArrowDownIcon,
-  ArrowLeftIcon,
-  ArrowRightIcon,
   BuildingsIcon,
   CheckCircleIcon,
-  FileTextIcon,
   MicrophoneIcon,
   MicrophoneSlashIcon,
-  PlusIcon,
   ShieldCheckIcon,
   ShieldWarningIcon,
   TrashIcon,
-  TranslateIcon,
   VideoCameraIcon,
   VideoCameraSlashIcon,
 } from "@phosphor-icons/react"
@@ -185,13 +178,13 @@ function CallDurationTimer({ active }: { active: boolean }) {
   const ss = String(seconds % 60).padStart(2, "0")
   if (!active) {
     return (
-      <span className="clinical-code text-xs text-muted-foreground">
+      <span className="text-[13px] text-muted-foreground tabular-nums">
         {mm}:{ss} · {seconds === 0 ? "Ready to join" : "Paused"}
       </span>
     )
   }
   return (
-    <span className="clinical-code text-xs font-medium text-clinical-emerald">
+    <span className="text-[13px] font-medium text-clinical-emerald tabular-nums">
       {mm}:{ss} · Live
     </span>
   )
@@ -1070,7 +1063,7 @@ export function DoctorWorkspaceView() {
                     : "border-border bg-card hover:border-input"
                 }`}
               >
-                <span className="clinical-code text-xs font-medium text-primary">
+                <span className="text-[13px] font-medium text-primary tabular-nums">
                   {appt.scheduled_time}
                 </span>
                 <span className="text-[13.5px] font-medium whitespace-nowrap text-foreground">
@@ -1095,7 +1088,7 @@ export function DoctorWorkspaceView() {
             >
               {showPastQueue
                 ? "Hide completed"
-                : `Completed / cancelled (${pastQueue.length})`}
+                : `Completed · ${pastQueue.length}`}
             </button>
           )}
         </div>
@@ -1111,8 +1104,8 @@ export function DoctorWorkspaceView() {
         branchName={getBranchName(patient.primary_branch_id)}
       />
 
-      {/* 3. VIEWPORT-LOCKED SPLIT-PANE CLINICAL WORKSPACE (With Min-Height Floor for 720p Laptops) */}
-      <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-border bg-card shadow-2xs xl:h-[calc(100dvh-10.75rem)] xl:min-h-[540px] xl:grid-cols-12 xl:divide-x xl:divide-divider">
+      {/* 3. VIEWPORT-LOCKED SPLIT-PANE CLINICAL WORKSPACE (Zero Page Scroll on 1280x800) */}
+      <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-border bg-card shadow-2xs xl:h-[calc(100dvh-14.25rem)] xl:min-h-[480px] xl:grid-cols-12 xl:divide-x xl:divide-divider">
         {/* LEFT PANE (col-span-5): Consult & Triage | History & BP Trend */}
         <div className="flex min-h-0 flex-col xl:col-span-5">
           <Tabs
@@ -1231,7 +1224,7 @@ export function DoctorWorkspaceView() {
                             muted
                             className="size-full scale-x-[-1] object-cover"
                           />
-                          <span className="clinical-code absolute bottom-2 left-2 rounded bg-black/70 px-2 py-0.5 text-xs text-white">
+                          <span className="absolute bottom-2 left-2 rounded bg-black/70 px-2 py-0.5 text-xs text-white">
                             Clinician camera live · {patient.full_name}
                           </span>
                         </div>
@@ -1322,7 +1315,7 @@ export function DoctorWorkspaceView() {
                       <BuildingsIcon className="size-4 text-primary" />
                       <span>In-clinic consultation</span>
                     </div>
-                    <span className="clinical-code text-xs text-clinical-emerald">
+                    <span className="text-[13px] font-medium text-clinical-emerald tabular-nums">
                       Checked in · {selectedAppt.scheduled_time}
                     </span>
                   </div>
@@ -1359,7 +1352,6 @@ export function DoctorWorkspaceView() {
                       disabled={isCompletedAppt}
                       onClick={handleImportTriage}
                     >
-                      <ArrowDownIcon className="size-3.5" />
                       {linkedTriage.imported_to_emr ? "Imported" : "Import"}
                     </Button>
                   </div>
@@ -1389,16 +1381,12 @@ export function DoctorWorkspaceView() {
                   disabled={loadingDigest || pastRecords.length === 0}
                   onClick={handleGenerateEmrDigest}
                 >
-                  <FileTextIcon
-                    className="size-4 text-primary"
-                    weight="bold"
-                  />
                   {loadingDigest ? "Summarizing..." : "5-sec EMR digest"}
                 </Button>
               </div>
 
               {loadingDigest && (
-                <div className="space-y-2 rounded-md border border-border bg-accent p-3.5">
+                <div className="space-y-2 border-l-2 border-primary bg-surface-subtle/75 py-2.5 pr-3 pl-3.5">
                   <Skeleton className="h-4 w-44" />
                   <Skeleton className="h-4 w-full" />
                   <Skeleton className="h-4 w-5/6" />
@@ -1406,12 +1394,12 @@ export function DoctorWorkspaceView() {
               )}
 
               {!loadingDigest && emrDigest && (
-                <div className="space-y-2.5 rounded-md border border-border bg-accent/75 p-3.5">
+                <div className="space-y-2.5 border-l-2 border-primary bg-accent/55 py-2.5 pr-3 pl-3.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-[13px] font-semibold text-foreground">
                       Cross-branch clinical digest
                     </span>
-                    <span className="clinical-code text-xs text-muted-foreground">
+                    <span className="text-xs text-muted-foreground tabular-nums">
                       De-identified · {emrDigest.telemetry.latencyMs} ms
                     </span>
                   </div>
@@ -1672,8 +1660,9 @@ export function DoctorWorkspaceView() {
               </span>
               <div className="flex flex-wrap items-center gap-2">
                 {signedBanner.rxCode && (
-                  <span className="clinical-code rounded-md border border-clinical-emerald-border bg-card px-2.5 py-1 text-xs font-medium text-clinical-emerald">
-                    Transmitted · {signedBanner.rxCode}
+                  <span className="rounded-md border border-clinical-emerald-border bg-card px-2.5 py-1 text-xs font-medium text-clinical-emerald">
+                    Transmitted ·{" "}
+                    <span className="clinical-code">{signedBanner.rxCode}</span>
                   </span>
                 )}
                 {nextQueuedAppt && (
@@ -1685,7 +1674,6 @@ export function DoctorWorkspaceView() {
                     }
                   >
                     Next patient
-                    <ArrowRightIcon className="size-3.5" weight="bold" />
                   </Button>
                 )}
               </div>
@@ -1915,7 +1903,6 @@ export function DoctorWorkspaceView() {
                           toast.info("Restored your original clinical notes.")
                         }}
                       >
-                        <ArrowCounterClockwiseIcon className="size-3.5" />
                         Undo rewrite
                       </Button>
                     )}
@@ -1926,7 +1913,6 @@ export function DoctorWorkspaceView() {
                       disabled={loadingAmbientSoap || isCompletedAppt}
                       onClick={() => void handleStructureShorthand()}
                     >
-                      <FileTextIcon className="size-3.5 text-primary" />
                       {loadingAmbientSoap ? "Structuring..." : "Structure SOAP"}
                     </Button>
                   </div>
@@ -1944,7 +1930,7 @@ export function DoctorWorkspaceView() {
                   className="min-h-[64px] py-2 text-sm leading-5"
                 />
                 {ambientSoap && !isCompletedAppt && (
-                  <div className="space-y-2 rounded-lg border border-border bg-surface-subtle p-2.5 text-xs">
+                  <div className="space-y-2 border-l-2 border-primary bg-surface-subtle/75 py-2 pr-3 pl-3.5 text-[13px]">
                     <div className="flex flex-wrap items-center justify-between gap-1.5">
                       <span className="font-semibold text-foreground">
                         Suggested ICD-10 (click to apply)
@@ -2027,7 +2013,6 @@ export function DoctorWorkspaceView() {
                       disabled={loadingSummaryDraft || isCompletedAppt}
                       onClick={handleDraftBilingualSummary}
                     >
-                      <TranslateIcon className="size-4 text-primary" />
                       {loadingSummaryDraft ? "Drafting..." : "Draft EN/BM"}
                     </Button>
                   </div>
@@ -2053,14 +2038,14 @@ export function DoctorWorkspaceView() {
               className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3.5 sm:px-5"
             >
               {/* Compact Diagnosis & Vitals Context Strip (Never Renders Blank Units) */}
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-surface-subtle px-3 py-2 text-xs text-muted-foreground">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-divider pb-2 text-[13px] text-muted-foreground">
                 <span className="font-medium text-foreground">
-                  <span className="clinical-code mr-1.5 text-primary">
+                  <span className="clinical-code mr-1.5 text-xs text-primary">
                     {icd10Code}
                   </span>
                   {icd10Catalog.find((i) => i.code === icd10Code)?.title}
                 </span>
-                <span className="clinical-code">{formattedVitalsSummary}</span>
+                <span className="tabular-nums">{formattedVitalsSummary}</span>
               </div>
 
               {patient.allergies.length > 0 ? (
@@ -2112,21 +2097,20 @@ export function DoctorWorkspaceView() {
                     if (med) addDraftMedication(med)
                   }}
                 >
-                  <PlusIcon className="size-4" />
                   Add
                 </Button>
               </div>
 
               {/* Staged Medication List with Inline Editable Dose/Frequency/Duration/Qty */}
               {draftItems.length === 0 ? (
-                <div className="rounded-md border border-border bg-background px-4 py-5 text-center text-[13px] text-muted-foreground">
+                <div className="border-y border-divider py-5 text-center text-[13px] text-muted-foreground">
                   No medications staged yet. Select a formulary item above or
                   sign consultation notes without a prescription.
                 </div>
               ) : (
                 <div
                   data-testid="staged-rx-list"
-                  className="divide-y divide-divider rounded-md border border-border bg-surface-subtle px-3.5"
+                  className="divide-y divide-divider border-y border-divider"
                 >
                   {draftItems.map((item) => {
                     const rowConflict = patient
@@ -2220,7 +2204,7 @@ export function DoctorWorkspaceView() {
                                 ),
                               })
                             }
-                            className="clinical-code h-10 bg-card text-xs sm:h-8"
+                            className="h-10 bg-card text-xs tabular-nums sm:h-8"
                           />
                         </label>
                         <label className="space-y-0.5 text-xs text-muted-foreground">
@@ -2240,7 +2224,7 @@ export function DoctorWorkspaceView() {
                                 ),
                               })
                             }
-                            className="clinical-code h-10 bg-card text-xs sm:h-8"
+                            className="h-10 bg-card text-xs tabular-nums sm:h-8"
                           />
                         </label>
                       </div>
@@ -2251,7 +2235,7 @@ export function DoctorWorkspaceView() {
               )}
 
               {draftItems.length > 0 && !isCompletedAppt && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-divider bg-background px-3 py-2 text-xs text-muted-foreground">
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[13px] text-muted-foreground">
                   <span>
                     Include these {draftItems.length} medication(s) in the
                     patient&apos;s EN/BM visit summary?
@@ -2263,7 +2247,6 @@ export function DoctorWorkspaceView() {
                     disabled={loadingSummaryDraft}
                     onClick={handleDraftBilingualSummary}
                   >
-                    <TranslateIcon className="size-3.5 text-primary" />
                     {loadingSummaryDraft ? "Drafting..." : "Update EN/BM"}
                   </Button>
                 </div>
@@ -2289,7 +2272,6 @@ export function DoctorWorkspaceView() {
                       }
                     >
                       Next patient
-                      <ArrowRightIcon className="size-3.5" />
                     </Button>
                   )}
                 </div>
@@ -2323,7 +2305,6 @@ export function DoctorWorkspaceView() {
                         · {draftItems.length}
                       </span>
                     )}
-                    <ArrowRightIcon className="size-4" />
                   </Button>
                 </div>
               </>
@@ -2335,7 +2316,6 @@ export function DoctorWorkspaceView() {
                   className="min-h-10 sm:min-h-8.5"
                   onClick={() => setRightTab("notes")}
                 >
-                  <ArrowLeftIcon className="size-3.5" />
                   Back to notes
                 </Button>
                 <Button
@@ -2369,22 +2349,22 @@ export function DoctorWorkspaceView() {
             </AlertDialogDescription>
           </AlertDialogHeader>
 
-          <div className="max-h-[50dvh] space-y-2 overflow-y-auto rounded-lg border border-border bg-surface-subtle p-3 text-xs text-foreground">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <div className="max-h-[50dvh] divide-y divide-divider overflow-y-auto border-y border-divider py-1 text-[13px] text-foreground">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 py-2">
               <span className="text-muted-foreground">Diagnosis</span>
               <span className="font-medium">
-                <span className="clinical-code mr-1 text-primary">
+                <span className="clinical-code mr-1 text-xs text-primary">
                   {icd10Code}
                 </span>
                 {icd10Catalog.find((i) => i.code === icd10Code)?.title}
               </span>
             </div>
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 py-2">
               <span className="text-muted-foreground">Vitals</span>
-              <span className="clinical-code">{formattedVitalsSummary}</span>
+              <span className="tabular-nums">{formattedVitalsSummary}</span>
             </div>
             {draftItems.length > 0 && (
-              <div className="border-t border-divider pt-2">
+              <div className="py-2">
                 <p className="flex items-center justify-between font-medium text-muted-foreground">
                   <span>Prescription items</span>
                   <span className="tabular-nums">{draftItems.length}</span>
@@ -2392,15 +2372,15 @@ export function DoctorWorkspaceView() {
                 <ul className="mt-1 space-y-0.5">
                   {draftItems.map((item) => (
                     <li key={item.id} className="text-foreground">
-                      {item.medicationName} · {item.dosage} · {item.frequency} (
-                      {item.quantity} qty)
+                      {item.medicationName} · {item.dosage} · {item.frequency} ·{" "}
+                      <span className="tabular-nums">{item.quantity} qty</span>
                     </li>
                   ))}
                 </ul>
               </div>
             )}
             {activeAllergyConflicts.length > 0 && recordedOverrideReason && (
-              <div className="rounded-md border border-clinical-danger-border bg-clinical-danger-soft px-2.5 py-2 text-clinical-danger">
+              <div className="border-l-2 border-destructive bg-clinical-danger-soft/80 py-2 pr-2.5 pl-3 text-clinical-danger">
                 <strong>Audited allergy override logged:</strong>{" "}
                 {recordedOverrideReason}
               </div>
@@ -2436,9 +2416,9 @@ export function DoctorWorkspaceView() {
           </DialogHeader>
 
           {summaryDraft && (
-            <div className="max-h-[56dvh] space-y-3.5 overflow-y-auto pr-1">
-              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-                <div className="space-y-1.5 rounded-lg border border-border bg-background p-3.5">
+            <div className="max-h-[56dvh] divide-y divide-divider overflow-y-auto border-y border-divider pr-1">
+              <div className="grid grid-cols-1 gap-4 py-3.5 sm:grid-cols-2 sm:divide-x sm:divide-divider">
+                <div className="space-y-1">
                   <p className="text-[13px] font-semibold text-foreground">
                     English patient summary
                   </p>
@@ -2446,8 +2426,8 @@ export function DoctorWorkspaceView() {
                     {summaryDraft.data.summaryEn}
                   </p>
                 </div>
-                <div className="space-y-1.5 rounded-lg border border-border bg-accent p-3.5">
-                  <p className="text-[13px] font-semibold text-foreground">
+                <div className="space-y-1 sm:pl-4">
+                  <p className="text-[13px] font-semibold text-primary">
                     Ringkasan Bahasa Melayu
                   </p>
                   <p className="text-sm leading-relaxed text-foreground/85">
@@ -2456,7 +2436,7 @@ export function DoctorWorkspaceView() {
                 </div>
               </div>
 
-              <div className="space-y-1.5 rounded-lg border border-border bg-surface-subtle p-3.5 text-[13px] leading-relaxed text-muted-foreground">
+              <div className="space-y-1.5 py-3.5 text-[13px] leading-relaxed text-muted-foreground">
                 <p className="font-semibold text-foreground">
                   Structured SOAP note draft
                 </p>

@@ -179,7 +179,7 @@ export function SecureMessagingView({
           <h1 className="text-[19px] leading-tight font-semibold tracking-tight text-foreground">
             Messages
           </h1>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-[13px] text-muted-foreground">
             Care thread with {otherName}.
           </p>
         </div>
@@ -214,7 +214,7 @@ export function SecureMessagingView({
                   >
                     <span>{formatShortName(doc.full_name)}</span>
                     {unreadCount > 0 && (
-                      <span className="clinical-code rounded-full bg-brand-blue px-1.5 py-0.5 text-xs leading-none font-semibold text-white">
+                      <span className="rounded-full bg-brand-blue px-1.5 py-0.5 text-xs leading-none font-semibold text-white tabular-nums">
                         {unreadCount}
                       </span>
                     )}
@@ -253,7 +253,7 @@ export function SecureMessagingView({
                   >
                     <span>{formatShortName(pt.full_name)}</span>
                     {unreadCount > 0 && (
-                      <span className="clinical-code rounded-full bg-brand-blue px-1.5 py-0.5 text-xs leading-none font-semibold text-white">
+                      <span className="rounded-full bg-brand-blue px-1.5 py-0.5 text-xs leading-none font-semibold text-white tabular-nums">
                         {unreadCount}
                       </span>
                     )}
@@ -281,12 +281,16 @@ export function SecureMessagingView({
               <p className="truncate text-sm font-semibold text-foreground">
                 {otherName}
               </p>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-[13px] text-muted-foreground">
                 {perspective === "PATIENT" ? (
                   doctor?.specialty
                 ) : (
-                  <span className="clinical-code text-xs">
-                    {patient?.mrn} · {patient?.age}y {patient?.gender}
+                  <span>
+                    <span className="clinical-code text-xs">{patient?.mrn}</span>{" "}
+                    ·{" "}
+                    <span className="tabular-nums">
+                      {patient?.age}y {patient?.gender}
+                    </span>
                   </span>
                 )}
               </p>
@@ -401,7 +405,7 @@ export function SecureMessagingView({
           )}
 
           <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-            <span className="shrink-0 text-xs font-medium text-muted-foreground">
+            <span className="shrink-0 text-[13px] font-medium text-muted-foreground">
               Quick replies:
             </span>
             {quickReplies.map((preset) => (
@@ -413,7 +417,7 @@ export function SecureMessagingView({
                     prev.trim() ? `${prev.trim()} ${preset.text}` : preset.text
                   )
                 }
-                className="min-h-10 shrink-0 cursor-pointer rounded-full border border-border bg-surface-subtle px-3 py-1 text-left text-xs font-medium whitespace-nowrap text-foreground transition-colors hover:border-primary hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:min-h-8"
+                className="min-h-10 shrink-0 cursor-pointer rounded-full border border-border bg-surface-subtle px-3 py-1 text-left text-[13px] font-medium whitespace-nowrap text-foreground transition-colors hover:border-primary hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:min-h-8"
               >
                 {preset.label}
               </button>
@@ -453,7 +457,7 @@ export function SecureMessagingView({
           </form>
 
           {perspective === "PATIENT" ? (
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-xs text-muted-foreground">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-[13px] text-muted-foreground">
               <span>
                 For routine follow-up questions only. For chest pain, breathing
                 difficulty, or urgent emergencies, call emergency services

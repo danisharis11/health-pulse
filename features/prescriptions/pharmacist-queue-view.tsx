@@ -2,15 +2,12 @@
 
 import * as React from "react"
 import {
-  ArrowRightIcon,
   CheckCircleIcon,
   CopyIcon,
   PauseCircleIcon,
   PhoneCallIcon,
   PrinterIcon,
-  ShieldCheckIcon,
   ShieldWarningIcon,
-  TranslateIcon,
 } from "@phosphor-icons/react"
 import { toast } from "sonner"
 
@@ -435,8 +432,9 @@ export function PharmacistQueueView() {
                 {getBranchName(selectedRx.branch_id)}
               </p>
             </div>
-            <p className="clinical-code text-xs font-semibold text-foreground">
-              {selectedRx.rx_code} · PDPA protected
+            <p className="text-xs font-semibold text-foreground">
+              <span className="clinical-code">{selectedRx.rx_code}</span> · PDPA
+              protected
             </p>
           </div>
 
@@ -446,8 +444,8 @@ export function PharmacistQueueView() {
             branchName={getBranchName(selectedRx.branch_id)}
           />
 
-          {/* 3. VIEWPORT-LOCKED SPLIT-PANE VERIFICATION + COUNSELING SHEET (Min-Height Floor for 720p Laptops) */}
-          <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-border bg-card shadow-2xs xl:h-[calc(100dvh-10.5rem)] xl:min-h-[540px] xl:grid-cols-12 xl:divide-x xl:divide-divider print:h-auto print:min-h-0 print:grid-cols-1 print:divide-x-0 print:overflow-visible">
+          {/* 3. VIEWPORT-LOCKED SPLIT-PANE VERIFICATION + COUNSELING SHEET (Zero Page Scroll on 1280x800) */}
+          <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-border bg-card shadow-2xs xl:h-[calc(100dvh-11.75rem)] xl:min-h-[490px] xl:grid-cols-12 xl:divide-x xl:divide-divider print:h-auto print:min-h-0 print:grid-cols-1 print:divide-x-0 print:overflow-visible">
             {/* LEFT (col-span-7): Verification Items + Hairline Safety Checklist + Pinned Confirm Footer */}
             <div className="flex min-h-0 min-w-0 flex-col xl:col-span-7 print:col-span-1">
               <div className="flex shrink-0 items-start justify-between gap-3 border-b border-divider px-4 py-2.5 sm:px-5">
@@ -525,7 +523,7 @@ export function PharmacistQueueView() {
                           Prescriber desk ({prescriberBranch.name}):{" "}
                           <a
                             href={`tel:${prescriberBranch.phone.replace(/[^0-9+]/g, "")}`}
-                            className="clinical-code rounded font-medium text-primary underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            className="rounded font-medium text-primary tabular-nums underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                           >
                             {prescriberBranch.phone}
                           </a>
@@ -585,7 +583,7 @@ export function PharmacistQueueView() {
                           )}
                         </p>
                       </div>
-                      <span className="clinical-code shrink-0 rounded-md bg-accent px-2 py-1 text-xs font-semibold text-accent-foreground">
+                      <span className="shrink-0 rounded-md bg-accent px-2 py-1 text-xs font-semibold text-accent-foreground tabular-nums">
                         Qty {item.quantity}
                       </span>
                     </div>
@@ -669,7 +667,7 @@ export function PharmacistQueueView() {
                         <TableCell className="px-2.5 py-2 whitespace-nowrap">
                           {item.duration_days} days
                         </TableCell>
-                        <TableCell className="clinical-code px-2.5 py-2 font-semibold text-primary">
+                        <TableCell className="px-2.5 py-2 font-semibold text-primary tabular-nums">
                           {item.quantity}
                         </TableCell>
                       </TableRow>
@@ -685,11 +683,10 @@ export function PharmacistQueueView() {
                   <div className="no-print space-y-2 border-t border-divider px-4 py-2.5 sm:px-5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
-                        <span className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold whitespace-nowrap text-foreground">
-                          <ShieldCheckIcon className="size-4 shrink-0 text-primary" />
+                        <span className="text-[13.5px] font-semibold whitespace-nowrap text-foreground">
                           Safety verification
                         </span>
-                        <span className="clinical-code text-xs whitespace-nowrap text-muted-foreground">
+                        <span className="text-[13px] whitespace-nowrap text-muted-foreground tabular-nums">
                           {completedChecksCount}/3 verified
                         </span>
                       </div>
@@ -701,7 +698,6 @@ export function PharmacistQueueView() {
                         onClick={() => void handleRunInteractionCheck()}
                         className="min-h-10 shrink-0 whitespace-nowrap sm:min-h-8"
                       >
-                        <ShieldCheckIcon className="size-3.5 text-primary" />
                         {loadingInteraction
                           ? "Checking..."
                           : "Interaction check"}
@@ -710,12 +706,12 @@ export function PharmacistQueueView() {
 
                     {interactionCheck && (
                       <div
-                        className={`space-y-2 rounded-lg border p-3 text-xs ${
+                        className={`space-y-2 border-l-2 py-2.5 pr-3 pl-3.5 text-[13px] ${
                           interactionCheck.overallRisk === "ALERT"
-                            ? "border-clinical-danger-border bg-clinical-danger-soft text-foreground"
+                            ? "border-destructive bg-clinical-danger-soft/75 text-foreground"
                             : interactionCheck.overallRisk === "CAUTION"
-                              ? "border-clinical-amber-border bg-clinical-amber-soft text-foreground"
-                              : "border-clinical-emerald-border bg-clinical-emerald-soft text-foreground"
+                              ? "border-clinical-amber bg-clinical-amber-soft/75 text-foreground"
+                              : "border-clinical-emerald bg-clinical-emerald-soft/75 text-foreground"
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
@@ -743,11 +739,11 @@ export function PharmacistQueueView() {
                             <li key={f}>{f}</li>
                           ))}
                         </ul>
-                        <div className="divide-y divide-divider rounded-md border border-border bg-card">
+                        <div className="divide-y divide-divider border-t border-divider pt-1">
                           {interactionCheck.interactionAndTiming.map((row) => (
                             <div
                               key={row.medication}
-                              className="flex flex-col gap-0.5 px-2.5 py-1.5 sm:flex-row sm:items-baseline sm:justify-between"
+                              className="flex flex-col gap-0.5 py-1.5 sm:flex-row sm:items-baseline sm:justify-between"
                             >
                               <span className="font-medium text-foreground">
                                 {row.medication}
@@ -854,7 +850,6 @@ export function PharmacistQueueView() {
                         setHoldDialogOpen(true)
                       }}
                     >
-                      <PauseCircleIcon className="size-4" />
                       {activeHold ? "Edit hold" : "Hold & clarify"}
                     </Button>
                     <Button
@@ -919,7 +914,6 @@ export function PharmacistQueueView() {
                           }}
                         >
                           Next pending Rx
-                          <ArrowRightIcon className="size-3.5" />
                         </Button>
                       )}
                     </div>
@@ -931,18 +925,15 @@ export function PharmacistQueueView() {
             {/* RIGHT (col-span-5): Scrollable Bilingual Counseling Pane */}
             <div className="print-slip-card flex min-h-0 min-w-0 flex-col border-t border-divider bg-surface-subtle/50 xl:col-span-5 xl:overflow-y-auto xl:border-t-0 print:col-span-1 print:overflow-visible print:bg-white">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-divider px-4 py-3 sm:px-5">
-                <div className="flex items-center gap-2">
-                  <TranslateIcon className="size-4.5 text-primary" />
-                  <div>
-                    <h2 className="text-[15.5px] font-semibold text-foreground">
-                      Counseling slip (BM / EN)
-                    </h2>
-                    <p className="text-xs text-muted-foreground">
-                      {counselingGuide
-                        ? `Refined bilingual slip (${counselingGuide.telemetry.latencyMs} ms)`
-                        : "Ready-to-handover bilingual draft"}
-                    </p>
-                  </div>
+                <div>
+                  <h2 className="text-[15.5px] font-semibold text-foreground">
+                    Counseling slip (BM / EN)
+                  </h2>
+                  <p className="text-[13px] text-muted-foreground">
+                    {counselingGuide
+                      ? `Refined bilingual slip · ${counselingGuide.telemetry.latencyMs} ms`
+                      : "Ready-to-handover bilingual draft"}
+                  </p>
                 </div>
 
                 {activeCounselingData && (
@@ -954,7 +945,6 @@ export function PharmacistQueueView() {
                       disabled={loadingGuide}
                       onClick={handleGenerateCounselingGuide}
                     >
-                      <TranslateIcon className="size-3.5 text-primary" />
                       {loadingGuide ? "Refining..." : "Refine slip"}
                     </Button>
                     <Button
@@ -1148,13 +1138,13 @@ export function PharmacistQueueView() {
             </div>
 
             {prescriberBranch && (
-              <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-surface-subtle px-3 py-2 text-xs">
+              <div className="flex items-center justify-between gap-2 border-t border-divider pt-2.5 text-[13px]">
                 <span className="truncate text-muted-foreground">
                   {prescriberBranch.name}
                 </span>
                 <a
                   href={`tel:${prescriberBranch.phone.replace(/[^0-9+]/g, "")}`}
-                  className="clinical-code inline-flex shrink-0 items-center gap-1 rounded font-semibold text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  className="inline-flex shrink-0 items-center gap-1 rounded font-semibold text-primary tabular-nums hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                 >
                   <PhoneCallIcon className="size-3.5" weight="fill" />
                   {prescriberBranch.phone}

@@ -14,7 +14,6 @@ import {
   VideoCameraSlashIcon,
   WarningCircleIcon,
   WarningOctagonIcon,
-  XCircleIcon,
 } from "@phosphor-icons/react"
 import { toast } from "sonner"
 
@@ -293,25 +292,25 @@ export function PatientAppointmentsView() {
       onValueChange={(v) => setApptViewTab(v as "book" | "visits")}
       className="gap-3.5"
     >
-      {/* Compact Single-Row Header + Accessible Base UI Tabs */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
+      {/* Compact Single-Row Header + Editorial Line Tabs */}
+      <div className="flex flex-wrap items-end justify-between gap-2.5 border-b border-divider pb-2">
         <div>
           <h1 className="text-[19px] leading-tight font-semibold tracking-tight text-foreground">
             Appointments
           </h1>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-[13px] text-muted-foreground">
             Upfront RM fees · RM 0.00 platform fee · Free 1-click cancellation
           </p>
         </div>
 
-        <TabsList className="h-11 sm:h-9">
-          <TabsTrigger value="book" className="gap-1.5 px-3 text-xs">
+        <TabsList variant="line" className="h-10 gap-5 sm:h-9">
+          <TabsTrigger value="book" className="gap-1.5 px-1 text-[13.5px]">
             <span>Book a doctor</span>
             <span className="text-xs font-medium text-muted-foreground tabular-nums">
               {filteredDoctors.length}
             </span>
           </TabsTrigger>
-          <TabsTrigger value="visits" className="gap-1.5 px-3 text-xs">
+          <TabsTrigger value="visits" className="gap-1.5 px-1 text-[13.5px]">
             <span>My visits</span>
             <span className="rounded-full bg-accent px-1.5 py-0.5 text-xs font-semibold text-accent-foreground tabular-nums">
               {activeAppointments.length}
@@ -364,13 +363,13 @@ export function PatientAppointmentsView() {
       {/* Compact 1-Line Next Visit Strip on Book Tab (Keeps 1-Click Cancel Immediately Visible) */}
       {apptViewTab === "book" && nextUpcoming && (
         <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-border bg-card px-3.5 py-2.5 shadow-2xs">
-          <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-xs">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px]">
             <Badge variant="verified">Next visit</Badge>
             <span className="font-semibold text-foreground">
               {getDoctorName(nextUpcoming.doctor_id)}
             </span>
-            <span className="clinical-code text-muted-foreground">
-              {getDateMeta(nextUpcoming.scheduled_date).shortLabel} ·{" "}
+            <span className="text-muted-foreground tabular-nums">
+              {getDateMeta(nextUpcoming.scheduled_date).fullLabel} ·{" "}
               {nextUpcoming.scheduled_time}
             </span>
             <span className="hidden text-muted-foreground sm:inline">
@@ -444,14 +443,14 @@ export function PatientAppointmentsView() {
                   >
                     <div className="min-w-0 space-y-0.5">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="clinical-code text-xs font-semibold text-foreground">
+                        <span className="text-[13px] font-semibold text-foreground tabular-nums">
                           {getDateMeta(appt.scheduled_date).fullLabel} ·{" "}
                           {appt.scheduled_time}
                         </span>
                         <span className="text-border" aria-hidden="true">
                           ·
                         </span>
-                        <span className="text-xs font-medium text-muted-foreground">
+                        <span className="text-[13px] font-medium text-muted-foreground">
                           {appt.mode === "TELEMEDICINE"
                             ? "Telemedicine video"
                             : "In-clinic visit"}
@@ -462,14 +461,14 @@ export function PatientAppointmentsView() {
                         <span className="font-semibold text-foreground">
                           {getDoctorName(appt.doctor_id)}
                         </span>
-                        <span className="text-xs text-muted-foreground">
+                        <span className="text-[13px] text-muted-foreground">
                           {getBranchName(appt.branch_id)}
                         </span>
-                        <span className="clinical-code text-xs font-semibold text-foreground">
+                        <span className="clinical-code text-[13px] font-semibold text-foreground">
                           {formatRM(appt.fee_rm)}
                         </span>
                       </div>
-                      <p className="text-xs text-muted-foreground">
+                      <p className="text-[13px] text-muted-foreground">
                         {appt.reason}
                       </p>
                     </div>
@@ -497,7 +496,6 @@ export function PatientAppointmentsView() {
                         className="min-h-10 sm:min-h-8.5"
                         onClick={() => setCancelTarget(appt)}
                       >
-                        <XCircleIcon className="size-4" />
                         Cancel visit
                       </Button>
                     </div>
@@ -512,7 +510,7 @@ export function PatientAppointmentsView() {
                   type="button"
                   aria-expanded={pastOpen}
                   onClick={() => setPastOpen((v) => !v)}
-                  className="flex min-h-10 w-full cursor-pointer items-center justify-between px-4 py-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
+                  className="flex min-h-10 w-full cursor-pointer items-center justify-between px-4 py-2 text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
                 >
                   <span className="flex items-center gap-1.5">
                     <span>Past &amp; cancelled visits</span>
@@ -574,9 +572,9 @@ export function PatientAppointmentsView() {
               aria-label="Select appointment date"
               className="flex items-center gap-1.5 overflow-x-auto pr-6 sm:pr-0"
             >
-              <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-muted-foreground">
-                <CalendarBlankIcon className="size-3.5" />
-                Date:
+              <span className="inline-flex shrink-0 items-center text-muted-foreground">
+                <CalendarBlankIcon className="size-3.5" aria-hidden="true" />
+                <span className="sr-only">Date</span>
               </span>
               {bookingDates.map((d) => {
                 const active = selectedDate === d.iso
@@ -589,7 +587,7 @@ export function PatientAppointmentsView() {
                       setSelectedDate(d.iso)
                       setSlotConflict(null)
                     }}
-                    className={`min-h-11 shrink-0 cursor-pointer rounded-full border px-3 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:min-h-8 ${
+                    className={`min-h-11 shrink-0 cursor-pointer rounded-full border px-2.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:min-h-8 ${
                       active
                         ? "border-primary/45 bg-accent font-semibold text-accent-foreground"
                         : "border-border bg-surface-subtle text-muted-foreground hover:border-input hover:text-foreground"
@@ -626,7 +624,7 @@ export function PatientAppointmentsView() {
                     type="button"
                     aria-pressed={active}
                     onClick={() => setModeFilter(opt.value)}
-                    className={`min-h-10 flex-1 cursor-pointer rounded-md border px-2.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-7.5 sm:flex-none ${
+                    className={`min-h-10 flex-1 cursor-pointer rounded-md border px-2.5 text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-7.5 sm:flex-none ${
                       active
                         ? "border-surface-elevated-border bg-surface-elevated font-semibold text-foreground shadow-2xs"
                         : "border-transparent text-muted-foreground hover:text-foreground"
@@ -643,7 +641,7 @@ export function PatientAppointmentsView() {
               value={branchFilter}
               onChange={(e) => setBranchFilter(e.target.value)}
               wrapperClassName="w-full sm:w-auto"
-              className="h-11 bg-background text-xs font-medium sm:h-8.5"
+              className="h-11 bg-background text-[13px] font-medium sm:h-8.5"
             >
               <option value="ALL">
                 All {state.branches.length} Batu Pahat branches
@@ -659,7 +657,7 @@ export function PatientAppointmentsView() {
 
         {/* Contextual Triage Specialty Filter Banner */}
         {recommendedSpecialtyFilter && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface-subtle px-3.5 py-2 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-l-2 border-primary bg-surface-subtle/80 py-2 pr-3 pl-3.5 text-[13px]">
             <span className="text-foreground">
               Filtered from your symptom check:{" "}
               <strong className="font-semibold text-primary">
@@ -773,40 +771,40 @@ export function PatientAppointmentsView() {
                           {formatRM(doc.consult_fee_rm)}
                         </span>
                       </div>
-                      <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-1.5 text-[13px]">
                         <span className="font-medium text-primary">
                           {doc.specialty}
                         </span>
-                        <span className="text-muted-foreground">
+                        <span className="text-xs text-muted-foreground">
                           {getDoctorLanguagesLabel(doc)}
                         </span>
                       </div>
-                      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 pt-0.5 text-xs text-muted-foreground">
+                      <div className="flex items-center justify-between gap-2 pt-0.5 text-[13px] text-muted-foreground">
                         <span className="flex min-w-0 items-center gap-1 truncate">
                           <BuildingsIcon className="size-3.5 shrink-0" />
                           <span className="truncate">{branch?.name}</span>
                         </span>
-                        <span className="rounded bg-secondary px-1.5 py-0.5 font-medium text-foreground">
+                        <span className="shrink-0 rounded bg-secondary px-1.5 py-0.5 text-xs font-medium whitespace-nowrap text-foreground">
                           {doc.teleconsult_enabled ? "Video & Clinic" : "Clinic"}
                         </span>
                       </div>
                     </div>
 
-                    <div className="space-y-1.5 border-t border-divider pt-2.5">
-                      <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                    <div className="space-y-2 border-t border-divider pt-2.5">
+                      <div className="flex items-center justify-between gap-2 text-[13px] text-muted-foreground">
                         <span className="flex items-center gap-1 tabular-nums">
                           <ClockIcon className="size-3.5 shrink-0 text-primary" />
                           Next:{" "}
-                          <strong className="clinical-code font-semibold text-foreground">
+                          <strong className="font-semibold text-foreground tabular-nums">
                             {openSlots[0] || "Full"}
                           </strong>
                         </span>
-                        <span>
+                        <span className="text-xs">
                           {dateMeta.shortLabel} ·{" "}
                           <span className="clinical-code">{doc.mmc_reg_no}</span>
                         </span>
                       </div>
-                      <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                      <div className="grid grid-cols-2 gap-1.5">
                         {doc.available_slots.map((slot) => {
                           const taken = bookedTimes.has(slot)
                           return (
@@ -821,7 +819,7 @@ export function PatientAppointmentsView() {
                               }
                               title={taken ? "Slot already booked" : undefined}
                               onClick={() => openBookingModal(doc, slot)}
-                              className={`clinical-code min-h-11 rounded-md border px-1.5 text-center text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:min-h-8.5 ${
+                              className={`min-h-11 rounded-md border px-2 text-center text-[13px] font-medium whitespace-nowrap tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:min-h-8.5 ${
                                 taken
                                   ? "cursor-not-allowed border-dashed border-border bg-surface-subtle text-muted-foreground line-through opacity-75"
                                   : "cursor-pointer border-input bg-background text-foreground hover:border-primary hover:bg-accent hover:text-accent-foreground"
@@ -997,14 +995,14 @@ export function PatientAppointmentsView() {
 
           {bookingDoctor && (
             <div className="max-h-[58dvh] space-y-4 overflow-y-auto pr-0.5">
-              <div className="rounded-md border border-border bg-surface-subtle p-3.5">
+              <div className="border-b border-divider pb-3">
                 <p className="text-[15px] font-semibold text-foreground">
                   {bookingDoctor.full_name}
                 </p>
                 <p className="text-[13px] font-medium text-primary">
                   {bookingDoctor.specialty}
                 </p>
-                <p className="clinical-code mt-1 text-xs text-muted-foreground">
+                <p className="mt-1 text-[13px] text-muted-foreground tabular-nums">
                   {getDateMeta(selectedDate).fullLabel} · {selectedSlot} ·{" "}
                   {getBranchName(bookingDoctor.branch_id)}
                 </p>

@@ -50,8 +50,8 @@ export default function RootLayout({
         <ThemeProvider defaultTheme="light" enableSystem={false}>
           {children}
           <Toaster
-            position="top-right"
-            offset={56}
+            position="bottom-right"
+            offset={20}
             duration={3000}
             visibleToasts={2}
             closeButton

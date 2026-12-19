@@ -5,7 +5,6 @@ import {
   BuildingsIcon,
   CheckCircleIcon,
   PrinterIcon,
-  TranslateIcon,
   WarningOctagonIcon,
 } from "@phosphor-icons/react"
 import { toast } from "sonner"
@@ -210,21 +209,24 @@ export function PatientRecordsView() {
               <span>No known drug allergies</span>
             )}
           </div>
-          <span className="clinical-code rounded-md bg-card/85 px-2 py-0.5 text-xs font-medium text-foreground">
-            Blood {activePatient.blood_type} · {activePatient.ic_masked}
+          <span className="rounded-md bg-card/85 px-2 py-0.5 text-[13px] font-medium text-foreground">
+            Blood {activePatient.blood_type} ·{" "}
+            <span className="clinical-code text-xs">
+              {activePatient.ic_masked}
+            </span>
           </span>
         </div>
       )}
 
-      {/* Viewport-Locked Split-Pane Record Sheet (With Min-Height Floor for 720p Laptops) */}
-      <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-border bg-card shadow-2xs lg:h-[calc(100dvh-11.25rem)] lg:min-h-[520px] lg:grid-cols-12 lg:divide-x lg:divide-divider print:h-auto print:min-h-0 print:grid-cols-1 print:divide-x-0 print:overflow-visible">
+      {/* Viewport-Locked Split-Pane Record Sheet (Zero Page Scroll on 1280x800) */}
+      <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-border bg-card shadow-2xs lg:h-[calc(100dvh-13rem)] lg:min-h-[480px] lg:grid-cols-12 lg:divide-x lg:divide-divider print:h-auto print:min-h-0 print:grid-cols-1 print:divide-x-0 print:overflow-visible">
         {/* Visit History */}
         <section className="min-w-0 p-4 sm:p-5 lg:col-span-7 lg:overflow-y-auto print:col-span-1 print:overflow-visible">
           <div className="border-b border-divider pb-2.5">
             <h2 className="text-[15px] font-semibold text-foreground">
               Visit history
             </h2>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-[13px] text-muted-foreground tabular-nums">
               {records.length} recorded visits across Harmoni Care clinics.
             </p>
           </div>
@@ -273,7 +275,7 @@ export function PatientRecordsView() {
                     </div>
 
                     {plainLabel && (
-                      <p className="text-xs text-pretty text-muted-foreground">
+                      <p className="text-[13px] text-pretty text-muted-foreground">
                         Plain language: {plainLabel}
                       </p>
                     )}
@@ -291,7 +293,7 @@ export function PatientRecordsView() {
                       {rec.vitals && (
                         <span
                           title="Recorded clinical vitals"
-                          className="clinical-code text-xs text-muted-foreground"
+                          className="text-[13px] text-muted-foreground tabular-nums"
                         >
                           {[
                             rec.vitals.bloodPressure
@@ -317,17 +319,14 @@ export function PatientRecordsView() {
                           type="button"
                           disabled={explainingId === rec.record_id}
                           onClick={() => void handleExplainRecord(rec.record_id)}
-                          className="no-print inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-surface-subtle px-3 py-1.5 text-xs font-medium text-primary transition-colors hover:border-primary/40 hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-wait disabled:opacity-65 sm:min-h-9 sm:px-2.5 sm:py-1"
+                          className="no-print inline-flex min-h-11 cursor-pointer items-center rounded-md border border-border bg-surface-subtle px-3 py-1.5 text-[13px] font-medium text-primary transition-colors hover:border-primary/40 hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-wait disabled:opacity-65 sm:min-h-8.5 sm:px-2.5 sm:py-1"
                         >
-                          <TranslateIcon className="size-3.5 shrink-0" />
-                          <span>
-                            {explainingId === rec.record_id
-                              ? "Preparing EN / BM guide..."
-                              : "Explain in plain EN / BM"}
-                          </span>
+                          {explainingId === rec.record_id
+                            ? "Preparing EN / BM guide..."
+                            : "Explain in plain EN / BM"}
                         </button>
                       ) : (
-                        <div className="mt-1 space-y-2 rounded-lg border border-border bg-surface-subtle p-3 text-xs leading-relaxed print:bg-white">
+                        <div className="mt-1.5 space-y-2 border-l-2 border-primary bg-surface-subtle/75 py-2.5 pr-3 pl-3.5 text-[13px] leading-relaxed print:bg-white">
                           <div className="flex items-center justify-between gap-2">
                             <span className="font-semibold text-foreground">
                               Plain-language visit guide (EN / BM)
@@ -379,7 +378,7 @@ export function PatientRecordsView() {
                         </div>
                       )}
                       {explainingId === rec.record_id && (
-                        <div className="mt-2 space-y-1.5 rounded-lg border border-border bg-surface-subtle p-3">
+                        <div className="mt-2 space-y-1.5 border-l-2 border-divider py-2 pl-3.5">
                           <Skeleton className="h-3.5 w-44" />
                           <Skeleton className="h-3.5 w-full" />
                         </div>
@@ -398,7 +397,7 @@ export function PatientRecordsView() {
             <h2 className="text-[15px] font-semibold text-foreground">
               Prescriptions
             </h2>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-[13px] text-muted-foreground">
               Live status synced with Harmoni Care Pharmacy.
             </p>
           </div>
@@ -427,9 +426,9 @@ export function PatientRecordsView() {
                       {rx.status === "DISPENSED" ? "Dispensed" : "Pending"}
                     </Badge>
                   </div>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-[13px] text-muted-foreground">
                     {rx.doctor_name} ·{" "}
-                    <span className="clinical-code">
+                    <span className="clinical-code text-xs">
                       {formatShortTimestamp(rx.issued_at)}
                     </span>
                   </p>
@@ -443,11 +442,11 @@ export function PatientRecordsView() {
                           <span className="min-w-0 break-words text-sm font-medium text-foreground">
                             {item.medication_name}
                           </span>
-                          <span className="clinical-code shrink-0 text-xs font-medium text-primary">
+                          <span className="shrink-0 text-[13px] font-medium text-primary tabular-nums">
                             Qty {item.quantity}
                           </span>
                         </div>
-                        <p className="clinical-code text-xs text-muted-foreground">
+                        <p className="text-[13px] text-muted-foreground tabular-nums">
                           {item.dosage} · {formatFrequencyPlain(item.frequency)}{" "}
                           · {item.duration_days} days
                         </p>
@@ -459,7 +458,7 @@ export function PatientRecordsView() {
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-xs text-pretty text-muted-foreground">
+                    <p className="text-[13px] text-pretty text-muted-foreground">
                       {(rx.status === "DISPENSED"
                         ? `Dispensed at ${getBranchName(rx.branch_id)} Pharmacy.`
                         : `Being verified at ${getBranchName(rx.branch_id)} Pharmacy for counter pickup.`
@@ -469,7 +468,7 @@ export function PatientRecordsView() {
                       <button
                         type="button"
                         onClick={() => setActiveSection("patient-booking")}
-                        className="cursor-pointer rounded text-xs font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        className="cursor-pointer rounded text-[13px] font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                       >
                         Book refill
                       </button>
@@ -479,7 +478,7 @@ export function PatientRecordsView() {
                       <button
                         type="button"
                         onClick={() => setActiveSection("patient-messages")}
-                        className="cursor-pointer rounded text-xs font-medium text-muted-foreground hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        className="cursor-pointer rounded text-[13px] font-medium text-muted-foreground hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                       >
                         Ask doctor
                       </button>

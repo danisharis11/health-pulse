@@ -4,9 +4,7 @@ import * as React from "react"
 import {
   CopyIcon,
   DownloadSimpleIcon,
-  FileTextIcon,
   MagnifyingGlassIcon,
-  ShieldCheckIcon,
   XIcon,
 } from "@phosphor-icons/react"
 import { toast } from "sonner"
@@ -452,7 +450,7 @@ export function AdminDashboardView() {
                 ? "Audit logs"
                 : "Branch operations"}
           </h1>
-          <p className="text-xs text-pretty text-muted-foreground">
+          <p className="text-[13px] text-pretty text-muted-foreground">
             Live snapshot · {state.branches.length} Batu Pahat branches.
           </p>
         </div>
@@ -465,7 +463,7 @@ export function AdminDashboardView() {
             value={branchFilter}
             onChange={(e) => setBranchFilter(e.target.value)}
             wrapperClassName="w-full max-w-full min-w-0 sm:w-auto"
-            className="h-11 truncate text-xs font-medium sm:h-8.5"
+            className="h-11 truncate text-[13px] font-medium sm:h-8.5"
           >
             <option value="ALL">
               All {state.branches.length} Batu Pahat branches
@@ -484,7 +482,6 @@ export function AdminDashboardView() {
             disabled={loadingAnomaly}
             onClick={() => void handleRunAnomalyScan()}
           >
-            <ShieldCheckIcon className="size-4 text-primary" />
             {loadingAnomaly ? "Scanning..." : "Scan anomalies"}
           </Button>
 
@@ -495,7 +492,6 @@ export function AdminDashboardView() {
             disabled={loadingBrief}
             onClick={handleGenerateExecutiveBrief}
           >
-            <FileTextIcon className="size-4 text-primary" />
             {loadingBrief ? "Compiling..." : "Executive brief"}
           </Button>
 
@@ -514,31 +510,31 @@ export function AdminDashboardView() {
       {/* 2. COMPACT HAIRLINE 4-KPI LEDGER STRIP */}
       <div className="grid grid-cols-2 overflow-hidden rounded-xl border border-border bg-card shadow-2xs [&>*]:min-w-0 [&>*]:border-divider [&>*:nth-child(even)]:border-l [&>*:nth-child(n+3)]:border-t lg:grid-cols-4 lg:[&>*]:border-t-0 lg:[&>*:not(:first-child)]:border-l">
         <div className="px-3.5 py-2.5">
-          <p className="text-xs font-medium text-muted-foreground">
+          <p className="text-[13px] font-medium text-muted-foreground">
             Registered patients
           </p>
           <div className="mt-0.5 flex items-baseline gap-2">
-            <span className="clinical-code text-lg font-semibold text-foreground">
+            <span className="text-lg font-semibold tracking-tight text-foreground tabular-nums">
               {livePatientCount.toLocaleString("en-MY")}
             </span>
-            <span className="shrink-0 whitespace-nowrap text-xs text-clinical-emerald">
+            <span className="shrink-0 text-xs whitespace-nowrap text-clinical-emerald">
               Live
             </span>
           </div>
         </div>
 
         <div className="px-3.5 py-2.5">
-          <p className="text-xs font-medium text-muted-foreground">
+          <p className="text-[13px] font-medium text-muted-foreground">
             Video consultations
           </p>
           <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
             {activeApptCount > 0 ? (
               <>
-                <span className="clinical-code text-lg font-semibold text-foreground">
+                <span className="text-lg font-semibold tracking-tight text-foreground tabular-nums">
                   {teleconsultPct}%
                 </span>
-                <span className="clinical-code text-xs text-muted-foreground">
-                  ({teleconsultCount}/{activeApptCount} · Target &ge;35%)
+                <span className="text-xs text-muted-foreground tabular-nums">
+                  {teleconsultCount}/{activeApptCount} · Target &ge;35%
                 </span>
               </>
             ) : (
@@ -550,58 +546,58 @@ export function AdminDashboardView() {
         </div>
 
         <div className="px-3.5 py-2.5">
-          <p className="text-xs font-medium text-muted-foreground">
+          <p className="text-[13px] font-medium text-muted-foreground">
             Prescriptions dispensed
           </p>
           <div className="mt-0.5 flex items-baseline gap-2">
-            <span className="clinical-code text-lg font-semibold text-foreground">
+            <span className="text-lg font-semibold tracking-tight text-foreground tabular-nums">
               {dispensedCount}
               <span className="text-sm font-normal text-muted-foreground">
                 /{dispensedCount + pendingCount}
               </span>
             </span>
-            <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">
+            <span className="shrink-0 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
               {pendingCount} pending
             </span>
           </div>
         </div>
 
         <div className="px-3.5 py-2.5">
-          <p className="text-xs font-medium text-muted-foreground">
+          <p className="text-[13px] font-medium text-muted-foreground">
             Audit events
           </p>
           <div className="mt-0.5 flex items-baseline gap-2">
-            <span className="clinical-code text-lg font-semibold text-foreground">
+            <span className="text-lg font-semibold tracking-tight text-foreground tabular-nums">
               {filteredAudits.length}
             </span>
-            <span className="shrink-0 whitespace-nowrap text-xs text-clinical-emerald">
+            <span className="shrink-0 text-xs whitespace-nowrap text-clinical-emerald">
               Append-only
             </span>
           </div>
         </div>
       </div>
 
-      {/* 3. ACCESSIBLE BASE UI SEGMENTED TAB BAR (Synced with Sidebar & Mobile Bottom Bar — B3/F13) */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <TabsList className="h-11 sm:h-9">
-          <TabsTrigger value="overview" className="px-3 text-xs">
+      {/* 3. EDITORIAL LINE TAB BAR (Synced with Sidebar & Mobile Bottom Bar) */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-divider">
+        <TabsList variant="line" className="h-10 gap-5 sm:h-9">
+          <TabsTrigger value="overview" className="px-1 text-[13.5px]">
             Overview
           </TabsTrigger>
-          <TabsTrigger value="schedules" className="gap-1.5 px-3 text-xs">
+          <TabsTrigger value="schedules" className="gap-1.5 px-1 text-[13.5px]">
             <span>Doctor schedules</span>
-            <span className="text-muted-foreground tabular-nums">
+            <span className="text-xs text-muted-foreground tabular-nums">
               {filteredDoctors.length}
             </span>
           </TabsTrigger>
-          <TabsTrigger value="audit" className="gap-1.5 px-3 text-xs">
+          <TabsTrigger value="audit" className="gap-1.5 px-1 text-[13.5px]">
             <span>Audit logs</span>
-            <span className="text-muted-foreground tabular-nums">
+            <span className="text-xs text-muted-foreground tabular-nums">
               {visibleAuditRows.length}
             </span>
           </TabsTrigger>
         </TabsList>
 
-        <span className="text-xs text-muted-foreground">
+        <span className="pb-1 text-xs text-muted-foreground">
           Live PostgreSQL metrics · PDPA 2010
         </span>
       </div>
@@ -639,7 +635,7 @@ export function AdminDashboardView() {
                         </span>
                         {row.branch.name}
                       </span>
-                      <span className="clinical-code shrink-0 whitespace-nowrap text-xs font-medium text-muted-foreground">
+                      <span className="shrink-0 text-[13px] font-medium whitespace-nowrap text-muted-foreground tabular-nums">
                         {row.dailyConsults}{" "}
                         {row.dailyConsults === 1 ? "visit" : "visits"}
                       </span>
@@ -661,7 +657,7 @@ export function AdminDashboardView() {
               <h2 className="text-[14.5px] font-semibold text-foreground">
                 Triage priority mix
               </h2>
-              <span className="clinical-code shrink-0 whitespace-nowrap text-xs text-muted-foreground">
+              <span className="shrink-0 text-[13px] whitespace-nowrap text-muted-foreground tabular-nums">
                 {totalTriage} screened
               </span>
             </div>
@@ -690,20 +686,20 @@ export function AdminDashboardView() {
                   })}
                 </div>
 
-                <div className="grid grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-2 gap-x-6 gap-y-1">
                   {triageBreakdown.map((item) => (
                     <div
                       key={item.label}
-                      className="flex items-center justify-between rounded-lg border border-divider bg-surface-subtle px-3 py-2 text-xs"
+                      className="flex items-center justify-between border-b border-divider py-2 text-[13px]"
                     >
-                      <span className="flex items-center gap-1.5 text-muted-foreground">
+                      <span className="flex items-center gap-2 text-muted-foreground">
                         <span
                           className="size-2 shrink-0 rounded-full"
                           style={{ backgroundColor: item.color }}
                         />
                         {item.label}
                       </span>
-                      <span className="clinical-code font-semibold text-foreground">
+                      <span className="font-semibold text-foreground tabular-nums">
                         {item.pct}%
                       </span>
                     </div>
@@ -821,7 +817,7 @@ export function AdminDashboardView() {
                     <TableCell className="clinical-code py-2.5 text-xs font-medium whitespace-nowrap text-foreground">
                       {formatRM(doc.consult_fee_rm)}
                     </TableCell>
-                    <TableCell className="clinical-code py-2.5 text-xs text-muted-foreground">
+                    <TableCell className="py-2.5 text-[13px] text-muted-foreground tabular-nums">
                       {bookedVideoCount} booked
                     </TableCell>
                     <TableCell className="py-2.5">
@@ -979,8 +975,8 @@ export function AdminDashboardView() {
           )}
         </div>
 
-        {/* Desktop 6-Column Audit Ledger (>= xl, With Safe Min-Height Floor) */}
-        <div className="hidden xl:block xl:max-h-[calc(100dvh-21.5rem)] xl:min-h-[360px] xl:overflow-y-auto">
+        {/* Desktop 6-Column Audit Ledger (>= xl, Zero Page Scroll on 1280x800) */}
+        <div className="hidden xl:block xl:max-h-[calc(100dvh-28.75rem)] xl:min-h-[200px] xl:overflow-y-auto">
           <Table>
             <TableHeader>
               <TableRow>
@@ -1064,7 +1060,7 @@ export function AdminDashboardView() {
             >
               {showAllAudits
                 ? "Show latest 12"
-                : `Show all (${visibleAuditRows.length})`}
+                : `Show all ${visibleAuditRows.length}`}
             </Button>
           </div>
         )}
@@ -1088,11 +1084,11 @@ export function AdminDashboardView() {
           </DialogHeader>
 
           {loadingBrief ? (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 border-y border-divider py-4 md:grid-cols-3 md:divide-x md:divide-divider">
               {[0, 1, 2].map((i) => (
                 <div
                   key={i}
-                  className="space-y-2 rounded-lg border border-border bg-background p-4"
+                  className="space-y-2 first:md:pl-0 md:pl-4"
                 >
                   <Skeleton className="h-4 w-28" />
                   <Skeleton className="h-4 w-full" />
@@ -1102,7 +1098,7 @@ export function AdminDashboardView() {
             </div>
           ) : execBrief ? (
             <div className="max-h-[55dvh] space-y-3 overflow-y-auto pr-1">
-              <div className="grid grid-cols-1 gap-5 rounded-lg border border-border bg-background p-4 md:grid-cols-3 md:divide-x md:divide-border">
+              <div className="grid grid-cols-1 gap-5 border-y border-divider py-4 md:grid-cols-3 md:divide-x md:divide-divider">
                 {execBrief.data.insights.map((ins) => (
                   <div
                     key={ins.category}
@@ -1123,7 +1119,7 @@ export function AdminDashboardView() {
                   </div>
                 ))}
               </div>
-              <p className="clinical-code text-xs text-muted-foreground">
+              <p className="text-xs text-muted-foreground tabular-nums">
                 Aggregated branch KPIs only · No patient names or NRIC ·{" "}
                 {execBrief.telemetry.latencyMs} ms
               </p>
@@ -1170,8 +1166,7 @@ export function AdminDashboardView() {
       <Dialog open={anomalyDialogOpen} onOpenChange={setAnomalyDialogOpen}>
         <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 pr-8">
-              <ShieldCheckIcon className="size-4.5 text-primary" weight="bold" />
+            <DialogTitle className="pr-8">
               Operations &amp; PDPA governance scan
             </DialogTitle>
             <DialogDescription>
@@ -1184,12 +1179,9 @@ export function AdminDashboardView() {
           </DialogHeader>
 
           {loadingAnomaly ? (
-            <div className="space-y-2.5">
+            <div className="divide-y divide-divider border-y border-divider">
               {[0, 1, 2].map((i) => (
-                <div
-                  key={i}
-                  className="space-y-1.5 rounded-lg border border-border bg-background p-3.5"
-                >
+                <div key={i} className="space-y-1.5 py-3">
                   <Skeleton className="h-3.5 w-36" />
                   <Skeleton className="h-4 w-full" />
                   <Skeleton className="h-3.5 w-4/5" />
@@ -1197,45 +1189,47 @@ export function AdminDashboardView() {
               ))}
             </div>
           ) : anomalyScan ? (
-            <div className="max-h-[55dvh] space-y-2.5 overflow-y-auto pr-1">
-              {anomalyScan.anomalies.map((item) => (
-                <div
-                  key={`${item.area}-${item.observation.slice(0, 16)}`}
-                  className={`space-y-1 rounded-lg border p-3.5 text-sm ${
-                    item.severity === "HIGH"
-                      ? "border-clinical-danger-border bg-clinical-danger-soft"
-                      : item.severity === "MEDIUM"
-                        ? "border-clinical-amber-border bg-clinical-amber-soft"
-                        : "border-border bg-surface-subtle"
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[13.5px] font-semibold text-foreground">
-                      {item.area}
-                    </span>
-                    <span
-                      className={`clinical-code text-xs font-semibold ${
-                        item.severity === "HIGH"
-                          ? "text-clinical-danger"
-                          : item.severity === "MEDIUM"
-                            ? "text-clinical-amber"
-                            : "text-clinical-emerald"
-                      }`}
-                    >
-                      {item.severity}
-                    </span>
+            <div className="max-h-[55dvh] space-y-3 overflow-y-auto pr-1">
+              <div className="divide-y divide-divider border-y border-divider">
+                {anomalyScan.anomalies.map((item) => (
+                  <div
+                    key={`${item.area}-${item.observation.slice(0, 16)}`}
+                    className={`my-2 space-y-1 border-l-2 py-1.5 pl-3.5 text-sm first:mt-2 last:mb-2 ${
+                      item.severity === "HIGH"
+                        ? "border-destructive"
+                        : item.severity === "MEDIUM"
+                          ? "border-clinical-amber"
+                          : "border-clinical-emerald"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[13.5px] font-semibold text-foreground">
+                        {item.area}
+                      </span>
+                      <span
+                        className={`text-xs font-semibold ${
+                          item.severity === "HIGH"
+                            ? "text-clinical-danger"
+                            : item.severity === "MEDIUM"
+                              ? "text-clinical-amber"
+                              : "text-clinical-emerald"
+                        }`}
+                      >
+                        {item.severity}
+                      </span>
+                    </div>
+                    <p className="text-[13.5px] leading-snug text-foreground/90">
+                      {item.observation}
+                    </p>
+                    <p className="text-[13px] leading-snug text-muted-foreground">
+                      <strong className="font-medium text-foreground">
+                        Next step:
+                      </strong>{" "}
+                      {item.recommendedAction}
+                    </p>
                   </div>
-                  <p className="text-[13.5px] leading-snug text-foreground/90">
-                    {item.observation}
-                  </p>
-                  <p className="text-xs leading-snug text-muted-foreground">
-                    <strong className="font-medium text-foreground">
-                      Next step:
-                    </strong>{" "}
-                    {item.recommendedAction}
-                  </p>
-                </div>
-              ))}
+                ))}
+              </div>
               <p className="text-xs text-muted-foreground">
                 Aggregated branch metrics &amp; audit counts only · Zero patient
                 identifiers processed under PDPA 2010.

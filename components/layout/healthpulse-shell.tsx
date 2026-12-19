@@ -301,7 +301,7 @@ export function HealthPulseShell() {
       {
         id: "patient-booking",
         label: "Appointments",
-        mobileLabel: "Appointments",
+        mobileLabel: "Visits",
         icon: <CalendarCheckIcon className="size-4" />,
         count: activePatient
           ? state.appointments.filter(
@@ -621,7 +621,7 @@ export function HealthPulseShell() {
                 {item.count !== undefined && item.count > 0 && (
                   <span
                     className={cn(
-                      "clinical-code rounded-full px-1.5 py-0.5 text-xs font-semibold",
+                      "rounded-full px-1.5 py-0.5 text-xs font-semibold tabular-nums",
                       active
                         ? "bg-brand-blue text-white"
                         : "bg-secondary text-muted-foreground"
@@ -638,9 +638,10 @@ export function HealthPulseShell() {
           {activeRole === "PHARMACIST" && sidebarPrescriptions.length > 0 && (
             <div className="space-y-1 pt-2">
               <div className="mb-1.5 border-t border-sidebar-border" />
-              <p className="px-2 text-xs font-medium text-sidebar-muted">
-                Live queue ({pendingRxCount} pending)
-              </p>
+              <div className="flex items-center justify-between px-2 text-xs font-medium text-sidebar-muted">
+                <span>Live queue</span>
+                <span className="tabular-nums">{pendingRxCount} pending</span>
+              </div>
               <div className="space-y-1">
                 {sidebarPrescriptions.map((rx) => {
                   const isSelected = rx.prescription_id === activePrescriptionId
@@ -915,7 +916,7 @@ export function HealthPulseShell() {
                     {activePatient.allergies[0].allergen.split("/")[0].trim()}
                   </span>
                   {activePatient.allergies.length > 1 && (
-                    <span className="clinical-code shrink-0 font-semibold">
+                    <span className="shrink-0 font-semibold tabular-nums">
                       +{activePatient.allergies.length - 1}
                     </span>
                   )}
@@ -988,7 +989,7 @@ export function HealthPulseShell() {
                 {contextLabel}
               </span>
             </div>
-            <span className="clinical-code shrink-0 whitespace-nowrap text-clinical-emerald">
+            <span className="shrink-0 font-medium whitespace-nowrap text-clinical-emerald">
               Signed in
             </span>
           </div>
@@ -1121,7 +1122,7 @@ export function HealthPulseShell() {
                 />
                 <span>{roleName}</span>
                 {hasMultipleAccounts && (
-                  <span className="clinical-code text-xs text-muted-foreground">
+                  <span className="text-xs text-muted-foreground tabular-nums">
                     · {signedInAccounts.length}
                   </span>
                 )}
@@ -1155,7 +1156,7 @@ export function HealthPulseShell() {
                     <h1 className="text-[19px] leading-tight font-semibold tracking-tight text-foreground">
                       Symptom check
                     </h1>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-[13px] text-muted-foreground">
                       Private symptom check · Your NRIC and phone are hidden
                       automatically
                     </p>
@@ -1221,7 +1222,7 @@ export function HealthPulseShell() {
                     <span className="relative">
                       {item.icon}
                       {item.count !== undefined && item.count > 0 && (
-                        <span className="clinical-code absolute -top-1.5 -right-3 flex min-w-4 items-center justify-center rounded-full bg-brand-blue px-1 text-xs leading-4 font-semibold text-white">
+                        <span className="absolute -top-1.5 -right-3 flex min-w-4 items-center justify-center rounded-full bg-brand-blue px-1 text-xs leading-4 font-semibold text-white tabular-nums">
                           {item.count > 99 ? "99+" : item.count}
                         </span>
                       )}
@@ -1307,9 +1308,9 @@ export function HealthPulseShell() {
           </DialogHeader>
 
           <div className="max-h-[56dvh] space-y-3 overflow-y-auto pr-1">
-            <div className="divide-y divide-divider rounded-lg border border-border bg-card">
+            <div className="divide-y divide-divider border-y border-divider">
               {state.branches.map((branch) => (
-                <div key={branch.branch_id} className="space-y-1 p-3.5">
+                <div key={branch.branch_id} className="space-y-1 py-3">
                   <div className="flex items-baseline justify-between gap-2">
                     <p className="text-sm font-semibold text-foreground">
                       {branch.name}
@@ -1321,10 +1322,10 @@ export function HealthPulseShell() {
                   <p className="text-[13px] text-muted-foreground">
                     {branch.address}
                   </p>
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 text-xs">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 text-[13px]">
                     <a
                       href={`tel:${branch.phone.replace(/[^0-9+]/g, "")}`}
-                      className="clinical-code inline-flex items-center gap-1 rounded font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                      className="inline-flex items-center gap-1 rounded font-medium text-primary tabular-nums hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                     >
                       <PhoneCallIcon className="size-3.5" />
                       {branch.phone}
@@ -1337,13 +1338,13 @@ export function HealthPulseShell() {
               ))}
             </div>
 
-            <div className="rounded-lg border border-clinical-danger-border bg-clinical-danger-soft px-3.5 py-2.5 text-[13px] text-clinical-danger">
-              <p className="font-semibold">
+            <div className="border-l-2 border-destructive py-0.5 pl-3.5 text-[13px]">
+              <p className="font-semibold text-clinical-danger">
                 {activeRole === "PATIENT"
-                  ? "Medical emergencies (24/7)"
+                  ? "Medical emergencies · 24/7"
                   : "24/7 Emergency Department Referral"}
               </p>
-              <p className="mt-0.5 text-foreground">
+              <p className="mt-0.5 text-muted-foreground">
                 {activeRole === "PATIENT" ? (
                   <>
                     For chest pain, breathing difficulty, or sudden weakness,
@@ -1357,7 +1358,7 @@ export function HealthPulseShell() {
                 )}
                 <a
                   href={`tel:${clinicSettings.emergency_contact.emergencyNumber}`}
-                  className="clinical-code rounded font-semibold underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none"
+                  className="rounded font-semibold text-clinical-danger tabular-nums underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none"
                 >
                   {clinicSettings.emergency_contact.emergencyNumber}
                 </a>{" "}
@@ -1366,7 +1367,7 @@ export function HealthPulseShell() {
                 {clinicSettings.emergency_contact.hospitalShort} ·{" "}
                 <a
                   href={`tel:${clinicSettings.emergency_contact.phone.replace(/[^0-9+]/g, "")}`}
-                  className="clinical-code rounded font-medium underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  className="rounded font-medium text-foreground tabular-nums underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                 >
                   {clinicSettings.emergency_contact.phone}
                 </a>
