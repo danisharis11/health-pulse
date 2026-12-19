@@ -679,7 +679,7 @@ export function HealthPulseShell() {
               <div
                 role="group"
                 aria-label="Filter prescription queue"
-                className="grid grid-cols-3 gap-0.5 rounded-lg bg-secondary/80 p-0.5"
+                className="grid grid-cols-3 gap-0.5 rounded-lg border border-sidebar-border/80 bg-muted/90 p-0.5"
               >
                 {(
                   [

@@ -274,7 +274,7 @@ export function AdminDashboardView() {
       color: "var(--clinical-high)",
     },
     {
-      label: emergencyNumber,
+      label: `Emergency (${emergencyNumber})`,
       fullLabel: `Emergency (${emergencyNumber} Guard)`,
       count: filteredTriageAssessments.filter(
         (t) => t.urgency_level === "EMERGENCY"
@@ -791,8 +791,8 @@ export function AdminDashboardView() {
                 {totalTriage} screened
               </span>
             </div>
-            <div className="flex flex-1 flex-col justify-between gap-3 px-4 py-3.5 sm:px-5">
-              <div className="space-y-2.5">
+            <div className="flex flex-1 flex-col justify-center gap-4 px-4 py-4 sm:px-5">
+              <div className="space-y-3.5">
                 <div
                   role="img"
                   aria-label={`Pre-triage urgency distribution: ${triageBreakdown
@@ -816,11 +816,13 @@ export function AdminDashboardView() {
                   })}
                 </div>
 
-                <div className="grid grid-cols-2 gap-x-6 gap-y-0.5">
-                  {triageBreakdown.map((item) => (
+                <div className="grid grid-cols-2 gap-x-6">
+                  {triageBreakdown.map((item, idx) => (
                     <div
                       key={item.label}
-                      className="flex items-center justify-between border-b border-divider py-1.5 text-[13px]"
+                      className={`flex items-center justify-between py-2 text-[13px] ${
+                        idx < 2 ? "border-b border-divider" : ""
+                      }`}
                     >
                       <span className="flex items-center gap-2 text-muted-foreground">
                         <span
@@ -830,7 +832,10 @@ export function AdminDashboardView() {
                         {item.label}
                       </span>
                       <span className="font-semibold text-foreground tabular-nums">
-                        {item.pct}%
+                        {item.pct}%{" "}
+                        <span className="font-normal text-muted-foreground">
+                          ({item.count})
+                        </span>
                       </span>
                     </div>
                   ))}
@@ -973,7 +978,7 @@ export function AdminDashboardView() {
       </TabsContent>
 
       {/* TAB 2: DOCTOR VIDEO AVAILABILITY SCHEDULES */}
-      <TabsContent value="schedules" className="mt-0">
+      <TabsContent value="schedules" className="mt-0 space-y-3.5">
         <div className="overflow-hidden rounded-xl border border-border bg-card shadow-2xs">
           {/* Mobile Stacked Doctor Availability List (Zero Table Clipping < sm) */}
           <div className="divide-y divide-divider px-4 sm:hidden">
@@ -1034,20 +1039,25 @@ export function AdminDashboardView() {
             })}
           </div>
 
-          {/* Desktop & Tablet Availability Table */}
+          {/* Desktop & Tablet Availability Table (Balanced Column Proportions & Edge Alignment) */}
           <div className="hidden sm:block">
-            <Table>
+            <Table className="table-fixed">
               <TableHeader>
                 <TableRow>
-                  <TableHead className="h-8.5">Doctor</TableHead>
-                  <TableHead className="h-8.5">Branch</TableHead>
-                  <TableHead className="h-8.5">Fee</TableHead>
-                  <TableHead className="h-8.5">Active video</TableHead>
-                  <TableHead className="h-8.5">Video status</TableHead>
+                  <TableHead className="h-9 w-[34%] pl-5">Doctor</TableHead>
+                  <TableHead className="h-9 w-[24%]">Clinic branch</TableHead>
+                  <TableHead className="h-9 w-[12%]">Fee</TableHead>
+                  <TableHead className="h-9 w-[14%]">Daily slots</TableHead>
+                  <TableHead className="h-9 w-[16%] pr-5 text-right">
+                    Video status
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {filteredDoctors.map((doc) => {
+                  const branch = state.branches.find(
+                    (b) => b.branch_id === doc.branch_id
+                  )
                   const bookedVideoCount = state.appointments.filter(
                     (a) =>
                       a.doctor_id === doc.doctor_id &&
@@ -1056,25 +1066,35 @@ export function AdminDashboardView() {
                   ).length
                   return (
                   <TableRow key={doc.doctor_id}>
-                    <TableCell className="py-2.5">
-                      <p className="font-medium text-foreground">
+                    <TableCell className="py-3 pl-5">
+                      <p className="truncate font-medium text-foreground">
                         {doc.full_name}
                       </p>
-                      <p className="text-xs text-muted-foreground">
+                      <p className="truncate text-xs text-muted-foreground">
                         {doc.specialty}
                       </p>
                     </TableCell>
-                    <TableCell className="clinical-code py-2.5 text-xs text-muted-foreground">
-                      {getBranchCode(doc.branch_id)}
+                    <TableCell className="py-3">
+                      <p className="truncate text-[13px] text-foreground">
+                        {branch?.name ?? doc.branch_id}
+                      </p>
+                      <p className="clinical-code text-xs text-muted-foreground">
+                        {getBranchCode(doc.branch_id)}
+                      </p>
                     </TableCell>
-                    <TableCell className="clinical-code py-2.5 text-xs font-medium whitespace-nowrap text-foreground">
+                    <TableCell className="clinical-code py-3 text-[13px] font-medium whitespace-nowrap text-foreground">
                       {formatRM(doc.consult_fee_rm)}
                     </TableCell>
-                    <TableCell className="py-2.5 text-[13px] text-muted-foreground tabular-nums">
-                      {bookedVideoCount} booked
+                    <TableCell className="py-3 text-[13px] text-muted-foreground tabular-nums">
+                      <span className="font-medium text-foreground">
+                        {doc.available_slots.length} slots
+                      </span>
+                      <span className="block text-xs text-muted-foreground">
+                        {bookedVideoCount} booked
+                      </span>
                     </TableCell>
-                    <TableCell className="py-2.5">
-                      <div className="inline-flex items-center gap-2">
+                    <TableCell className="py-3 pr-5 text-right">
+                      <div className="inline-flex items-center justify-end gap-2">
                         <Switch
                           checked={doc.teleconsult_enabled}
                           onCheckedChange={() =>
@@ -1088,7 +1108,7 @@ export function AdminDashboardView() {
                           aria-label={`Toggle teleconsult for ${doc.full_name}`}
                         />
                         <span
-                          className={`text-xs font-medium ${
+                          className={`w-12 text-left text-xs font-medium ${
                             doc.teleconsult_enabled
                               ? "text-clinical-emerald"
                               : "text-muted-foreground"
@@ -1104,6 +1124,42 @@ export function AdminDashboardView() {
               </TableBody>
             </Table>
           </div>
+        </div>
+
+        {/* Live Branch Operating Roster (Pulled Dynamically From Clinic Branches) */}
+        <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-border bg-card shadow-2xs md:grid-cols-3 md:divide-x md:divide-divider">
+          {(branchFilter === "ALL"
+            ? state.branches
+            : state.branches.filter((b) => b.branch_id === branchFilter)
+          ).map((branch) => {
+            const branchDocs = state.doctors.filter(
+              (d) => d.branch_id === branch.branch_id
+            )
+            const openVideoDocs = branchDocs.filter(
+              (d) => d.teleconsult_enabled
+            ).length
+            return (
+              <div
+                key={branch.branch_id}
+                className="space-y-1.5 border-t border-divider px-5 py-3.5 first:border-t-0 md:border-t-0"
+              >
+                <div className="flex items-baseline justify-between gap-2">
+                  <p className="truncate text-[13.5px] font-semibold text-foreground">
+                    {branch.name}
+                  </p>
+                  <span className="clinical-code shrink-0 text-xs text-muted-foreground">
+                    {branch.code}
+                  </span>
+                </div>
+                <p className="text-[13px] text-muted-foreground tabular-nums">
+                  {branch.operating_hours} · {branch.phone}
+                </p>
+                <p className="text-xs font-medium text-clinical-emerald tabular-nums">
+                  {openVideoDocs}/{branchDocs.length} video consultations open
+                </p>
+              </div>
+            )
+          })}
         </div>
       </TabsContent>
 
@@ -1242,11 +1298,11 @@ export function AdminDashboardView() {
           <Table className="table-fixed">
             <TableHeader>
               <TableRow>
-                <TableHead className="h-8.5 w-[136px]">Time</TableHead>
-                <TableHead className="h-8.5 w-[256px]">Actor</TableHead>
-                <TableHead className="h-8.5 w-[78px]">Branch</TableHead>
-                <TableHead className="h-8.5 w-[144px]">Action</TableHead>
-                <TableHead className="h-8.5">Summary</TableHead>
+                <TableHead className="h-9 w-[144px] pl-5">Time</TableHead>
+                <TableHead className="h-9 w-[280px]">Actor</TableHead>
+                <TableHead className="h-9 w-[74px]">Branch</TableHead>
+                <TableHead className="h-9 w-[136px]">Action</TableHead>
+                <TableHead className="h-9 pr-5">Summary</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -1281,7 +1337,7 @@ export function AdminDashboardView() {
                   )
                   return (
                     <TableRow key={log.audit_id}>
-                      <TableCell className="py-2 text-[13px] whitespace-nowrap text-muted-foreground tabular-nums">
+                      <TableCell className="py-2 pl-5 text-[13px] whitespace-nowrap text-muted-foreground tabular-nums">
                         {formatShortTimestamp(log.created_at)}
                       </TableCell>
                       <TableCell className="truncate py-2">

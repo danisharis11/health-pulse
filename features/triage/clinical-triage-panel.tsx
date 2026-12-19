@@ -915,15 +915,15 @@ export function ClinicalTriagePanel({
               </div>
 
               {/* Clean Details Ledger */}
-              <dl className="space-y-2 text-[13.5px]">
-                <div className="flex items-baseline justify-between gap-4">
+              <dl className="divide-y divide-divider/70 text-[13.5px]">
+                <div className="flex items-baseline justify-between gap-4 py-2 first:pt-0">
                   <dt className="shrink-0 text-muted-foreground">Care team</dt>
                   <dd className="text-right font-medium text-foreground">
                     {latestAssessment.recommended_specialty}
                   </dd>
                 </div>
                 {nearestRecommendedDoctor && (
-                  <div className="flex items-baseline justify-between gap-4">
+                  <div className="flex items-baseline justify-between gap-4 py-2">
                     <dt className="text-muted-foreground">
                       Consultation fee (
                       {formatShortName(nearestRecommendedDoctor.full_name)})
@@ -933,7 +933,7 @@ export function ClinicalTriagePanel({
                     </dd>
                   </div>
                 )}
-                <div className="flex items-baseline justify-between gap-4">
+                <div className="flex items-baseline justify-between gap-4 py-2 last:pb-0">
                   <dt className="text-muted-foreground">Cancellation</dt>
                   <dd className="font-medium text-clinical-emerald tabular-nums">
                     {formatRM(clinicSettings.billing_policy.cancelFeeRm)} · Free
@@ -941,57 +941,34 @@ export function ClinicalTriagePanel({
                 </div>
               </dl>
 
-              {/* Plain Guidance + Non-Diagnostic Disclaimer */}
+              {/* Plain Guidance + Non-Diagnostic Disclaimer + Progressive Doctor Note */}
               <div className="space-y-2 border-t border-divider pt-3">
                 <p className="text-sm leading-relaxed text-pretty text-foreground">
                   {latestAssessment.patient_guidance}
                 </p>
-                <p className="text-[13px] leading-relaxed text-pretty text-muted-foreground">
-                  Guidance only — not a medical&nbsp;diagnosis.
-                </p>
-              </div>
-            </div>
-
-            {/* Bottom Actions & Progressive Disclosure — Visible Above Fold on 1280x800 */}
-            <div className="space-y-2.5 border-t border-divider pt-3">
-              <Button
-                variant={bookingOwnsPrimaryCta ? "clinical" : "outline"}
-                className="min-h-11 w-full min-w-0 sm:min-h-9.5"
-                onClick={() => {
-                  setRecommendedSpecialtyFilter(
-                    latestAssessment.recommended_specialty
-                  )
-                  setActiveSection("patient-booking")
-                }}
-              >
-                <span className="truncate">
-                  Book{" "}
-                  {latestAssessment.recommended_specialty
-                    .split("&")[0]
-                    .trim()}
-                </span>
-                <ArrowRightIcon className="size-4 shrink-0" />
-              </Button>
-
-              <div>
-                <button
-                  type="button"
-                  aria-expanded={detailsOpen}
-                  onClick={() => setDetailsOpen((v) => !v)}
-                  className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded text-left text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:min-h-8"
-                >
-                  <span>
-                    {detailsOpen ? "Hide doctor note" : "Doctor note"}
-                  </span>
-                  <CaretDownIcon
-                    className={`size-3.5 transition-transform motion-reduce:transition-none ${
-                      detailsOpen ? "rotate-180" : ""
-                    }`}
-                  />
-                </button>
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                  <p className="text-[13px] leading-relaxed text-pretty text-muted-foreground">
+                    Guidance only — not a medical&nbsp;diagnosis.
+                  </p>
+                  <button
+                    type="button"
+                    aria-expanded={detailsOpen}
+                    onClick={() => setDetailsOpen((v) => !v)}
+                    className="inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1 rounded text-[13px] font-medium text-primary transition-colors hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:min-h-7"
+                  >
+                    <span>
+                      {detailsOpen ? "Hide doctor note" : "Doctor note"}
+                    </span>
+                    <CaretDownIcon
+                      className={`size-3.5 transition-transform motion-reduce:transition-none ${
+                        detailsOpen ? "rotate-180" : ""
+                      }`}
+                    />
+                  </button>
+                </div>
 
                 {detailsOpen && (
-                  <div className="mt-2.5 space-y-3 border-t border-divider pt-3 text-[13px] text-muted-foreground">
+                  <div className="mt-2 space-y-3 border-t border-divider pt-3 text-[13px] text-muted-foreground">
                     <p className="leading-relaxed text-foreground">
                       {latestAssessment.clinical_summary}
                     </p>
@@ -1092,6 +1069,28 @@ export function ClinicalTriagePanel({
                   </div>
                 )}
               </div>
+            </div>
+
+            {/* Bottom Action Bar — Horizontally Aligned With Left Pane Check Symptoms CTA */}
+            <div className="border-t border-divider pt-2.5">
+              <Button
+                variant={bookingOwnsPrimaryCta ? "clinical" : "outline"}
+                className="min-h-11 w-full min-w-0 sm:min-h-9.5"
+                onClick={() => {
+                  setRecommendedSpecialtyFilter(
+                    latestAssessment.recommended_specialty
+                  )
+                  setActiveSection("patient-booking")
+                }}
+              >
+                <span className="truncate">
+                  Book{" "}
+                  {latestAssessment.recommended_specialty
+                    .split("&")[0]
+                    .trim()}
+                </span>
+                <ArrowRightIcon className="size-4 shrink-0" />
+              </Button>
             </div>
           </>
         )}

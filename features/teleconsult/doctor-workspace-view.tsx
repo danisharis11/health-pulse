@@ -1142,7 +1142,7 @@ export function DoctorWorkspaceView() {
             <button
               type="button"
               onClick={() => setShowPastQueue((v) => !v)}
-              className="min-h-11 shrink-0 cursor-pointer rounded-lg border border-dashed border-border px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:border-input hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-9.5"
+              className="min-h-11 shrink-0 cursor-pointer rounded-lg border border-transparent bg-secondary/75 px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-9.5"
             >
               {showPastQueue
                 ? "Hide completed"
@@ -1259,8 +1259,8 @@ export function DoctorWorkspaceView() {
         ))}
       </div>
 
-      {/* 3. VIEWPORT-LOCKED SPLIT-PANE CLINICAL WORKSPACE (Zero Page Scroll on 1280x800) */}
-      <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-border bg-card shadow-2xs xl:h-[calc(100dvh-14.25rem)] xl:min-h-[480px] xl:grid-cols-12 xl:divide-x xl:divide-divider">
+      {/* 3. BALANCED SPLIT-PANE CLINICAL WORKSPACE (Natural Fit, Caps Cleanly Within 1280x800) */}
+      <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-border bg-card shadow-2xs xl:max-h-[calc(100dvh-14.5rem)] xl:grid-cols-12 xl:divide-x xl:divide-divider">
         {/* LEFT PANE (col-span-5): Consult & Triage | History & BP Trend */}
         <div
           className={`min-h-0 flex-col xl:col-span-5 xl:flex ${
@@ -2190,8 +2190,8 @@ export function DoctorWorkspaceView() {
                     setClinicalNotes(e.target.value)
                     clearFieldError("clinicalNotes")
                   }}
-                  rows={2}
-                  className="min-h-[64px] py-2 text-sm leading-5"
+                  rows={4}
+                  className="min-h-[92px] py-2 text-sm leading-5"
                 />
                 {formErrors.clinicalNotes && (
                   <p
@@ -2307,8 +2307,8 @@ export function DoctorWorkspaceView() {
                     setSummaryForPatient(e.target.value)
                     clearFieldError("summaryForPatient")
                   }}
-                  rows={2}
-                  className="min-h-[54px] py-2 text-sm leading-5"
+                  rows={3}
+                  className="min-h-[72px] py-2 text-sm leading-5"
                 />
                 {formErrors.summaryForPatient && (
                   <p

@@ -22,12 +22,12 @@ export function AllergyBanner({
       role="region"
       aria-label="Patient identity and recorded drug allergies"
       className={cn(
-        "flex flex-col gap-2 overflow-hidden rounded-xl border bg-card px-4 py-2.5 shadow-xs lg:sticky lg:top-12 lg:z-20 lg:flex-row lg:items-center lg:justify-between lg:gap-3",
+        "flex flex-col gap-2 overflow-hidden rounded-xl border border-border bg-card px-4 py-2.5 shadow-2xs lg:sticky lg:top-12 lg:z-20 lg:flex-row lg:items-center lg:justify-between lg:gap-3",
         hasSevere
-          ? "border-clinical-danger-border"
+          ? "border-l-[3px] border-l-clinical-danger"
           : hasAllergies
-            ? "border-clinical-amber-border"
-            : "border-border"
+            ? "border-l-[3px] border-l-clinical-amber"
+            : ""
       )}
     >
       {/* Left: Quiet Patient Identity — Masked NRIC visible at ALL viewports for safe verification (F4) */}

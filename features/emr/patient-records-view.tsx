@@ -306,8 +306,8 @@ export function PatientRecordsView() {
         </button>
       </div>
 
-      {/* Viewport-Locked Split-Pane Record Sheet (Zero Page Scroll on 1280x800) */}
-      <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-border bg-card shadow-2xs lg:h-[calc(100dvh-13.75rem)] lg:min-h-[460px] lg:grid-cols-12 lg:divide-x lg:divide-divider print:h-auto print:min-h-0 print:grid-cols-1 print:divide-x-0 print:overflow-visible print:bg-white">
+      {/* Balanced Split-Pane Record Sheet (Natural Fit, Caps Cleanly Within 1280x800 Viewport) */}
+      <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-border bg-card shadow-2xs lg:max-h-[calc(100dvh-13.75rem)] lg:grid-cols-12 lg:divide-x lg:divide-divider print:max-h-none print:grid-cols-1 print:divide-x-0 print:overflow-visible print:bg-white">
         {/* Visit History */}
         <section
           className={`min-w-0 p-4 sm:p-5 lg:col-span-7 lg:block lg:overflow-y-auto print:col-span-1 print:block print:overflow-visible ${
@@ -545,8 +545,8 @@ export function PatientRecordsView() {
                           <span className="min-w-0 break-words text-sm font-medium text-foreground">
                             {item.medication_name}
                           </span>
-                          <span className="shrink-0 text-[13px] font-medium text-primary tabular-nums">
-                            Quantity: {item.quantity}
+                          <span className="shrink-0 text-[13px] font-medium text-foreground tabular-nums">
+                            Qty {item.quantity}
                           </span>
                         </div>
                         <p className="text-[13px] text-muted-foreground tabular-nums">

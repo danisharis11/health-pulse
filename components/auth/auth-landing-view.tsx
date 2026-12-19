@@ -423,10 +423,12 @@ export function AuthLandingView() {
           </div>
         </MotionReveal>
 
-        {/* 2. Single Elevated Auth & 2-Step Registration Card (Right 5 Columns, Zero Box-in-Box) */}
+        {/* 2. Single Elevated Auth & 2-Step Registration Card (Right 5 Columns, Top-Aligned Editorial Grid) */}
         <MotionReveal
           delay={0.04}
-          className="lg:col-span-5 lg:col-start-8 lg:row-span-2 lg:row-start-1 lg:self-center"
+          className={`lg:col-span-5 lg:col-start-8 lg:row-span-2 lg:row-start-1 lg:self-start ${
+            tab === "login" && !pendingMfa ? "lg:mt-7" : ""
+          }`}
         >
           <div className="rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6">
             {(pendingMfa || tab === "register") && (

@@ -510,8 +510,8 @@ export function PharmacistQueueView({
             </button>
           </div>
 
-          {/* 3. VIEWPORT-LOCKED SPLIT-PANE VERIFICATION + COUNSELING SHEET (Zero Page Scroll on 1280x800) */}
-          <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-border bg-card shadow-2xs xl:h-[calc(100dvh-9rem)] xl:min-h-[490px] xl:grid-cols-12 xl:divide-x xl:divide-divider print:h-auto print:min-h-0 print:grid-cols-1 print:divide-x-0 print:overflow-visible print:bg-white">
+          {/* 3. BALANCED SPLIT-PANE VERIFICATION + COUNSELING SHEET (Natural Fit, Caps Cleanly Within 1280x800) */}
+          <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-border bg-card shadow-2xs xl:max-h-[calc(100dvh-9rem)] xl:grid-cols-12 xl:divide-x xl:divide-divider print:max-h-none print:grid-cols-1 print:divide-x-0 print:overflow-visible print:bg-white">
             {/* LEFT (col-span-7): Verification Items + Hairline Safety Checklist + Pinned Confirm Footer */}
             <div
               className={`min-h-0 min-w-0 flex-col xl:col-span-7 xl:flex print:col-span-1 print:flex ${
@@ -691,7 +691,7 @@ export function PharmacistQueueView({
                       <TableHead className="h-8 px-2.5">Dosage</TableHead>
                       <TableHead className="h-8 px-2.5">Frequency</TableHead>
                       <TableHead className="h-8 px-2.5">Duration</TableHead>
-                      <TableHead className="h-8 px-2.5">Qty</TableHead>
+                      <TableHead className="h-8 px-2.5 text-right">Qty</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -738,7 +738,7 @@ export function PharmacistQueueView({
                         <TableCell className="px-2.5 py-2 whitespace-nowrap">
                           {item.duration_days} days
                         </TableCell>
-                        <TableCell className="px-2.5 py-2 font-semibold text-primary tabular-nums">
+                        <TableCell className="px-2.5 py-2 text-right font-semibold text-foreground tabular-nums">
                           {item.quantity}
                         </TableCell>
                       </TableRow>
@@ -919,14 +919,14 @@ export function PharmacistQueueView({
               </div>
 
               {selectedRx.status === "PENDING" ? (
-                /* Pinned Confirm & Hold Footer at Bottom of Left Pane (P0 F3) */
-                <div className="no-print mt-auto flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-t border-divider bg-surface-subtle px-4 py-2.5 sm:px-5">
+                /* Pinned Confirm & Hold Footer Aligned Level With Right Counseling Footer */
+                <div className="no-print mt-auto flex min-h-[57px] shrink-0 flex-wrap items-center justify-between gap-2.5 border-t border-divider bg-surface-subtle/80 px-4 py-2.5 sm:px-5">
                   <span className="text-[13px] text-muted-foreground">
                     {activeHold
                       ? "On hold — awaiting doctor clarification."
                       : allChecksPassed
                         ? "Ready to dispense."
-                        : ""}
+                        : "Complete 3 checks to dispense"}
                   </span>
                   <div className="flex flex-wrap items-center gap-2">
                     <Button
@@ -1103,7 +1103,7 @@ export function PharmacistQueueView({
                 )}
               </div>
 
-              <div className="flex flex-1 flex-col justify-between gap-4 p-4 sm:p-5">
+              <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5 print:overflow-visible">
                 {loadingGuide ? (
                   <div className="space-y-3">
                     <div className="space-y-1.5 rounded-md bg-background p-3">
@@ -1118,150 +1118,148 @@ export function PharmacistQueueView({
                   </div>
                 ) : (
                   activeCounselingData && (
-                    <>
-                      <div className="space-y-4">
-                        {/* Precautions Shown ONLY When Allergies / Override / Tailored Alerts Exist */}
-                        {activeCounselingData.keyPrecautions.length > 0 && (
-                          <div className="space-y-1.5 rounded-lg border border-clinical-amber-border/70 bg-clinical-amber-soft/50 px-3 py-2.5">
-                            <p className="text-[13px] font-semibold text-foreground">
-                              Precautions
-                            </p>
-                            <ul className="list-disc space-y-1 pl-4 text-[13px] leading-snug text-foreground/90">
-                              {activeCounselingData.keyPrecautions.map(
-                                (tip, idx) => (
-                                  <li key={idx}>{tip}</li>
-                                )
-                              )}
-                            </ul>
-                          </div>
-                        )}
-
-                        {/* ENGLISH LABEL BLOCK (Visible on EN tab & Always Printed) */}
-                        <div
-                          className={
-                            slipLang === "en"
-                              ? "space-y-3"
-                              : "hidden space-y-3 print:block"
-                          }
-                        >
-                          <p className="hidden text-[13px] font-semibold text-foreground print:block">
-                            English medication guide
+                    <div className="space-y-4">
+                      {/* Precautions Shown ONLY When Allergies / Override / Tailored Alerts Exist */}
+                      {activeCounselingData.keyPrecautions.length > 0 && (
+                        <div className="space-y-1.5 rounded-lg border border-clinical-amber-border/70 bg-clinical-amber-soft/50 px-3 py-2.5">
+                          <p className="text-[13px] font-semibold text-foreground">
+                            Precautions
                           </p>
-                          {counselingGuide ? (
-                            <p className="text-sm leading-relaxed text-pretty text-foreground/90">
-                              {counselingGuide.data.summaryEn}
-                            </p>
-                          ) : (
-                            <ul className="divide-y divide-divider">
-                              {selectedRx.items.map((item) => (
-                                <li
-                                  key={`en-${item.item_id}`}
-                                  className="space-y-0.5 py-2.5 first:pt-0 last:pb-0"
-                                >
-                                  <div className="flex items-baseline justify-between gap-2">
-                                    <span className="text-sm font-medium text-foreground">
-                                      {item.medication_name}
-                                    </span>
-                                    <span className="shrink-0 text-[13px] text-muted-foreground tabular-nums">
-                                      {item.duration_days}{" "}
-                                      {item.duration_days === 1
-                                        ? "day"
-                                        : "days"}
-                                    </span>
-                                  </div>
-                                  <p className="text-[13px] leading-snug text-muted-foreground">
-                                    {item.instructions}
-                                  </p>
-                                </li>
-                              ))}
-                            </ul>
-                          )}
-                          <p className="border-t border-divider pt-3 text-[13px] leading-snug text-muted-foreground">
-                            <strong className="font-medium text-foreground">
-                              Missed dose:
-                            </strong>{" "}
-                            {activeCounselingData.missedDoseEn}
-                          </p>
-                        </div>
-
-                        {/* BAHASA MELAYU LABEL BLOCK (Visible on BM tab & Always Printed) */}
-                        <div
-                          className={
-                            slipLang === "bm"
-                              ? "space-y-3"
-                              : "hidden space-y-3 print:block print:border-t print:border-divider print:pt-3"
-                          }
-                        >
-                          <p className="hidden text-[13px] font-semibold text-primary print:block">
-                            Panduan Bahasa Melayu
-                          </p>
-                          {counselingGuide ? (
-                            <p className="text-sm leading-relaxed text-pretty text-foreground/90">
-                              {counselingGuide.data.summaryBm}
-                            </p>
-                          ) : (
-                            <ul className="divide-y divide-divider">
-                              {selectedRx.items.map((item) => (
-                                <li
-                                  key={`bm-${item.item_id}`}
-                                  className="space-y-0.5 py-2.5 first:pt-0 last:pb-0"
-                                >
-                                  <div className="flex items-baseline justify-between gap-2">
-                                    <span className="text-sm font-medium text-foreground">
-                                      {item.medication_name}
-                                    </span>
-                                    <span className="shrink-0 text-[13px] text-muted-foreground tabular-nums">
-                                      {item.duration_days} hari
-                                    </span>
-                                  </div>
-                                  <p className="text-[13px] leading-snug text-muted-foreground">
-                                    {translateMedicationInstructionBm(
-                                      item.medication_name,
-                                      item.instructions,
-                                      item.duration_days
-                                    )}
-                                  </p>
-                                </li>
-                              ))}
-                            </ul>
-                          )}
-                          <p className="border-t border-divider pt-3 text-[13px] leading-snug text-muted-foreground">
-                            <strong className="font-medium text-foreground">
-                              Terlupa dos:
-                            </strong>{" "}
-                            {activeCounselingData.missedDoseBm}
-                          </p>
-                        </div>
-                      </div>
-
-                      {selectedRx.status === "PENDING" && (
-                        <div className="no-print flex items-center justify-between gap-2 border-t border-divider pt-3 text-xs text-muted-foreground">
-                          <span>Prints in both EN &amp; BM</span>
-                          <div className="flex items-center gap-3">
-                            {counselingGuide && (
-                              <button
-                                type="button"
-                                onClick={() => setCounselingGuide(null)}
-                                className="inline-flex min-h-11 cursor-pointer items-center rounded font-medium text-muted-foreground hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-7"
-                              >
-                                Reset
-                              </button>
+                          <ul className="list-disc space-y-1 pl-4 text-[13px] leading-snug text-foreground/90">
+                            {activeCounselingData.keyPrecautions.map(
+                              (tip, idx) => (
+                                <li key={idx}>{tip}</li>
+                              )
                             )}
-                            <button
-                              type="button"
-                              disabled={loadingGuide}
-                              onClick={handleGenerateCounselingGuide}
-                              className="inline-flex min-h-11 cursor-pointer items-center rounded font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60 sm:min-h-7"
-                            >
-                              {loadingGuide ? "Tailoring..." : "Tailor wording"}
-                            </button>
-                          </div>
+                          </ul>
                         </div>
                       )}
-                    </>
+
+                      {/* ENGLISH LABEL BLOCK (Visible on EN tab & Always Printed) */}
+                      <div
+                        className={
+                          slipLang === "en"
+                            ? "space-y-3"
+                            : "hidden space-y-3 print:block"
+                        }
+                      >
+                        <p className="hidden text-[13px] font-semibold text-foreground print:block">
+                          English medication guide
+                        </p>
+                        {counselingGuide ? (
+                          <p className="text-sm leading-relaxed text-pretty text-foreground/90">
+                            {counselingGuide.data.summaryEn}
+                          </p>
+                        ) : (
+                          <ul className="divide-y divide-divider">
+                            {selectedRx.items.map((item) => (
+                              <li
+                                key={`en-${item.item_id}`}
+                                className="space-y-0.5 py-2.5 first:pt-0 last:pb-0"
+                              >
+                                <div className="flex items-baseline justify-between gap-2">
+                                  <span className="text-sm font-medium text-foreground">
+                                    {item.medication_name}
+                                  </span>
+                                  <span className="shrink-0 text-[13px] text-muted-foreground tabular-nums">
+                                    {item.duration_days}{" "}
+                                    {item.duration_days === 1
+                                      ? "day"
+                                      : "days"}
+                                  </span>
+                                </div>
+                                <p className="text-[13px] leading-snug text-muted-foreground">
+                                  {item.instructions}
+                                </p>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                        <p className="border-t border-divider pt-3 text-[13px] leading-snug text-muted-foreground">
+                          <strong className="font-medium text-foreground">
+                            Missed dose:
+                          </strong>{" "}
+                          {activeCounselingData.missedDoseEn}
+                        </p>
+                      </div>
+
+                      {/* BAHASA MELAYU LABEL BLOCK (Visible on BM tab & Always Printed) */}
+                      <div
+                        className={
+                          slipLang === "bm"
+                            ? "space-y-3"
+                            : "hidden space-y-3 print:block print:border-t print:border-divider print:pt-3"
+                        }
+                      >
+                        <p className="hidden text-[13px] font-semibold text-primary print:block">
+                          Panduan Bahasa Melayu
+                        </p>
+                        {counselingGuide ? (
+                          <p className="text-sm leading-relaxed text-pretty text-foreground/90">
+                            {counselingGuide.data.summaryBm}
+                          </p>
+                        ) : (
+                          <ul className="divide-y divide-divider">
+                            {selectedRx.items.map((item) => (
+                              <li
+                                key={`bm-${item.item_id}`}
+                                className="space-y-0.5 py-2.5 first:pt-0 last:pb-0"
+                              >
+                                <div className="flex items-baseline justify-between gap-2">
+                                  <span className="text-sm font-medium text-foreground">
+                                    {item.medication_name}
+                                  </span>
+                                  <span className="shrink-0 text-[13px] text-muted-foreground tabular-nums">
+                                    {item.duration_days} hari
+                                  </span>
+                                </div>
+                                <p className="text-[13px] leading-snug text-muted-foreground">
+                                  {translateMedicationInstructionBm(
+                                    item.medication_name,
+                                    item.instructions,
+                                    item.duration_days
+                                  )}
+                                </p>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                        <p className="border-t border-divider pt-3 text-[13px] leading-snug text-muted-foreground">
+                          <strong className="font-medium text-foreground">
+                            Terlupa dos:
+                          </strong>{" "}
+                          {activeCounselingData.missedDoseBm}
+                        </p>
+                      </div>
+                    </div>
                   )
                 )}
               </div>
+
+              {selectedRx.status === "PENDING" && activeCounselingData && (
+                <div className="no-print mt-auto flex min-h-[57px] shrink-0 items-center justify-between gap-2 border-t border-divider bg-surface-subtle/80 px-4 py-2.5 text-xs text-muted-foreground sm:px-5">
+                  <span>Prints in both EN &amp; BM</span>
+                  <div className="flex items-center gap-3">
+                    {counselingGuide && (
+                      <button
+                        type="button"
+                        onClick={() => setCounselingGuide(null)}
+                        className="inline-flex min-h-11 cursor-pointer items-center rounded font-medium text-muted-foreground hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-7"
+                      >
+                        Reset
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={loadingGuide}
+                      onClick={handleGenerateCounselingGuide}
+                      className="inline-flex min-h-11 cursor-pointer items-center rounded font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60 sm:min-h-7"
+                    >
+                      {loadingGuide ? "Tailoring..." : "Tailor wording"}
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </>

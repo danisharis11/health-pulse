@@ -600,9 +600,15 @@ export function PatientAppointmentsView() {
             <span className="font-semibold text-foreground">
               {getDoctorName(nextUpcoming.doctor_id)}
             </span>
+            <span aria-hidden="true" className="hidden text-border sm:inline">
+              ·
+            </span>
             <span className="text-muted-foreground tabular-nums">
               {getDateMeta(nextUpcoming.scheduled_date).fullLabel} ·{" "}
               {nextUpcoming.scheduled_time}
+            </span>
+            <span aria-hidden="true" className="hidden text-border sm:inline">
+              ·
             </span>
             <span className="hidden text-muted-foreground sm:inline">
               {formatBranchShort(getBranchName(nextUpcoming.branch_id))} ·{" "}
@@ -826,7 +832,7 @@ export function PatientAppointmentsView() {
                 onScroll={syncDateScrollFade}
                 role="group"
                 aria-label="Select appointment date"
-                className="flex items-center gap-1.5 overflow-x-auto pr-2 sm:pr-0"
+                className="flex items-center gap-1.5 overflow-x-auto pr-8 sm:pr-0"
               >
                 <span className="inline-flex shrink-0 items-center text-muted-foreground">
                   <CalendarBlankIcon className="size-3.5" aria-hidden="true" />
@@ -857,7 +863,7 @@ export function PatientAppointmentsView() {
               {canScrollDatesRight && (
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-y-0 right-0 w-4 bg-gradient-to-l from-background to-transparent sm:hidden"
+                  className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-background via-background/85 to-transparent sm:hidden"
                 />
               )}
             </div>
@@ -1078,29 +1084,32 @@ export function PatientAppointmentsView() {
                 >
                   <CardContent className="flex flex-1 flex-col justify-between gap-2.5">
                     <div className="space-y-1.5">
-                      <div className="flex items-start justify-between gap-2.5">
-                        <div className="flex min-w-0 items-center gap-2.5">
-                          <span
-                            aria-hidden="true"
-                            className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-semibold text-accent-foreground"
-                          >
-                            {getPersonInitials(doc.full_name)}
-                          </span>
-                          <div className="min-w-0">
+                      <div className="flex items-start gap-2.5">
+                        <span
+                          aria-hidden="true"
+                          className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-semibold text-accent-foreground"
+                        >
+                          {getPersonInitials(doc.full_name)}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-baseline justify-between gap-2">
                             <p
                               title={doc.full_name}
                               className="truncate text-[14.5px] font-semibold text-foreground"
                             >
                               {formatShortName(doc.full_name)}
                             </p>
-                            <p className="text-[13px] leading-snug font-medium text-primary">
-                              {doc.specialty}
-                            </p>
+                            <span className="clinical-code shrink-0 text-[13.5px] font-semibold text-foreground">
+                              {formatRM(doc.consult_fee_rm)}
+                            </span>
                           </div>
+                          <p
+                            title={doc.specialty}
+                            className="truncate text-[13px] leading-snug font-medium text-primary"
+                          >
+                            {doc.specialty}
+                          </p>
                         </div>
-                        <span className="clinical-code shrink-0 text-sm font-semibold text-foreground">
-                          {formatRM(doc.consult_fee_rm)}
-                        </span>
                       </div>
 
                       <div className="flex items-center justify-between gap-2 pt-0.5 text-[13px] text-muted-foreground">

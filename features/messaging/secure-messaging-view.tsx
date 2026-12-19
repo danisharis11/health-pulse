@@ -194,7 +194,7 @@ export function SecureMessagingView({
         ]
 
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-3 lg:h-[calc(100dvh-5.5rem)] lg:min-h-[500px]">
+    <div className="mx-auto flex max-w-4xl flex-col gap-3 lg:h-[min(calc(100dvh-7.5rem),540px)]">
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5">
         <h1 className="text-[19px] leading-tight font-semibold tracking-tight text-foreground">
           Messages
@@ -365,7 +365,7 @@ export function SecureMessagingView({
           role="log"
           aria-live="polite"
           aria-label="Clinical message thread"
-          className="max-h-[28dvh] min-h-[140px] flex-1 space-y-3 overflow-y-auto bg-background px-3.5 py-3 sm:px-5 lg:max-h-none lg:min-h-0"
+          className="max-h-[30dvh] min-h-[160px] flex-1 space-y-3 overflow-y-auto bg-background px-4 py-4 sm:px-5 lg:max-h-none lg:min-h-0"
         >
           {thread.length === 0 && !sendingBody ? (
             <div className="flex h-full min-h-[140px] items-center justify-center text-center text-sm text-muted-foreground">
