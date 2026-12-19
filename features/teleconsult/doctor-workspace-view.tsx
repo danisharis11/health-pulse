@@ -6,7 +6,6 @@ import {
   CheckCircleIcon,
   MicrophoneIcon,
   MicrophoneSlashIcon,
-  ShieldCheckIcon,
   ShieldWarningIcon,
   TrashIcon,
   VideoCameraIcon,
@@ -49,6 +48,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { useHealthPulse } from "@/hooks/use-healthpulse"
 import { useLocalMedia } from "@/hooks/use-local-media"
+import { ageToBand } from "@/lib/clinic-defaults"
 import {
   checkAllergyConflict,
   findSafeAllergyAlternative,
@@ -165,6 +165,20 @@ function formatTitleCase(raw: string): string {
   return raw.charAt(0).toUpperCase() + raw.slice(1).toLowerCase()
 }
 
+function formatQueueDateShort(isoDate: string): string {
+  try {
+    const dt = new Date(`${isoDate}T00:00:00+08:00`)
+    if (Number.isNaN(dt.getTime())) return isoDate
+    return new Intl.DateTimeFormat("en-MY", {
+      timeZone: "Asia/Kuala_Lumpur",
+      day: "numeric",
+      month: "short",
+    }).format(dt)
+  } catch {
+    return isoDate
+  }
+}
+
 function CallDurationTimer({ active }: { active: boolean }) {
   const [seconds, setSeconds] = React.useState(0)
 
@@ -203,6 +217,7 @@ function CallDurationTimer({ active }: { active: boolean }) {
 export function DoctorWorkspaceView() {
   const {
     state,
+    heldPrescriptions,
     activeDoctorId,
     icd10Catalog,
     medicationFormulary,
@@ -210,6 +225,7 @@ export function DoctorWorkspaceView() {
     markTriageImported,
     completeConsultationAndPrescribe,
     setActivePatientId,
+    setActiveSection,
     handleSessionExpired,
   } = useHealthPulse()
 
@@ -713,16 +729,7 @@ export function DoctorWorkspaceView() {
     if (!patient || pastRecords.length === 0) return
     setLoadingDigest(true)
     try {
-      const ageBand =
-        patient.age < 12
-          ? "Under 12"
-          : patient.age < 25
-            ? "12-24"
-            : patient.age < 45
-              ? "25-44"
-              : patient.age < 60
-                ? "45-59"
-                : "60 and above"
+      const ageBand = ageToBand(patient.age)
 
       const res = await fetch("/api/clinical-assist", {
         method: "POST",
@@ -1107,7 +1114,7 @@ export function DoctorWorkspaceView() {
               >
                 <span className="text-[13px] font-medium text-primary tabular-nums">
                   {appt.scheduled_date !== todayIso && appt.status === "BOOKED"
-                    ? `${appt.scheduled_date.slice(5)} · `
+                    ? `${formatQueueDateShort(appt.scheduled_date)} · `
                     : ""}
                   {appt.scheduled_time}
                 </span>
@@ -1152,43 +1159,101 @@ export function DoctorWorkspaceView() {
         branchName={getBranchName(patient.primary_branch_id)}
       />
 
-      {/* Mobile / Tablet Pane Switcher (1-Tap Toggle Between Consult & Charting/Rx) */}
+      {/* Pharmacist Clinical Hold Alert (Closed-Loop Cross-Role Visibility) */}
+      {(() => {
+        const patientHeldRxs = state.prescriptions.filter(
+          (rx) =>
+            rx.patient_id === patient.patient_id &&
+            rx.status !== "DISPENSED" &&
+            Boolean(heldPrescriptions[rx.prescription_id])
+        )
+        if (patientHeldRxs.length === 0) return null
+        const heldRx = patientHeldRxs[0]
+        const holdInfo = heldPrescriptions[heldRx.prescription_id]
+        return (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-clinical-amber-border bg-clinical-amber-soft px-3.5 py-2 text-[13px] text-clinical-amber"
+          >
+            <span>
+              <strong className="font-semibold">
+                Pharmacy hold on{" "}
+                <span className="clinical-code">{heldRx.rx_code}</span>:
+              </strong>{" "}
+              {holdInfo.reason} ({holdInfo.heldBy})
+            </span>
+          </div>
+        )
+      })()}
+
+      {/* Single Flat 4-Tab Mobile / Tablet Bar (Eliminates Double-Stacked Line Tabs < xl) */}
       <div
         role="tablist"
-        aria-label="Doctor workspace panes"
-        className="flex items-center gap-5 border-b border-divider xl:hidden"
+        aria-label="Doctor workspace sections"
+        className="flex items-center gap-4 overflow-x-auto border-b border-divider xl:hidden"
       >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mobilePane === "consult"}
-          onClick={() => setMobilePane("consult")}
-          className={`relative inline-flex min-h-11 cursor-pointer items-center gap-1.5 px-1 text-[13.5px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
-            mobilePane === "consult"
-              ? "font-semibold text-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-[1.5px] after:bg-primary"
-              : "text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          <span>Consult &amp; history</span>
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mobilePane === "chart"}
-          onClick={() => setMobilePane("chart")}
-          className={`relative inline-flex min-h-11 cursor-pointer items-center gap-1.5 px-1 text-[13.5px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
-            mobilePane === "chart"
-              ? "font-semibold text-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-[1.5px] after:bg-primary"
-              : "text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          <span>Chart &amp; Rx</span>
-          {draftItems.length > 0 && (
-            <span className="rounded-full bg-accent px-1.5 py-0.5 text-xs font-semibold text-accent-foreground tabular-nums">
-              {draftItems.length}
-            </span>
-          )}
-        </button>
+        {(
+          [
+            {
+              key: "consult",
+              label: "Consult",
+              active: mobilePane === "consult" && leftTab === "consult",
+              onClick: () => {
+                setMobilePane("consult")
+                setLeftTab("consult")
+              },
+            },
+            {
+              key: "emr",
+              label: "History",
+              count: pastRecords.length,
+              active: mobilePane === "consult" && leftTab === "emr",
+              onClick: () => {
+                setMobilePane("consult")
+                setLeftTab("emr")
+              },
+            },
+            {
+              key: "notes",
+              label: "Chart",
+              active: mobilePane === "chart" && rightTab === "notes",
+              onClick: () => {
+                setMobilePane("chart")
+                setRightTab("notes")
+              },
+            },
+            {
+              key: "rx",
+              label: "Rx",
+              count: draftItems.length,
+              active: mobilePane === "chart" && rightTab === "rx",
+              onClick: () => {
+                setMobilePane("chart")
+                setRightTab("rx")
+              },
+            },
+          ] as const
+        ).map((item) => (
+          <button
+            key={item.key}
+            type="button"
+            role="tab"
+            aria-selected={item.active}
+            onClick={item.onClick}
+            className={`relative inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 px-1.5 text-[13.5px] font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
+              item.active
+                ? "font-semibold text-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-[1.5px] after:bg-primary"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <span>{item.label}</span>
+            {"count" in item && item.count !== undefined && (
+              <span className="text-xs text-muted-foreground tabular-nums">
+                {item.count}
+              </span>
+            )}
+          </button>
+        ))}
       </div>
 
       {/* 3. VIEWPORT-LOCKED SPLIT-PANE CLINICAL WORKSPACE (Zero Page Scroll on 1280x800) */}
@@ -1204,7 +1269,7 @@ export function DoctorWorkspaceView() {
             onValueChange={(v) => setLeftTab(v as "consult" | "emr")}
             className="flex min-h-0 flex-1 flex-col gap-0"
           >
-            <div className="shrink-0 overflow-x-auto overflow-y-hidden border-b border-divider px-4 pt-1.5 sm:px-5">
+            <div className="hidden shrink-0 overflow-x-auto overflow-y-hidden border-b border-divider px-4 pt-1.5 sm:px-5 xl:block">
               <TabsList
                 variant="line"
                 className="w-max min-w-full justify-start gap-5 border-0"
@@ -1471,22 +1536,34 @@ export function DoctorWorkspaceView() {
                 </p>
               )}
 
-              {/* Quick Cross-Branch Baseline Snapshot (Reduces Tab Switching & Fills Lower Pane Purposefully) */}
+              {/* Quick Cross-Branch Baseline Snapshot & Direct Patient Message Shortcut */}
               {pastRecords.length > 0 && (
-                <div className="space-y-2 border-t border-divider pt-3.5">
+                <div className="space-y-1.5 border-t border-divider pt-3.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[13px] font-semibold text-foreground">
                       Latest recorded visit
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => setLeftTab("emr")}
-                      className="inline-flex min-h-11 cursor-pointer items-center rounded text-xs font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-7"
-                    >
-                      View all {pastRecords.length} visits
-                    </button>
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActivePatientId(patient.patient_id)
+                          setActiveSection("doctor-messages")
+                        }}
+                        className="inline-flex min-h-11 cursor-pointer items-center rounded text-[13px] font-medium text-muted-foreground hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-7"
+                      >
+                        Message patient
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setLeftTab("emr")}
+                        className="inline-flex min-h-11 cursor-pointer items-center rounded text-[13px] font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-7"
+                      >
+                        All {pastRecords.length} visits
+                      </button>
+                    </div>
                   </div>
-                  <div className="space-y-1 rounded-lg border border-border bg-surface-subtle/60 p-3 text-[13px]">
+                  <div className="space-y-0.5 rounded-lg bg-surface-subtle/60 px-3 py-2.5 text-[13px]">
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
                       <span className="font-medium text-foreground">
                         {pastRecords[0].diagnosis_title}
@@ -1495,7 +1572,7 @@ export function DoctorWorkspaceView() {
                         {pastRecords[0].icd10_code}
                       </span>
                     </div>
-                    <p className="text-xs text-muted-foreground tabular-nums">
+                    <p className="text-[13px] text-muted-foreground tabular-nums">
                       {getBranchCode(pastRecords[0].branch_id)} ·{" "}
                       {formatShortTimestamp(pastRecords[0].created_at)}
                       {pastRecords[0].vitals?.bloodPressure
@@ -1831,7 +1908,7 @@ export function DoctorWorkspaceView() {
             onValueChange={(v) => setRightTab(v as "notes" | "rx")}
             className="flex min-h-0 flex-1 flex-col gap-0"
           >
-            <div className="flex shrink-0 items-center justify-between gap-2 overflow-x-auto overflow-y-hidden border-b border-divider px-4 pt-1.5 sm:px-5">
+            <div className="hidden shrink-0 items-center justify-between gap-2 overflow-x-auto overflow-y-hidden border-b border-divider px-4 pt-1.5 sm:px-5 xl:flex">
               <TabsList
                 variant="line"
                 className="w-max justify-start gap-5 border-0"
@@ -1846,9 +1923,6 @@ export function DoctorWorkspaceView() {
                   </span>
                 </TabsTrigger>
               </TabsList>
-              <span className="hidden truncate pb-1.5 text-xs text-muted-foreground sm:inline">
-                {doctor ? formatShortName(doctor.full_name) : ""}
-              </span>
             </div>
 
             {/* RIGHT TAB 1: Vitals, ICD-10, Clinical Notes & Bilingual Summary */}
@@ -2255,29 +2329,7 @@ export function DoctorWorkspaceView() {
                 <span className="tabular-nums">{formattedVitalsSummary}</span>
               </div>
 
-              {patient.allergies.length > 0 ? (
-                <div className="flex items-center gap-2 rounded-md border border-clinical-danger-border bg-clinical-danger-soft px-3.5 py-2.5 text-[13px] text-clinical-danger">
-                  <ShieldWarningIcon
-                    className="size-4 shrink-0"
-                    weight="fill"
-                  />
-                  <span>
-                    <strong>Hard-stop allergy guard active:</strong> blocks{" "}
-                    {patient.allergies.map((a) => a.allergen).join(", ")} with
-                    class-matched safe alternatives.
-                  </span>
-                </div>
-              ) : (
-                <div className="flex items-center gap-2 rounded-md border border-clinical-emerald-border bg-clinical-emerald-soft px-3.5 py-2.5 text-[13px] text-clinical-emerald">
-                  <ShieldCheckIcon className="size-4 shrink-0" weight="fill" />
-                  <span>
-                    No known drug allergies recorded (NKA) · Formulary safety
-                    checks active.
-                  </span>
-                </div>
-              )}
-
-              {/* Formulary Selector + Add */}
+              {/* Formulary Selector + Add (Sticky AllergyBanner above already enforces allergy visibility) */}
               <div className="flex items-center gap-2">
                 <NativeSelect
                   aria-label="Select medication from formulary"

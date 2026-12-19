@@ -63,6 +63,7 @@ export function SecureMessagingView({
       : activeDoctorId
   )
   const [sendingBody, setSendingBody] = React.useState<string | null>(null)
+  const [patientQuery, setPatientQuery] = React.useState("")
   const streamEndRef = React.useRef<HTMLDivElement | null>(null)
 
   const effectiveDoctorId =
@@ -185,7 +186,7 @@ export function SecureMessagingView({
           },
           {
             label: "Prescription ready",
-            text: "Your prescription has been sent to Harmoni Care Pharmacy for pickup.",
+            text: `Your prescription has been sent to ${clinicSettings.network_profile.pharmacyName} for pickup.`,
           },
           {
             label: "Seek clinic if dizzy",
@@ -196,16 +197,11 @@ export function SecureMessagingView({
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-3 lg:h-[calc(100dvh-5.5rem)] lg:min-h-[500px]">
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5">
-        <div>
-          <h1 className="text-[19px] leading-tight font-semibold tracking-tight text-foreground">
-            Messages
-          </h1>
-          <p className="hidden text-[13px] text-muted-foreground sm:block">
-            Care thread with {otherName}.
-          </p>
-        </div>
+        <h1 className="text-[19px] leading-tight font-semibold tracking-tight text-foreground">
+          Messages
+        </h1>
 
-        <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2.5 sm:gap-3">
+        <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2 sm:gap-2.5">
           {perspective === "PATIENT" && (
             <div
               role="group"
@@ -246,48 +242,63 @@ export function SecureMessagingView({
           )}
 
           {perspective === "DOCTOR" && (
-            <div
-              role="group"
-              aria-label="Select patient thread"
-              className="flex max-w-full items-center gap-1 overflow-x-auto rounded-lg border border-border bg-secondary p-1"
-            >
-              {state.patients.map((pt) => {
-                const active = pt.patient_id === activePatientId
-                const unreadCount = state.messages.filter(
-                  (m) =>
-                    m.patient_id === pt.patient_id &&
-                    m.doctor_id === effectiveDoctorId &&
-                    m.sender_role === "PATIENT" &&
-                    !m.is_read
-                ).length
-                return (
-                  <button
-                    key={pt.patient_id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setActivePatientId(pt.patient_id)}
-                    className={`inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border px-3 text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:min-h-8 ${
-                      active
-                        ? "border-surface-elevated-border bg-surface-elevated font-semibold text-foreground shadow-2xs"
-                        : "border-transparent text-muted-foreground hover:text-foreground"
-                    }`}
-                  >
-                    <span>{formatShortName(pt.full_name)}</span>
-                    {unreadCount > 0 && (
-                      <span className="rounded-full bg-brand-blue px-1.5 py-0.5 text-xs leading-none font-semibold text-white tabular-nums">
-                        {unreadCount}
-                      </span>
-                    )}
-                  </button>
-                )
-              })}
-            </div>
+            <>
+              {state.patients.length >= 4 && (
+                <Input
+                  value={patientQuery}
+                  onChange={(e) => setPatientQuery(e.target.value)}
+                  aria-label="Filter patient threads"
+                  placeholder="Filter patient..."
+                  className="h-11 w-40 text-[13px] sm:h-8.5"
+                />
+              )}
+              <div
+                role="group"
+                aria-label="Select patient thread"
+                className="flex max-w-full items-center gap-1 overflow-x-auto rounded-lg border border-border bg-secondary p-1"
+              >
+                {state.patients
+                  .filter((pt) => {
+                    const q = patientQuery.trim().toLowerCase()
+                    if (!q) return true
+                    return (
+                      pt.full_name.toLowerCase().includes(q) ||
+                      pt.mrn.toLowerCase().includes(q)
+                    )
+                  })
+                  .map((pt) => {
+                    const active = pt.patient_id === activePatientId
+                    const unreadCount = state.messages.filter(
+                      (m) =>
+                        m.patient_id === pt.patient_id &&
+                        m.doctor_id === effectiveDoctorId &&
+                        m.sender_role === "PATIENT" &&
+                        !m.is_read
+                    ).length
+                    return (
+                      <button
+                        key={pt.patient_id}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setActivePatientId(pt.patient_id)}
+                        className={`inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border px-3 text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:min-h-8 ${
+                          active
+                            ? "border-surface-elevated-border bg-surface-elevated font-semibold text-foreground shadow-2xs"
+                            : "border-transparent text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        <span>{formatShortName(pt.full_name)}</span>
+                        {unreadCount > 0 && (
+                          <span className="rounded-full bg-brand-blue px-1.5 py-0.5 text-xs leading-none font-semibold text-white tabular-nums">
+                            {unreadCount}
+                          </span>
+                        )}
+                      </button>
+                    )
+                  })}
+              </div>
+            </>
           )}
-
-          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-            <LockKeyIcon className="size-3.5 text-clinical-emerald" />
-            TLS &amp; PDPA encrypted
-          </span>
         </div>
       </div>
 
@@ -495,10 +506,16 @@ export function SecureMessagingView({
 
           {perspective === "PATIENT" ? (
             <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-xs text-muted-foreground sm:text-[13px]">
-              <span>
-                Routine follow-up only. For chest pain, breathing difficulty, or
-                emergencies, call{" "}
-                {clinicSettings.emergency_contact.emergencyNumber} immediately.
+              <span className="inline-flex items-center gap-1.5">
+                <LockKeyIcon
+                  className="size-3.5 shrink-0 text-clinical-emerald"
+                  aria-hidden="true"
+                />
+                <span>
+                  Encrypted PDPA thread · Routine follow-up only. For
+                  emergencies, call{" "}
+                  {clinicSettings.emergency_contact.emergencyNumber}.
+                </span>
               </span>
               <a
                 href={`tel:${clinicSettings.emergency_contact.emergencyNumber}`}
@@ -511,9 +528,15 @@ export function SecureMessagingView({
               </a>
             </div>
           ) : (
-            <p className="pt-0.5 text-xs text-muted-foreground">
-              Encrypted clinician-to-patient follow-up thread · Recorded under
-              Harmoni Care PDPA 2010 care logs.
+            <p className="inline-flex items-center gap-1.5 pt-0.5 text-xs text-muted-foreground">
+              <LockKeyIcon
+                className="size-3.5 shrink-0 text-clinical-emerald"
+                aria-hidden="true"
+              />
+              <span>
+                TLS &amp; PDPA 2010 encrypted clinician thread ·{" "}
+                {clinicSettings.network_profile.shortName} care logs.
+              </span>
             </p>
           )}
         </div>

@@ -153,6 +153,9 @@ export const pharmacyInteractionCheckRequestSchema = z.object({
 export const adminAnomalyScanRequestSchema = z.object({
   action: z.literal("admin-anomaly-scan"),
   branchScopeLabel: z.string().trim().min(2).max(100),
+  targetTeleconsultPct: z.number().min(0).max(100).default(35),
+  hospitalShort: z.string().trim().min(2).max(24).optional(),
+  emergencyNumber: z.string().trim().min(2).max(12).optional(),
   branches: z
     .array(
       z.object({

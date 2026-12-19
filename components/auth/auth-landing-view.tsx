@@ -325,7 +325,7 @@ export function AuthLandingView() {
         return
       }
       toast.success(
-        `Welcome, ${result.patient.full_name} (${result.patient.mrn}). Your Harmoni Care account is active.`
+        `Welcome, ${result.patient.full_name} (${result.patient.mrn}). Your ${publicClinicSettings.network_profile.shortName} account is active.`
       )
     } finally {
       setSubmitting(false)
@@ -333,6 +333,7 @@ export function AuthLandingView() {
   }
 
   const emergency = publicClinicSettings.emergency_contact
+  const network = publicClinicSettings.network_profile
 
   return (
     <div className="flex min-h-dvh flex-col bg-background text-foreground">
@@ -355,10 +356,8 @@ export function AuthLandingView() {
                 HealthPulse
               </p>
               <p className="truncate text-[13px] leading-tight text-muted-foreground">
-                <span className="sm:hidden">Harmoni Care</span>
-                <span className="hidden sm:inline">
-                  Harmoni Care Polyclinic Network
-                </span>
+                <span className="sm:hidden">{network.shortName}</span>
+                <span className="hidden sm:inline">{network.name}</span>
               </p>
             </div>
           </div>
@@ -417,7 +416,7 @@ export function AuthLandingView() {
               </span>
             </p>
             <h1 className="text-[28px] leading-[1.12] font-bold tracking-[-0.03em] text-balance text-foreground sm:text-[34px]">
-              Unified care across Harmoni Care Batu Pahat
+              Unified care across {network.shortName} {network.regionShort}
             </h1>
             <p className="max-w-[52ch] text-sm leading-relaxed text-pretty text-muted-foreground">
               Private symptom checks, upfront clinic fees, shared medical
@@ -445,7 +444,7 @@ export function AuthLandingView() {
                 {pendingMfa
                   ? "Single-use 6-digit staff verification code"
                   : tab === "login"
-                    ? "For patients and Harmoni Care staff"
+                    ? `For patients and ${network.shortName} staff`
                     : `Step ${regStep} of 2 · ${regStep === 1 ? "Your details" : "Clinic & PDPA 2010 privacy"}`}
               </p>
             </div>
@@ -465,7 +464,7 @@ export function AuthLandingView() {
               {!pendingMfa && (
                 <TabsList
                   variant="line"
-                  className="h-9.5 w-full justify-start gap-6 border-b border-divider"
+                  className="w-full justify-start gap-6 border-b border-divider"
                 >
                   <TabsTrigger value="login" className="flex-none px-0 pb-2">
                     Sign in
@@ -625,7 +624,7 @@ export function AuthLandingView() {
                         <button
                           type="button"
                           onClick={() => setForgotOpen(true)}
-                          className="inline-flex min-h-9 cursor-pointer items-center rounded text-[13px] font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-0"
+                          className="inline-flex min-h-11 cursor-pointer items-center rounded text-[13px] font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-0"
                         >
                           Forgot password?
                         </button>
@@ -689,18 +688,7 @@ export function AuthLandingView() {
                     </Button>
 
                     <p className="text-center text-[13px] text-muted-foreground">
-                      Staff verify with a 6-digit code. New patient?{" "}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setTab("register")
-                          setRegStep(1)
-                          setLoginError(null)
-                        }}
-                        className="inline-flex min-h-9 cursor-pointer items-center rounded font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-0"
-                      >
-                        Register here
-                      </button>
+                      Staff accounts verify with a 6-digit code.
                     </p>
                   </form>
                 )}
@@ -943,7 +931,7 @@ export function AuthLandingView() {
                         )}
                       </div>
 
-                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div className="space-y-3">
                         <div className="space-y-1">
                           <label
                             htmlFor="landing-reg-email"
@@ -1045,7 +1033,7 @@ export function AuthLandingView() {
                     </>
                   ) : (
                     <>
-                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div className="space-y-3">
                         <div className="space-y-1">
                           <label
                             htmlFor="landing-reg-branch"
@@ -1157,8 +1145,8 @@ export function AuthLandingView() {
                               Medical record consent (Required)
                             </label>
                             <p className="text-[13px] leading-snug text-muted-foreground">
-                              Lets Harmoni Care doctors keep your care history
-                              under PDPA 2010.
+                              Lets {network.shortName} doctors keep your care
+                              history under PDPA 2010.
                             </p>
                           </div>
                           <div className="flex min-h-11 min-w-11 shrink-0 items-center justify-end sm:min-h-9">
@@ -1272,15 +1260,15 @@ export function AuthLandingView() {
           </div>
         </MotionReveal>
 
-        {/* 3. Borderless Editorial Batu Pahat Clinic Directory & Crimson-Bar 999 Notice */}
+        {/* 3. Borderless Editorial Clinic Directory & Quiet 24/7 Emergency Footer */}
         <MotionReveal
           delay={0.06}
-          className="space-y-5 lg:col-span-7 lg:col-start-1 lg:row-start-2"
+          className="space-y-4 lg:col-span-7 lg:col-start-1 lg:row-start-2"
         >
           <div>
             <div className="flex items-baseline justify-between gap-2 pb-2">
               <p className="text-[13px] font-semibold tracking-tight text-foreground">
-                Batu Pahat clinics
+                {network.regionShort} clinics
               </p>
               <span className="text-[13px] text-muted-foreground tabular-nums">
                 {publicBranches.length} connected locations
@@ -1297,13 +1285,13 @@ export function AuthLandingView() {
                       {branch.code}
                     </span>
                   </div>
-                  <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 text-[13px] text-muted-foreground">
+                  <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-0.5 text-[13px] text-muted-foreground">
                     <span className="min-w-0 sm:truncate">
                       {branch.address}
                     </span>
                     <a
                       href={`tel:${branch.phone.replace(/[^0-9+]/g, "")}`}
-                      className="shrink-0 rounded font-medium text-primary tabular-nums hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                      className="inline-flex min-h-11 shrink-0 items-center rounded font-medium text-primary tabular-nums hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-0"
                     >
                       {branch.phone}
                     </a>
@@ -1313,20 +1301,25 @@ export function AuthLandingView() {
             </div>
           </div>
 
-          {/* Editorial Left-Accent 24/7 Emergency Notice (Zero Pink Card Clutter) */}
-          <div className="border-l-2 border-destructive py-0.5 pl-3.5 text-[13.5px] leading-snug">
-            <p className="font-semibold text-clinical-danger">
-              24/7 Emergency · Call{" "}
+          {/* Quiet Borderless 24/7 Emergency Escalation Notice (Zero One-Sided Accent Bar) */}
+          <div className="flex items-start gap-2 text-[13px] leading-relaxed text-muted-foreground">
+            <PhoneCallIcon
+              className="mt-1 size-3.5 shrink-0 text-clinical-danger"
+              weight="fill"
+              aria-hidden="true"
+            />
+            <p>
+              <span className="font-semibold text-clinical-danger">
+                24/7 Emergency:
+              </span>{" "}
+              Call{" "}
               <a
                 href={`tel:${emergency.emergencyNumber}`}
-                className="rounded tabular-nums underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                className="rounded font-semibold text-clinical-danger tabular-nums underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               >
                 {emergency.emergencyNumber}
-              </a>
-            </p>
-            <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
-              For chest pain, severe breathing trouble, or sudden weakness, go
-              directly to {emergency.hospitalName} ({emergency.hospitalShort} ·{" "}
+              </a>{" "}
+              or go directly to {emergency.hospitalName} ({emergency.hospitalShort} ·{" "}
               <a
                 href={`tel:${emergency.phone.replace(/[^0-9+]/g, "")}`}
                 className="rounded font-medium text-foreground tabular-nums underline underline-offset-2 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
@@ -1345,7 +1338,8 @@ export function AuthLandingView() {
           <DialogHeader>
             <DialogTitle>Password &amp; access help</DialogTitle>
             <DialogDescription>
-              Protect your Harmoni Care medical record under Malaysia PDPA 2010.
+              Protect your {network.shortName} medical record under Malaysia PDPA
+              2010.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3 text-[13.5px] leading-relaxed text-muted-foreground">
@@ -1353,8 +1347,8 @@ export function AuthLandingView() {
               <strong className="font-semibold text-foreground">
                 Patients:
               </strong>{" "}
-              Call your nearest Batu Pahat clinic desk with your NRIC or MRN to
-              verify identity and issue a one-time password reset link.
+              Call your nearest {network.regionShort} clinic desk with your NRIC
+              or MRN to verify identity and issue a one-time password reset link.
             </p>
             <div className="divide-y divide-divider border-y border-divider text-[13px]">
               {publicBranches.map((branch) => (
@@ -1367,7 +1361,7 @@ export function AuthLandingView() {
                   </span>
                   <a
                     href={`tel:${branch.phone.replace(/[^0-9+]/g, "")}`}
-                    className="shrink-0 rounded font-medium text-primary tabular-nums hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    className="inline-flex min-h-11 shrink-0 items-center rounded font-medium text-primary tabular-nums hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-0"
                   >
                     {branch.phone}
                   </a>
@@ -1378,8 +1372,8 @@ export function AuthLandingView() {
               <strong className="font-semibold text-foreground">
                 Clinic staff:
               </strong>{" "}
-              Contact your Harmoni Care Clinic Admin to reset credentials or
-              re-issue two-factor verification.
+              Contact your {network.shortName} Clinic Admin to reset credentials
+              or re-issue two-factor verification.
             </p>
           </div>
           <DialogFooter>

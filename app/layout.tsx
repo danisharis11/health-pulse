@@ -50,15 +50,16 @@ export default function RootLayout({
         <ThemeProvider defaultTheme="light" enableSystem={false}>
           {children}
           <Toaster
-            position="top-right"
-            offset={{ top: 56, right: 20 }}
-            mobileOffset={{ top: 64, left: 12, right: 12 }}
+            position="bottom-left"
+            offset={{ bottom: 20, left: 20 }}
+            mobileOffset={{ bottom: 76, left: 12, right: 12 }}
             duration={3200}
             visibleToasts={2}
             closeButton
             toastOptions={{
               classNames: {
-                closeButton: "!size-7 !min-h-7 !min-w-7",
+                closeButton:
+                  "max-sm:!size-11 max-sm:!min-h-11 max-sm:!min-w-11 sm:!size-7 sm:!min-h-7 sm:!min-w-7",
               },
               style: {
                 background: "var(--card)",
@@ -66,7 +67,7 @@ export default function RootLayout({
                 color: "var(--foreground)",
                 borderRadius: "10px",
                 fontSize: "13.5px",
-                maxWidth: "380px",
+                maxWidth: "360px",
                 boxShadow: "0 10px 24px -8px rgba(0, 0, 0, 0.16)",
               },
             }}

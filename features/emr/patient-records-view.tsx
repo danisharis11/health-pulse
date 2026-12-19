@@ -24,6 +24,8 @@ import {
 export function PatientRecordsView() {
   const {
     state,
+    clinicSettings,
+    heldPrescriptions,
     icd10Catalog,
     activePatientId,
     setActiveSection,
@@ -31,6 +33,7 @@ export function PatientRecordsView() {
     setPendingMessageIntent,
     handleSessionExpired,
   } = useHealthPulse()
+  const network = clinicSettings.network_profile
 
   const [mobilePane, setMobilePane] = React.useState<"visits" | "prescriptions">(
     "visits"
@@ -103,7 +106,7 @@ export function PatientRecordsView() {
           <div className="flex items-start justify-between gap-4 border-b border-border pb-3">
             <div>
               <p className="text-xs font-semibold text-foreground">
-                Harmoni Care Polyclinic Network (Batu Pahat)
+                {network.name} ({network.regionShort})
               </p>
               <p className="mt-0.5 text-base font-semibold text-foreground">
                 Unified patient health summary &amp; e-prescription record
@@ -116,7 +119,7 @@ export function PatientRecordsView() {
               <p className="font-semibold text-foreground">
                 PDPA 2010 protected copy
               </p>
-              <p>HealthPulse EMR · Harmoni Care</p>
+              <p>HealthPulse EMR · {network.shortName}</p>
             </div>
           </div>
 
@@ -276,12 +279,13 @@ export function PatientRecordsView() {
             mobilePane === "visits" ? "block" : "hidden"
           }`}
         >
-          <div className="border-b border-divider pb-2.5">
+          <div className="hidden border-b border-divider pb-2.5 lg:block print:block">
             <h2 className="text-[15px] font-semibold text-foreground">
               Visit history
             </h2>
             <p className="text-[13px] text-muted-foreground tabular-nums">
-              {records.length} recorded visits across Harmoni Care clinics.
+              {records.length} recorded visits across {network.shortName}{" "}
+              clinics.
             </p>
           </div>
 
@@ -451,12 +455,12 @@ export function PatientRecordsView() {
             mobilePane === "prescriptions" ? "block border-t-0" : "hidden"
           }`}
         >
-          <div className="border-b border-divider pb-2.5">
+          <div className="hidden border-b border-divider pb-2.5 lg:block print:block">
             <h2 className="text-[15px] font-semibold text-foreground">
               Prescriptions
             </h2>
             <p className="text-[13px] text-muted-foreground">
-              Live status synced with Harmoni Care Pharmacy.
+              Live status synced with {network.pharmacyName}.
             </p>
           </div>
 
@@ -467,10 +471,13 @@ export function PatientRecordsView() {
             </div>
           ) : (
             <div className="divide-y divide-divider">
-              {prescriptions.map((rx) => (
+              {prescriptions.map((rx) => {
+                const holdRecord = heldPrescriptions[rx.prescription_id]
+                const isHeld = rx.status !== "DISPENSED" && Boolean(holdRecord)
+                return (
                 <div
                   key={rx.prescription_id}
-                  className="space-y-3 py-4 last:pb-0 print:break-inside-avoid"
+                  className="space-y-3 py-4 first:pt-1 last:pb-0 lg:first:pt-4 print:break-inside-avoid"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="clinical-code text-[13px] font-semibold text-foreground">
@@ -481,7 +488,11 @@ export function PatientRecordsView() {
                         rx.status === "DISPENSED" ? "dispensed" : "pending"
                       }
                     >
-                      {rx.status === "DISPENSED" ? "Dispensed" : "Pending"}
+                      {rx.status === "DISPENSED"
+                        ? "Dispensed"
+                        : isHeld
+                          ? "On hold"
+                          : "Pending"}
                     </Badge>
                   </div>
                   <p className="text-[13px] text-muted-foreground">
@@ -517,10 +528,18 @@ export function PatientRecordsView() {
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-[13px] text-pretty text-muted-foreground">
+                    <p
+                      className={`text-[13px] text-pretty ${
+                        isHeld
+                          ? "font-medium text-clinical-amber"
+                          : "text-muted-foreground"
+                      }`}
+                    >
                       {(rx.status === "DISPENSED"
                         ? `Dispensed at ${getBranchName(rx.branch_id)} Pharmacy.`
-                        : `Being verified at ${getBranchName(rx.branch_id)} Pharmacy for counter pickup.`
+                        : isHeld
+                          ? `On hold — pharmacy is confirming a clinical detail with ${rx.doctor_name} before counter pickup.`
+                          : `Being verified at ${getBranchName(rx.branch_id)} Pharmacy for counter pickup.`
                       ).replace(/(\S+)\s+(\S+)$/, "$1\u00A0$2")}
                     </p>
                     <div className="no-print flex items-center gap-1">
@@ -565,7 +584,8 @@ export function PatientRecordsView() {
                     </div>
                   </div>
                 </div>
-              ))}
+                )
+              })}
             </div>
           )}
         </section>

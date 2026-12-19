@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 
 import { parseJsonBody } from "@/lib/api/http"
+import { ageToBand } from "@/lib/clinic-defaults"
 import { roundPercentagesTo100 } from "@/lib/format"
 import { DEFAULT_GROQ_MODEL } from "@/lib/groq/client"
 import {
@@ -9,21 +10,13 @@ import {
   type ClinicalAssistRequest,
 } from "@/lib/groq/clinical-assist-schemas"
 import { executeClinicalAssist } from "@/lib/groq/clinical-assist-service"
-import { insertAuditLog } from "@/lib/supabase/queries"
+import { fetchClinicSettings, insertAuditLog } from "@/lib/supabase/queries"
 import { getSupabaseAdmin } from "@/lib/supabase/server"
 import { getServerSession } from "@/lib/supabase/session"
 import type { AllergyEntry, AuditLog, VitalsSnapshot } from "@/types/domain"
 
 export const dynamic = "force-dynamic"
 export const maxDuration = 30
-
-function ageToBand(age: number): string {
-  if (age < 12) return "Under 12"
-  if (age < 25) return "12-24"
-  if (age < 45) return "25-44"
-  if (age < 60) return "45-59"
-  return "60 and above"
-}
 
 function formatDateShort(iso: string): string {
   try {
@@ -353,6 +346,7 @@ export async function POST(request: NextRequest) {
         (l) => scopeAll || l.branch_id === input.branchId
       )
 
+      const clinicSettings = await fetchClinicSettings(sb)
       const branchVolumes = scopedBranches.map((b) => ({
         code: b.code,
         name: b.name,
@@ -364,18 +358,23 @@ export async function POST(request: NextRequest) {
       resolvedRequest = {
         action: "admin-executive-brief",
         branchScopeLabel: scopeAll
-          ? `All ${branches.length} Harmoni Care Batu Pahat branches`
+          ? `All ${branches.length} ${clinicSettings.network_profile.shortName} ${clinicSettings.network_profile.regionShort} branches`
           : `${scopedBranches[0].code} — ${scopedBranches[0].name}`,
         branchVolumes,
         teleconsultSharePct,
-        targetTeleconsultPct: input.targetTeleconsultPct ?? 35,
+        targetTeleconsultPct:
+          input.targetTeleconsultPct ??
+          clinicSettings.kpi_targets.targetTeleconsultPct,
         dispensedCount,
         pendingCount,
         triageDistribution: [
           { label: "Routine / Low", pct: lowPct },
           { label: "Moderate", pct: modPct },
           { label: "High priority", pct: highPct },
-          { label: "Emergency 999", pct: emgPct },
+          {
+            label: `Emergency ${clinicSettings.emergency_contact.emergencyNumber}`,
+            pct: emgPct,
+          },
         ],
         auditEventCount: scopedAudits.length,
       }
@@ -592,11 +591,15 @@ export async function POST(request: NextRequest) {
         auditActionCounts[k] = (auditActionCounts[k] ?? 0) + 1
       }
 
+      const clinicSettings = await fetchClinicSettings(sb)
       resolvedRequest = {
         action: "admin-anomaly-scan",
         branchScopeLabel: scopeAll
-          ? `All ${allBranches.length} Batu Pahat branches`
+          ? `All ${allBranches.length} ${clinicSettings.network_profile.regionShort} branches`
           : `${scopedBranches[0].code} — ${scopedBranches[0].name}`,
+        targetTeleconsultPct: clinicSettings.kpi_targets.targetTeleconsultPct,
+        hospitalShort: clinicSettings.emergency_contact.hospitalShort,
+        emergencyNumber: clinicSettings.emergency_contact.emergencyNumber,
         branches: scopedBranches.map((b) => {
           const bActive = appts.filter(
             (a) => a.branch_id === b.branch_id && a.status !== "CANCELLED"

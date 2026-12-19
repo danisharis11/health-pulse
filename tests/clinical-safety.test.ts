@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
+import { ageToBand, FALLBACK_CLINIC_SETTINGS } from "../lib/clinic-defaults.ts"
 import {
   checkAllergyConflict,
   findSafeAllergyAlternative,
@@ -192,4 +193,16 @@ test("findSafeAllergyAlternative dynamically selects conflict-free substitute fr
     allergies
   )
   assert.equal(alt?.name, "Azithromycin 250mg Tablet")
+})
+
+test("ageToBand and FALLBACK_CLINIC_SETTINGS maintain dynamic operational defaults", () => {
+  assert.equal(ageToBand(8), "Under 12")
+  assert.equal(ageToBand(21), "12-24")
+  assert.equal(ageToBand(35), "25-44")
+  assert.equal(ageToBand(52), "45-59")
+  assert.equal(ageToBand(68), "60 and above")
+  assert.equal(FALLBACK_CLINIC_SETTINGS.kpi_targets.targetTeleconsultPct, 35)
+  assert.equal(FALLBACK_CLINIC_SETTINGS.billing_policy.platformFeeRm, 0)
+  assert.equal(FALLBACK_CLINIC_SETTINGS.billing_policy.cancelFeeRm, 0)
+  assert.equal(FALLBACK_CLINIC_SETTINGS.billing_policy.rescheduleFeeRm, 0)
 })

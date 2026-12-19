@@ -98,11 +98,26 @@ export async function POST(req: Request) {
     }
   }
 
-  const clinicSettings = await fetchClinicSettings(sb)
+  const [clinicSettings, rosterNamesRes] = await Promise.all([
+    fetchClinicSettings(sb),
+    role === "PATIENT" || role === "ADMIN"
+      ? sb.from("patients").select("patient_id, full_name")
+      : Promise.resolve({ data: [] as Array<{ patient_id: string; full_name: string }> }),
+  ])
+
+  const restrictedPatientNames = (rosterNamesRes.data ?? [])
+    .filter((p) => role === "ADMIN" || p.patient_id !== session.patientId)
+    .map((p) => p.full_name)
+    .filter(Boolean)
+
   const policy = evaluateAssistantInputPolicy(
     role,
     parsed.data.message,
-    clinicSettings.emergency_contact
+    clinicSettings.emergency_contact,
+    {
+      restrictedPatientNames,
+      networkShortName: clinicSettings.network_profile.shortName,
+    }
   )
 
   if (policy.decision === "EMERGENCY_OVERRIDE") {
@@ -595,7 +610,7 @@ export async function POST(req: Request) {
             (a) => a.status === "CANCELLED"
           ).length,
           teleconsultPct,
-          targetTeleconsultPct: 35,
+          targetTeleconsultPct: clinicSettings.kpi_targets.targetTeleconsultPct,
           pendingRx: (rxRes.data ?? []).filter((r) => r.status === "PENDING")
             .length,
           dispensedRx: (rxRes.data ?? []).filter((r) => r.status === "DISPENSED")
@@ -636,12 +651,23 @@ export async function POST(req: Request) {
       }
     }
 
+    const branchSummary = ctxBranches
+      .map((b) =>
+        "name" in b && typeof (b as { name?: string }).name === "string"
+          ? (b as { name: string }).name
+          : ""
+      )
+      .filter(Boolean)
+      .join(", ")
+
     const result = await executeRoleAssistant({
       role,
       sanitizedMessage: policy.sanitizedMessage,
       history: sanitizedHistory,
       context: verifiedContext,
       allowedPublicPhones,
+      clinicSettings,
+      branchSummary,
     })
 
     return NextResponse.json(

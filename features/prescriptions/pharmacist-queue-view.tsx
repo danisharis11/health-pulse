@@ -656,7 +656,7 @@ export function PharmacistQueueView({
                             </span>
                           )}
                         </div>
-                        <p className="mt-0.5 text-xs leading-relaxed text-pretty text-muted-foreground">
+                        <p className="mt-0.5 text-[13px] leading-relaxed text-pretty text-muted-foreground">
                           {item.instructions.replace(
                             /(\S+)\s+(\S+)$/,
                             "$1\u00A0$2"
@@ -667,27 +667,14 @@ export function PharmacistQueueView({
                         Qty {item.quantity}
                       </span>
                     </div>
-                    <div className="grid grid-cols-2 gap-x-3 gap-y-2 rounded-md bg-surface-subtle px-3 py-2 text-xs">
-                      <div className="min-w-0">
-                        <p className="text-muted-foreground">Dosage</p>
-                        <p className="font-medium text-foreground">
-                          {item.dosage}
-                        </p>
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-muted-foreground">Duration</p>
-                        <p className="font-medium text-foreground tabular-nums">
-                          {item.duration_days}{" "}
-                          {item.duration_days === 1 ? "day" : "days"}
-                        </p>
-                      </div>
-                      <div className="col-span-2 min-w-0 border-t border-divider pt-1.5">
-                        <p className="text-muted-foreground">Frequency</p>
-                        <p className="font-medium text-foreground">
-                          {formatFrequencyPlain(item.frequency)}
-                        </p>
-                      </div>
-                    </div>
+                    <p className="text-[13px] text-muted-foreground tabular-nums">
+                      <span className="font-medium text-foreground">
+                        {item.dosage}
+                      </span>{" "}
+                      · {item.duration_days}{" "}
+                      {item.duration_days === 1 ? "day" : "days"} ·{" "}
+                      {formatFrequencyPlain(item.frequency)}
+                    </p>
                   </div>
                   )
                 })}
@@ -869,16 +856,18 @@ export function PharmacistQueueView({
                           hint: checkCounseling
                             ? "Reviewed"
                             : activeCounselingData
-                              ? "See right pane"
+                              ? "Open slip"
                               : null,
                         },
                       ].map((row) => (
-                        <label
+                        <div
                           key={row.id}
-                          htmlFor={row.id}
-                          className="flex min-h-11 cursor-pointer items-center justify-between gap-3 py-1.5 text-[13.5px] text-foreground transition-colors hover:text-primary lg:min-h-8 lg:py-1"
+                          className="flex min-h-11 items-center justify-between gap-3 py-1.5 text-[13.5px] text-foreground lg:min-h-8 lg:py-1"
                         >
-                          <span className="flex items-center gap-3">
+                          <label
+                            htmlFor={row.id}
+                            className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 transition-colors hover:text-primary"
+                          >
                             <input
                               id={row.id}
                               type="checkbox"
@@ -895,21 +884,30 @@ export function PharmacistQueueView({
                             >
                               {row.text}
                             </span>
-                          </span>
-                          {row.hint && (
-                            <span
-                              className={`shrink-0 whitespace-nowrap text-xs font-medium ${
-                                row.hint === "Override logged"
-                                  ? "text-clinical-danger"
-                                  : row.hint === "Reviewed"
-                                    ? "text-clinical-emerald"
-                                    : "text-muted-foreground"
-                              }`}
-                            >
-                              {row.hint}
-                            </span>
-                          )}
-                        </label>
+                          </label>
+                          {row.hint &&
+                            (row.hint === "Open slip" ? (
+                              <button
+                                type="button"
+                                onClick={() => setMobilePane("counseling")}
+                                className="inline-flex min-h-11 shrink-0 cursor-pointer items-center rounded px-1.5 text-xs font-medium whitespace-nowrap text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:hidden"
+                              >
+                                Open slip &rarr;
+                              </button>
+                            ) : (
+                              <span
+                                className={`shrink-0 whitespace-nowrap text-xs font-medium ${
+                                  row.hint === "Override logged"
+                                    ? "text-clinical-danger"
+                                    : row.hint === "Reviewed"
+                                      ? "text-clinical-emerald"
+                                      : "text-muted-foreground"
+                                }`}
+                              >
+                                {row.hint}
+                              </span>
+                            ))}
+                        </div>
                       ))}
                     </div>
                   </div>

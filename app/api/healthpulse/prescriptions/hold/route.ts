@@ -4,6 +4,7 @@ import { z } from "zod"
 import { parseJsonBody } from "@/lib/api/http"
 import {
   fetchPrescriptionHolds,
+  insertAuditLog,
   savePrescriptionHolds,
 } from "@/lib/supabase/queries"
 import { getSupabaseAdmin } from "@/lib/supabase/server"
@@ -61,7 +62,7 @@ export async function POST(req: Request) {
 
     const { data: existing, error: findErr } = await sb
       .from("prescriptions")
-      .select("prescription_id, rx_code, status")
+      .select("prescription_id, rx_code, status, branch_id, patient_mrn")
       .eq("prescription_id", prescriptionId)
       .maybeSingle()
 
@@ -99,9 +100,25 @@ export async function POST(req: Request) {
 
     await savePrescriptionHolds(sb, nextHolds)
 
+    const audit = await insertAuditLog(sb, {
+      actor_user_id: session.userId,
+      actor_name: session.fullName,
+      actor_role: "PHARMACIST",
+      branch_id: existing.branch_id || session.branchId,
+      action: "DISPENSE_RX",
+      target_entity: "PRESCRIPTIONS",
+      target_id: prescriptionId,
+      details:
+        reason === null
+          ? `Clinical hold cleared on ${existing.rx_code} (${existing.patient_mrn}); returned to dispensing verification queue.`
+          : `Clinical hold placed on ${existing.rx_code} (${existing.patient_mrn}) awaiting prescriber clarification: ${reason}`,
+      created_at: now,
+    })
+
     return NextResponse.json({
       ok: true,
       heldPrescriptions: nextHolds,
+      audit,
     })
   } catch (err) {
     console.error("[prescriptions/hold]", err)

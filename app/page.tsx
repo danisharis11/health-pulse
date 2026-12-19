@@ -1,5 +1,6 @@
 import { HealthPulseShell } from "@/components/layout/healthpulse-shell"
 import { HealthPulseProvider } from "@/hooks/use-healthpulse"
+import { FALLBACK_CLINIC_SETTINGS } from "@/lib/clinic-defaults"
 import {
   fetchPublicClinicMetadata,
   fetchScopedHealthPulseState,
@@ -16,26 +17,6 @@ import type {
 
 export const dynamic = "force-dynamic"
 
-const EMPTY_CLINIC_SETTINGS: ClinicSettings = {
-  emergency_contact: {
-    hospitalName: "Hospital Sultanah Nora Ismail",
-    hospitalShort: "HSNI",
-    phone: "07-436 3000",
-    emergencyNumber: "999",
-    region: "Batu Pahat, Johor",
-  },
-  pdpa_policy: {
-    version: "PDPA-2026.1",
-    retentionYears: 7,
-    consentNotice:
-      "Explicit opt-in required under Malaysia Personal Data Protection Act 2010",
-  },
-  operating_hours: {
-    defaultHours: "8:00 AM - 10:00 PM Daily",
-    timezone: "Asia/Kuala_Lumpur",
-  },
-}
-
 export default async function HomePage() {
   const sb = getSupabaseAdmin()
 
@@ -43,7 +24,7 @@ export default async function HomePage() {
   let initialAccounts: SignedInAccountSummary[] = []
   let initialState: HealthPulseDatabaseState | null = null
   let publicBranches: Branch[] = []
-  let publicClinicSettings: ClinicSettings = EMPTY_CLINIC_SETTINGS
+  let publicClinicSettings: ClinicSettings = FALLBACK_CLINIC_SETTINGS
 
   if (sb) {
     try {

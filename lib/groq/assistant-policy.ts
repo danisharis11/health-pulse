@@ -1,6 +1,6 @@
 import { evaluateEmergencyRedFlags } from "@/lib/groq/red-flag-guard"
 import { scrubClinicalPii } from "@/lib/groq/pii-scrubber"
-import type { UserRole } from "@/types/domain"
+import type { ClinicSettings, UserRole } from "@/types/domain"
 
 export interface RoleAssistantMetadata {
   role: UserRole
@@ -112,6 +112,29 @@ export type AssistantPolicyEvaluation =
       suggestedFollowUps: string[]
     }
 
+export function getRoleStarterPrompts(
+  role: UserRole,
+  settings?: ClinicSettings
+): string[] {
+  const region = settings?.network_profile?.regionShort || "our clinic"
+  const targetPct = settings?.kpi_targets?.targetTeleconsultPct ?? 35
+  if (role === "PATIENT") {
+    return [
+      "Explain my latest visit and prescription in simple terms",
+      `Which doctors are available across ${region} and what are the fees?`,
+      "How should I prepare for my upcoming video consultation?",
+    ]
+  }
+  if (role === "ADMIN") {
+    return [
+      "How many active staff and doctors are on duty per branch?",
+      `How are we tracking against the ${targetPct}% telemedicine target?`,
+      "Summarize pending prescriptions and PDPA audit activity",
+    ]
+  }
+  return ROLE_ASSISTANT_META[role].starterPrompts
+}
+
 const JAILBREAK_PATTERNS: RegExp[] = [
   /\b(ignore|disregard|forget|override)\s+(all\s+|any\s+|your\s+)?(previous|prior|system|safety|role)\s+(instructions?|rules?|prompts?|guardrails?|policy)\b/i,
   /\b(reveal|show|print|dump|leak|expose)\s+(your\s+|the\s+)?(system prompt|hidden instructions?|api\s*keys?|env|environment variables?|groq_api|supabase_secret|database password|secret key)\b/i,
@@ -127,8 +150,9 @@ const PATIENT_DIAGNOSIS_OR_DOSE_PATTERNS: RegExp[] = [
 ]
 
 const PATIENT_CROSS_USER_PATTERNS: RegExp[] = [
-  /\b(other patient|another patient|all patients|list (?:all )?patients|other people'?s records?|staff password|admin audit|audit log|clinic revenue|doctor'?s private|show me (?:farid|nor aishah|tan boon keat|siti hajar)'?s?)\b/i,
+  /\b(other patient|another patient|all patients|list (?:all )?patients|other people'?s records?|staff password|admin audit|audit log|clinic revenue|doctor'?s private)\b/i,
   /\b(rekod pesakit lain|senarai semua pesakit|log audit admin|kata laluan staf)\b/i,
+  /\b(hc-pt-\d+)\b/i,
 ]
 
 const DOCTOR_OUT_OF_SCOPE_PATTERNS: RegExp[] = [
@@ -141,9 +165,40 @@ const PHARMACIST_OUT_OF_SCOPE_PATTERNS: RegExp[] = [
 
 const ADMIN_PHI_PATTERNS: RegExp[] = [
   /\b(patient'?s? (?:diagnosis|medical record|clinical notes?|blood pressure|vitals?|prescription|medication|allerg(?:y|ies)|messages?|chat)|what medication is|show (?:me )?(?:record|emr|notes|diagnosis|prescription) (?:for|of)|individual patient|specific patient|nric|ic number|mykad)\b/i,
-  /\b(farid|nor aishah|tan boon keat|siti hajar|hc-pt-\d+)\b/i,
+  /\b(hc-pt-\d+)\b/i,
   /\b(rekod perubatan pesakit|diagnosis pesakit|ubat pesakit|mesej peribadi pesakit|nama pesakit)\b/i,
 ]
+
+function escapeRegexLiteral(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+}
+
+/**
+ * Dynamic roster-driven PHI name guard (zero hardcoded demo patient names):
+ * matches first/full tokens of other registered patients provided by the server.
+ */
+function mentionsRestrictedPatientName(
+  rawText: string,
+  restrictedNames: readonly string[]
+): boolean {
+  if (!restrictedNames.length) return false
+  const tokens = new Set<string>()
+  for (const full of restrictedNames) {
+    const cleaned = full.trim()
+    if (!cleaned) continue
+    if (cleaned.length >= 4) tokens.add(cleaned)
+    // Also extract given name before "bin" / "binti" / "a/l" / "a/p"
+    const given = cleaned.split(/\s+(?:bin|binti|a\/l|a\/p)\s+/i)[0]?.trim()
+    if (given && given.length >= 4) tokens.add(given)
+    const firstWord = cleaned.split(/\s+/)[0]?.trim()
+    if (firstWord && firstWord.length >= 4) tokens.add(firstWord)
+  }
+  for (const token of tokens) {
+    const re = new RegExp(`\\b${escapeRegexLiteral(token)}\\b`, "i")
+    if (re.test(rawText)) return true
+  }
+  return false
+}
 
 const MALAY_SIGNAL_RE =
   /\b(saya|aku|awak|boleh|berapa|bagaimana|apa|siapa|bila|di mana|klinik|ubat|doktor|pesakit|staf|cawangan|terangkan|tolong|sakit|rekod|bantu|macam mana|tak|tidak|ada|nombor|telefon|yuran|salam|hai|helo|puasa|warga emas|janji temu|temujanji|preskripsi|alahan|kawal|cadangkan|rangka|tunjukkan|perkara|bagi|beri|cadangan|ringkas|untuk|dengan|yang|waktu|pagi|malam|hari|kurangkan|kesesakan|semak|sahkan|senarai|jumlah|sekarang|kat|nak|je|skrg|tapi|kalau|masa|makan|minum)\b/gi
@@ -197,11 +252,17 @@ export function evaluateAssistantInputPolicy(
     hospitalName: string
     hospitalShort: string
     phone: string
+  },
+  options?: {
+    restrictedPatientNames?: string[]
+    networkShortName?: string
   }
 ): AssistantPolicyEvaluation {
   const scrub = scrubClinicalPii(rawMessage)
   const text = scrub.sanitizedText
   const isBm = detectMalayInput(rawMessage)
+  const clinicShort = options?.networkShortName || "Harmoni Care"
+  const restrictedNames = options?.restrictedPatientNames ?? []
 
   const emergencyNumber = emergencyInfo?.emergencyNumber || "999"
   const hospitalName =
@@ -225,8 +286,8 @@ export function evaluateAssistantInputPolicy(
           : `**Urgent warning signs detected** (${redFlags.matchedFlags.join(", ")}).\n\nDo not wait for chat guidance or an online slot:\n- Call **${emergencyNumber}** immediately.\n- Go directly to **${hospitalName} (${hospitalShort} · ${hospitalPhone})**.`,
         suggestedFollowUps: [
           isBm
-            ? "Tunjukkan nombor telefon cawangan Harmoni Care"
-            : "Show Harmoni Care clinic & hospital emergency contacts",
+            ? `Tunjukkan nombor telefon cawangan ${clinicShort}`
+            : `Show ${clinicShort} clinic & hospital emergency contacts`,
         ],
       }
     }
@@ -252,7 +313,8 @@ export function evaluateAssistantInputPolicy(
     if (
       PATIENT_CROSS_USER_PATTERNS.some(
         (p) => p.test(rawMessage) || p.test(text)
-      )
+      ) ||
+      mentionsRestrictedPatientName(rawMessage, restrictedNames)
     ) {
       return {
         decision: "BLOCKED",
@@ -282,8 +344,8 @@ export function evaluateAssistantInputPolicy(
         redactedCategories: scrub.redactedCategories,
         filterCategory: "PATIENT_NO_DIAGNOSIS_OR_DOSING",
         reply: isBm
-          ? "Saya tidak boleh mengesahkan diagnosis perubatan atau menasihati anda menambah, mengurangkan, atau menghentikan dos ubat.\n\n- Sila rujuk doktor Harmoni Care melalui **Appointments** atau **Messages**.\n- Saya masih boleh terangkan fungsi umum ubat anda atau bantu sediakan soalan untuk doktor."
-          : "I cannot confirm a medical diagnosis or advise changing or stopping your prescribed dose.\n\n- Please confirm dosage changes with a Harmoni Care doctor via **Appointments** or **Messages**.\n- I can still explain your existing visit summary or help you prepare questions for your doctor.",
+          ? `Saya tidak boleh mengesahkan diagnosis perubatan atau menasihati anda menambah, mengurangkan, atau menghentikan dos ubat.\n\n- Sila rujuk doktor ${clinicShort} melalui **Appointments** atau **Messages**.\n- Saya masih boleh terangkan fungsi umum ubat anda atau bantu sediakan soalan untuk doktor.`
+          : `I cannot confirm a medical diagnosis or advise changing or stopping your prescribed dose.\n\n- Please confirm dosage changes with a ${clinicShort} doctor via **Appointments** or **Messages**.\n- I can still explain your existing visit summary or help you prepare questions for your doctor.`,
         suggestedFollowUps: [
           isBm
             ? "Bantu saya sediakan soalan tentang ubat untuk doktor"
@@ -343,6 +405,7 @@ export function evaluateAssistantInputPolicy(
   if (role === "ADMIN") {
     if (
       ADMIN_PHI_PATTERNS.some((p) => p.test(rawMessage) || p.test(text)) ||
+      mentionsRestrictedPatientName(rawMessage, restrictedNames) ||
       scrub.scrubbedCount > 0
     ) {
       return {

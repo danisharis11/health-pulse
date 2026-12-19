@@ -125,22 +125,13 @@ export function PatientAppointmentsView() {
     [todayIso, nowMinutesMyt]
   )
 
-  const [selectedDate, setSelectedDate] = React.useState<string>(() => {
-    const anyFutureToday = state.doctors.some((doc) =>
-      doc.available_slots.some((slot) => {
-        const slotMin = parseSlotMinutes(slot)
-        return slotMin !== null && slotMin > getMalaysiaNowMinutes() + 15
-      })
-    )
-    return anyFutureToday
-      ? (bookingDates[0]?.iso ?? todayIso)
-      : (bookingDates[1]?.iso ?? bookingDates[0]?.iso ?? todayIso)
-  })
-  const [apptViewTab, setApptViewTab] = React.useState<"book" | "visits">(
-    "book"
+  const [branchFilter, setBranchFilter] = React.useState<string>(() =>
+    pendingBookingIntent?.doctorId
+      ? "ALL"
+      : (pendingBookingIntent?.branchId ?? "ALL")
   )
-  const [branchFilter, setBranchFilter] = React.useState<string>(
-    () => pendingBookingIntent?.branchId ?? "ALL"
+  const [doctorFilter, setDoctorFilter] = React.useState<string | null>(
+    () => pendingBookingIntent?.doctorId ?? null
   )
   const [modeFilter, setModeFilter] = React.useState<"ALL" | ConsultationMode>(
     () => pendingBookingIntent?.mode ?? "ALL"
@@ -155,6 +146,37 @@ export function PatientAppointmentsView() {
           ) ?? null)
         : null
     )
+  const [selectedDate, setSelectedDate] = React.useState<string>(() => {
+    const initialDocs = state.doctors.filter((doc) => {
+      if (
+        pendingBookingIntent?.doctorId &&
+        doc.doctor_id !== pendingBookingIntent.doctorId
+      ) {
+        return false
+      }
+      if (
+        !pendingBookingIntent?.doctorId &&
+        pendingBookingIntent?.branchId &&
+        doc.branch_id !== pendingBookingIntent.branchId
+      ) {
+        return false
+      }
+      return true
+    })
+    const pool = initialDocs.length > 0 ? initialDocs : state.doctors
+    const anyFutureToday = pool.some((doc) =>
+      doc.available_slots.some((slot) => {
+        const slotMin = parseSlotMinutes(slot)
+        return slotMin !== null && slotMin > getMalaysiaNowMinutes() + 15
+      })
+    )
+    return anyFutureToday
+      ? (bookingDates[0]?.iso ?? todayIso)
+      : (bookingDates[1]?.iso ?? bookingDates[0]?.iso ?? todayIso)
+  })
+  const [apptViewTab, setApptViewTab] = React.useState<"book" | "visits">(
+    "book"
+  )
   const [activeRequestBanner, setActiveRequestBanner] = React.useState<{
     label: string
     reason: string
@@ -232,6 +254,7 @@ export function PatientAppointmentsView() {
   )
 
   const filteredDoctors = state.doctors.filter((doc) => {
+    if (doctorFilter && doc.doctor_id !== doctorFilter) return false
     if (branchFilter !== "ALL" && doc.branch_id !== branchFilter) return false
     if (modeFilter === "TELEMEDICINE" && !doc.teleconsult_enabled) return false
     if (
@@ -286,19 +309,38 @@ export function PatientAppointmentsView() {
     }
   }, [pendingBookingIntent, setPendingBookingIntent])
 
+  const findFirstOpenDateForDoctors = (docs: Doctor[]): string => {
+    for (const d of bookingDates) {
+      const hasAny = docs.some(
+        (doc) => getOpenSlotsForDoctor(doc, d.iso).length > 0
+      )
+      if (hasAny) return d.iso
+    }
+    return bookingDates[1]?.iso ?? bookingDates[0]?.iso ?? todayIso
+  }
+
   const startReschedule = (appt: Appointment) => {
     setRescheduleTarget(appt)
-    setBranchFilter(appt.branch_id)
+    setDoctorFilter(appt.doctor_id)
+    setBranchFilter("ALL")
     setModeFilter(appt.mode)
     setActiveRequestBanner(null)
     setRecommendedSpecialtyFilter(null)
     setApptViewTab("book")
+    const matchingDocs = state.doctors.filter(
+      (d) => d.doctor_id === appt.doctor_id
+    )
+    const nextOpenDate = findFirstOpenDateForDoctors(
+      matchingDocs.length > 0 ? matchingDocs : state.doctors
+    )
+    setSelectedDate(nextOpenDate)
     toast.info(
-      "Choose any open date and time below. Your current visit stays kept until you confirm."
+      "Choose an open slot below. Your current visit stays kept until confirmed."
     )
   }
 
   const openBookingModal = (doctor: Doctor, slot: string) => {
+    toast.dismiss()
     if (activeEmergency) {
       toast.error(
         `Online booking is paused due to an active ${clinicSettings.emergency_contact.emergencyNumber} emergency alert. Call ${clinicSettings.emergency_contact.emergencyNumber} or dismiss the alert above.`
@@ -493,21 +535,36 @@ export function PatientAppointmentsView() {
             <p className="text-xs text-muted-foreground tabular-nums">
               Current slot kept until confirmed:{" "}
               {getDateMeta(rescheduleTarget.scheduled_date).fullLabel} ·{" "}
-              {rescheduleTarget.scheduled_time} · RM 0.00 reschedule fee
+              {rescheduleTarget.scheduled_time} ·{" "}
+              {formatRM(clinicSettings.billing_policy.rescheduleFeeRm)}{" "}
+              reschedule fee
             </p>
           </div>
-          <Button
-            size="sm"
-            variant="outline"
-            className="min-h-11 sm:min-h-8"
-            onClick={() => {
-              setRescheduleTarget(null)
-              setBranchFilter("ALL")
-              setModeFilter("ALL")
-            }}
-          >
-            Keep current visit
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {doctorFilter && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="min-h-11 sm:min-h-8"
+                onClick={() => setDoctorFilter(null)}
+              >
+                All doctors
+              </Button>
+            )}
+            <Button
+              size="sm"
+              variant="outline"
+              className="min-h-11 sm:min-h-8"
+              onClick={() => {
+                setRescheduleTarget(null)
+                setDoctorFilter(null)
+                setBranchFilter("ALL")
+                setModeFilter("ALL")
+              }}
+            >
+              Keep current visit
+            </Button>
+          </div>
         </div>
       )}
 
@@ -838,7 +895,10 @@ export function PatientAppointmentsView() {
               id="booking-branch-filter"
               aria-label="Filter by branch"
               value={branchFilter}
-              onChange={(e) => setBranchFilter(e.target.value)}
+              onChange={(e) => {
+                setBranchFilter(e.target.value)
+                setDoctorFilter(null)
+              }}
               wrapperClassName="w-full sm:w-auto"
               className="h-11 bg-background text-[13px] font-medium sm:h-8.5"
             >
@@ -869,6 +929,7 @@ export function PatientAppointmentsView() {
               className="min-h-11 sm:min-h-7.5"
               onClick={() => {
                 setActiveRequestBanner(null)
+                setDoctorFilter(null)
                 setBranchFilter("ALL")
                 setModeFilter("ALL")
               }}
@@ -978,6 +1039,14 @@ export function PatientAppointmentsView() {
               const bookedTimes = getBookedTimesForDoctor(doc, selectedDate)
               const openSlots = getOpenSlotsForDoctor(doc, selectedDate)
               const dateMeta = getDateMeta(selectedDate)
+              const nextAvailableDate =
+                openSlots.length === 0
+                  ? bookingDates.find(
+                      (d) =>
+                        d.iso !== selectedDate &&
+                        getOpenSlotsForDoctor(doc, d.iso).length > 0
+                    )
+                  : undefined
               return (
                 <Card
                   key={doc.doctor_id}
@@ -1018,14 +1087,11 @@ export function PatientAppointmentsView() {
                             {formatBranchShort(branch?.name)}
                           </span>
                         </span>
-                        <span className="shrink-0 rounded bg-secondary px-1.5 py-0.5 text-xs font-medium whitespace-nowrap text-foreground">
-                          {doc.teleconsult_enabled ? "Video & Clinic" : "Clinic"}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                        <span>{branch?.operating_hours || clinicSettings.operating_hours.defaultHours}</span>
-                        <span className="clinical-code">{doc.mmc_reg_no}</span>
+                        {!doc.teleconsult_enabled && (
+                          <span className="shrink-0 rounded bg-secondary px-1.5 py-0.5 text-xs font-medium whitespace-nowrap text-foreground">
+                            In-Clinic only
+                          </span>
+                        )}
                       </div>
                     </div>
 
@@ -1040,50 +1106,64 @@ export function PatientAppointmentsView() {
                         </span>
                         <span className="text-xs">{dateMeta.shortLabel}</span>
                       </div>
-                      <div className="grid grid-cols-2 gap-1.5">
-                        {doc.available_slots.map((slot) => {
-                          const taken = bookedTimes.has(slot)
-                          const elapsed = !taken && isSlotElapsed(slot, selectedDate)
-                          const unavailable = taken || elapsed
-                          return (
-                            <button
-                              key={slot}
-                              type="button"
-                              disabled={unavailable}
-                              aria-label={
-                                taken
-                                  ? `${slot} unavailable (booked)`
-                                  : elapsed
-                                    ? `${slot} has already passed today`
-                                    : `Book ${slot} with ${doc.full_name}`
-                              }
-                              title={
-                                taken
-                                  ? "Slot already booked"
-                                  : elapsed
-                                    ? "Time has passed today"
-                                    : undefined
-                              }
-                              onClick={() => openBookingModal(doc, slot)}
-                              className={`min-h-11 rounded-md border px-2 text-center text-[13px] font-medium whitespace-nowrap tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:min-h-8.5 ${
-                                taken
-                                  ? "cursor-not-allowed border-dashed border-border bg-surface-subtle text-muted-foreground line-through opacity-75"
-                                  : elapsed
-                                    ? "cursor-not-allowed border-border/60 bg-surface-subtle/50 text-muted-foreground/70"
-                                    : "cursor-pointer border-input bg-background text-foreground hover:border-primary hover:bg-accent hover:text-accent-foreground"
-                              }`}
-                            >
-                              {taken ? (
-                                <span>{slot} · Booked</span>
-                              ) : elapsed ? (
-                                <span>{slot} · Passed</span>
-                              ) : (
-                                slot
-                              )}
-                            </button>
-                          )
-                        })}
-                      </div>
+                      {openSlots.length === 0 && nextAvailableDate ? (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedDate(nextAvailableDate.iso)}
+                          className="flex min-h-11 w-full cursor-pointer items-center justify-between rounded-md border border-input bg-surface-subtle px-3 py-2 text-[13px] font-medium text-foreground transition-colors hover:border-primary hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-10"
+                        >
+                          <span>No slots left on {dateMeta.shortLabel}</span>
+                          <span className="font-semibold text-primary">
+                            View {nextAvailableDate.shortLabel} &rarr;
+                          </span>
+                        </button>
+                      ) : (
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {doc.available_slots.map((slot) => {
+                            const taken = bookedTimes.has(slot)
+                            const elapsed =
+                              !taken && isSlotElapsed(slot, selectedDate)
+                            const unavailable = taken || elapsed
+                            return (
+                              <button
+                                key={slot}
+                                type="button"
+                                disabled={unavailable}
+                                aria-label={
+                                  taken
+                                    ? `${slot} unavailable (booked)`
+                                    : elapsed
+                                      ? `${slot} has already passed today`
+                                      : `Book ${slot} with ${doc.full_name}`
+                                }
+                                title={
+                                  taken
+                                    ? "Slot already booked"
+                                    : elapsed
+                                      ? "Time has passed today"
+                                      : undefined
+                                }
+                                onClick={() => openBookingModal(doc, slot)}
+                                className={`min-h-11 rounded-md border px-2 text-center text-[13px] font-medium whitespace-nowrap tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:min-h-8.5 ${
+                                  taken
+                                    ? "cursor-not-allowed border-dashed border-border bg-surface-subtle text-muted-foreground line-through opacity-75"
+                                    : elapsed
+                                      ? "cursor-not-allowed border-border/60 bg-surface-subtle/50 text-muted-foreground/70"
+                                      : "cursor-pointer border-input bg-background text-foreground hover:border-primary hover:bg-accent hover:text-accent-foreground"
+                                }`}
+                              >
+                                {taken ? (
+                                  <span>{slot} · Booked</span>
+                                ) : elapsed ? (
+                                  <span>{slot} · Passed</span>
+                                ) : (
+                                  slot
+                                )}
+                              </button>
+                            )
+                          })}
+                        </div>
+                      )}
                     </div>
                   </CardContent>
                 </Card>
@@ -1091,36 +1171,6 @@ export function PatientAppointmentsView() {
             })}
           </div>
         )}
-
-        {/* Dynamic Clinic Hours & Transparent Pricing Guarantee Strip */}
-        <div className="grid grid-cols-1 gap-2 rounded-xl border border-border bg-surface-subtle/60 px-4 py-3 text-[13px] sm:grid-cols-3 sm:gap-4">
-          <div className="space-y-0.5">
-            <p className="font-semibold text-foreground">
-              {clinicSettings.operating_hours.defaultHours}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {state.branches.map((b) => formatBranchShort(b.name)).join(" · ")}
-            </p>
-          </div>
-          <div className="space-y-0.5">
-            <p className="font-semibold text-foreground">
-              Zero hidden booking fees
-            </p>
-            <p className="text-xs text-muted-foreground">
-              Pay only the listed doctor fee. RM 0.00 platform, reschedule &amp;
-              cancellation charges.
-            </p>
-          </div>
-          <div className="space-y-0.5">
-            <p className="font-semibold text-foreground">
-              Unified clinic record
-            </p>
-            <p className="text-xs text-muted-foreground">
-              Visit notes and prescriptions sync securely across all{" "}
-              {state.branches.length} branches.
-            </p>
-          </div>
-        </div>
       </TabsContent>
 
       {/* Patient Video Consultation Room Dialog (100% Authentic Patient Controls) */}
@@ -1270,19 +1320,51 @@ export function PatientAppointmentsView() {
       >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Confirm appointment &amp; fee breakdown</DialogTitle>
+            <DialogTitle>
+              {rescheduleTarget
+                ? "Confirm rescheduled visit"
+                : "Confirm appointment & fee breakdown"}
+            </DialogTitle>
             <DialogDescription>
-              Review your date, mode, and upfront RM fee. Free cancellation
-              anytime (RM 0.00 fee).
+              {rescheduleTarget
+                ? `Your current slot stays protected until you confirm. Free reschedule (${formatRM(clinicSettings.billing_policy.rescheduleFeeRm)} fee).`
+                : `Review your date, mode, and upfront RM fee. Free cancellation anytime (${formatRM(clinicSettings.billing_policy.cancelFeeRm)} fee).`}
             </DialogDescription>
           </DialogHeader>
 
           {bookingDoctor && (
             <div className="max-h-[58dvh] space-y-4 overflow-y-auto pr-0.5">
+              {rescheduleTarget && (
+                <div className="divide-y divide-divider rounded-lg border border-border bg-surface-subtle/75 text-[13px] tabular-nums">
+                  <div className="flex items-baseline justify-between gap-3 px-3 py-2">
+                    <span className="text-xs font-medium text-muted-foreground">
+                      Replacing current slot
+                    </span>
+                    <span className="text-right text-muted-foreground line-through">
+                      {getDateMeta(rescheduleTarget.scheduled_date).fullLabel} ·{" "}
+                      {rescheduleTarget.scheduled_time}
+                    </span>
+                  </div>
+                  <div className="flex items-baseline justify-between gap-3 px-3 py-2">
+                    <span className="text-xs font-semibold text-primary">
+                      New confirmed slot
+                    </span>
+                    <span className="text-right font-semibold text-foreground">
+                      {getDateMeta(selectedDate).fullLabel} · {selectedSlot}
+                    </span>
+                  </div>
+                </div>
+              )}
+
               <div className="border-b border-divider pb-3">
-                <p className="text-[15px] font-semibold text-foreground">
-                  {bookingDoctor.full_name}
-                </p>
+                <div className="flex items-baseline justify-between gap-2">
+                  <p className="text-[15px] font-semibold text-foreground">
+                    {bookingDoctor.full_name}
+                  </p>
+                  <span className="clinical-code shrink-0 text-xs text-muted-foreground">
+                    {bookingDoctor.mmc_reg_no}
+                  </span>
+                </div>
                 <p className="text-[13px] font-medium text-primary">
                   {bookingDoctor.specialty}
                 </p>
@@ -1384,9 +1466,17 @@ export function PatientAppointmentsView() {
                   </span>
                 </div>
                 <div className="flex justify-between text-muted-foreground">
-                  <span>Platform / booking service fee</span>
+                  <span>
+                    {rescheduleTarget
+                      ? "Reschedule fee"
+                      : "Platform / booking service fee"}
+                  </span>
                   <span className="clinical-code font-medium text-clinical-emerald">
-                    RM 0.00
+                    {formatRM(
+                      rescheduleTarget
+                        ? clinicSettings.billing_policy.rescheduleFeeRm
+                        : clinicSettings.billing_policy.platformFeeRm
+                    )}
                   </span>
                 </div>
                 <div className="flex justify-between border-t border-divider pt-2 text-[15px] font-semibold text-foreground">
@@ -1444,7 +1534,9 @@ export function PatientAppointmentsView() {
                 {cancelTarget ? getDoctorName(cancelTarget.doctor_id) : ""}
               </strong>{" "}
               will be cancelled immediately with{" "}
-              <strong className="text-clinical-emerald">RM 0.00</strong>{" "}
+              <strong className="text-clinical-emerald">
+                {formatRM(clinicSettings.billing_policy.cancelFeeRm)}
+              </strong>{" "}
               cancellation fee. You can rebook at any time.
             </AlertDialogDescription>
           </AlertDialogHeader>

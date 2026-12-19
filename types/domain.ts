@@ -108,6 +108,20 @@ export interface ClinicSettings {
     defaultHours: string
     timezone: string
   }
+  kpi_targets: {
+    targetTeleconsultPct: number
+  }
+  network_profile: {
+    name: string
+    shortName: string
+    regionShort: string
+    pharmacyName: string
+  }
+  billing_policy: {
+    platformFeeRm: number
+    cancelFeeRm: number
+    rescheduleFeeRm: number
+  }
 }
 
 /** Table 2: USERS */

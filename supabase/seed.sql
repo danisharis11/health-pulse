@@ -284,7 +284,7 @@ on conflict (prescription_id) do nothing;
 insert into public.prescription_items (
   item_id, prescription_id, medication_name, generic_class, dosage, frequency, duration_days, quantity, instructions
 ) values
-  ('rxi-401-1', 'rx-401', 'Paracetamol 500mg Tablet', 'Analgesic / Antipyretic', '500 mg', 'TDS PRN', 5, 15, 'Take 1 to 2 tablets every 6 hours if fever exceeds 37.8 C.'),
+  ('rxi-401-1', 'rx-401', 'Paracetamol 500mg Tablet', 'Analgesic / Antipyretic', '500 mg', 'TDS PRN', 5, 15, 'Take 1 to 2 tablets every 6 hours if fever exceeds 37.8°C.'),
   ('rxi-401-2', 'rx-401', 'Cetirizine 10mg Tablet', 'Antihistamine', '10 mg', 'ON (At night)', 7, 7, 'Take 1 tablet at bedtime for nasal congestion.'),
   ('rxi-398-1', 'rx-398', 'Amlodipine 5mg Tablet', 'Calcium Channel Blocker', '5 mg', 'OD (Once daily)', 30, 30, 'Take 1 tablet every morning.'),
   ('rxi-395-1', 'rx-395', 'Omeprazole 20mg Capsule', 'Proton Pump Inhibitor', '20 mg', 'OD (Once daily)', 14, 14, 'Take 1 capsule 30 minutes before breakfast.')
@@ -340,6 +340,21 @@ insert into public.clinic_settings (key, value_json, updated_at) values
   (
     'operating_hours',
     '{"defaultHours":"8:00 AM - 10:00 PM Daily","timezone":"Asia/Kuala_Lumpur"}'::jsonb,
+    now()
+  ),
+  (
+    'kpi_targets',
+    '{"targetTeleconsultPct":35}'::jsonb,
+    now()
+  ),
+  (
+    'network_profile',
+    '{"name":"Harmoni Care Polyclinic Network","shortName":"Harmoni Care","regionShort":"Batu Pahat","pharmacyName":"Harmoni Care Pharmacy"}'::jsonb,
+    now()
+  ),
+  (
+    'billing_policy',
+    '{"platformFeeRm":0,"cancelFeeRm":0,"rescheduleFeeRm":0}'::jsonb,
     now()
   )
 on conflict (key) do update set

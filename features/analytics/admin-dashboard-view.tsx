@@ -100,12 +100,16 @@ function formatAuditDetailText(raw: string): string {
 export function AdminDashboardView() {
   const {
     state,
+    clinicSettings,
+    heldPrescriptions,
     activeSection,
     setActiveSection,
     toggleDoctorTeleconsult,
     recordReportExport,
     handleSessionExpired,
   } = useHealthPulse()
+  const targetTeleconsultPct = clinicSettings.kpi_targets.targetTeleconsultPct
+  const network = clinicSettings.network_profile
   const [branchFilter, setBranchFilter] = React.useState<string>("ALL")
   const [auditSearch, setAuditSearch] = React.useState("")
   const [auditRoleFilter, setAuditRoleFilter] = React.useState<
@@ -467,7 +471,7 @@ export function AdminDashboardView() {
     try {
       const branchScopeLabel =
         branchFilter === "ALL"
-          ? `All ${state.branches.length} Batu Pahat Branches`
+          ? `All ${state.branches.length} ${network.regionShort} Branches`
           : state.branches.find((b) => b.branch_id === branchFilter)?.name ||
             branchFilter
 
@@ -484,7 +488,7 @@ export function AdminDashboardView() {
             dailyConsults: row.dailyConsults,
           })),
           teleconsultSharePct: teleconsultPct,
-          targetTeleconsultPct: 35,
+          targetTeleconsultPct,
           dispensedCount,
           pendingCount,
           triageDistribution: triageBreakdown.map((item) => ({
@@ -531,7 +535,7 @@ export function AdminDashboardView() {
                 : "Branch operations"}
           </h1>
           <p className="text-[13px] text-muted-foreground">
-            {state.branches.length} clinic branches · Live data · PDPA 2010
+            {state.branches.length} branches · PDPA 2010
           </p>
         </div>
 
@@ -561,16 +565,6 @@ export function AdminDashboardView() {
                 size="sm"
                 variant="outline"
                 className="min-h-11 sm:min-h-8.5"
-                disabled={loadingAnomaly}
-                onClick={() => void handleRunAnomalyScan()}
-              >
-                {loadingAnomaly ? "Scanning..." : "Scan anomalies"}
-              </Button>
-
-              <Button
-                size="sm"
-                variant="outline"
-                className="min-h-11 sm:min-h-8.5"
                 disabled={loadingBrief}
                 onClick={handleGenerateExecutiveBrief}
               >
@@ -591,7 +585,7 @@ export function AdminDashboardView() {
         </div>
       </div>
 
-      {/* 2. COMPACT HAIRLINE 4-KPI LEDGER STRIP (Shown on Overview Only — Opens Schedules & Audit Straight to Data) */}
+      {/* 2. COMPACT HAIRLINE 4-KPI LEDGER STRIP (Zero Filler Tags) */}
       {adminTab === "overview" && (
         <div className="grid grid-cols-2 overflow-hidden rounded-xl border border-border bg-card shadow-2xs [&>*]:min-w-0 [&>*]:border-divider [&>*:nth-child(even)]:border-l [&>*:nth-child(n+3)]:border-t lg:grid-cols-4 lg:[&>*]:border-t-0 lg:[&>*:not(:first-child)]:border-l">
           <div className="px-3.5 py-2.5">
@@ -601,9 +595,6 @@ export function AdminDashboardView() {
             <div className="mt-0.5 flex items-baseline gap-2">
               <span className="text-lg font-semibold tracking-tight text-foreground tabular-nums">
                 {livePatientCount.toLocaleString("en-MY")}
-              </span>
-              <span className="shrink-0 text-xs whitespace-nowrap text-clinical-emerald">
-                Live
               </span>
             </div>
           </div>
@@ -618,13 +609,14 @@ export function AdminDashboardView() {
                   <span className="text-lg font-semibold tracking-tight text-foreground tabular-nums">
                     {teleconsultPct}%
                   </span>
-                  <span className="text-xs text-muted-foreground tabular-nums">
-                    {teleconsultCount}/{activeApptCount} · Target &ge;35%
+                  <span className="text-[13px] text-muted-foreground tabular-nums">
+                    {teleconsultCount}/{activeApptCount} · Target &ge;
+                    {targetTeleconsultPct}%
                   </span>
                 </>
               ) : (
-                <span className="text-xs text-muted-foreground">
-                  No live visits · Target &ge;35%
+                <span className="text-[13px] text-muted-foreground">
+                  No visits · Target &ge;{targetTeleconsultPct}%
                 </span>
               )}
             </div>
@@ -641,7 +633,7 @@ export function AdminDashboardView() {
                   /{dispensedCount + pendingCount}
                 </span>
               </span>
-              <span className="shrink-0 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+              <span className="shrink-0 text-[13px] whitespace-nowrap text-muted-foreground tabular-nums">
                 {pendingCount} pending
               </span>
             </div>
@@ -654,9 +646,6 @@ export function AdminDashboardView() {
             <div className="mt-0.5 flex items-baseline gap-2">
               <span className="text-lg font-semibold tracking-tight text-foreground tabular-nums">
                 {filteredAudits.length}
-              </span>
-              <span className="shrink-0 text-xs whitespace-nowrap text-clinical-emerald">
-                Permanent log
               </span>
             </div>
           </div>
@@ -844,58 +833,61 @@ export function AdminDashboardView() {
           <div className="flex min-w-0 flex-col border-t border-divider xl:col-span-5 xl:border-t-0">
             <div className="flex items-center justify-between gap-2 border-b border-divider px-4 py-2.5 sm:px-5">
               <h2 className="text-[14.5px] font-semibold text-foreground">
-                Branch telemedicine readiness
+                Pharmacy &amp; fulfillment queue
               </h2>
               <span className="text-xs text-muted-foreground tabular-nums">
-                {filteredDoctors.length} on roster
+                {pendingCount} open
               </span>
             </div>
             <div className="divide-y divide-divider px-4 sm:px-5">
-              {filteredDoctors.map((doc) => {
-                const bookedVideo = state.appointments.filter(
-                  (a) =>
-                    a.doctor_id === doc.doctor_id &&
-                    a.mode === "TELEMEDICINE" &&
-                    (a.status === "BOOKED" || a.status === "IN_PROGRESS")
-                ).length
-                return (
-                  <div
-                    key={doc.doctor_id}
-                    className="flex items-center justify-between gap-3 py-2.5 text-[13px]"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate font-medium text-foreground">
-                        {doc.full_name}
+              {(() => {
+                const openRxs = filteredRx.filter((r) => r.status !== "DISPENSED")
+                if (openRxs.length === 0) {
+                  return (
+                    <div className="space-y-1 py-6 text-center text-[13px]">
+                      <p className="font-medium text-foreground">
+                        All prescriptions dispensed
                       </p>
-                      <p className="truncate text-xs text-muted-foreground">
-                        <span className="clinical-code">
-                          {getBranchCode(doc.branch_id)}
-                        </span>{" "}
-                        · {doc.specialty.split("&")[0]?.trim()} ·{" "}
-                        <span className="tabular-nums">
-                          {bookedVideo} video booked
-                        </span>
+                      <p className="text-muted-foreground">
+                        {dispensedCount} completed across scoped branches.
                       </p>
                     </div>
-                    <span
-                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium ${
-                        doc.teleconsult_enabled
-                          ? "bg-clinical-emerald-soft text-clinical-emerald"
-                          : "bg-secondary text-muted-foreground"
-                      }`}
+                  )
+                }
+                return openRxs.slice(0, 4).map((rx) => {
+                  const hold = heldPrescriptions[rx.prescription_id]
+                  return (
+                    <div
+                      key={rx.prescription_id}
+                      className="flex items-center justify-between gap-3 py-2.5 text-[13px]"
                     >
+                      <div className="min-w-0">
+                        <p className="truncate font-medium text-foreground">
+                          <span className="clinical-code">{rx.rx_code}</span> ·{" "}
+                          {rx.items.length}{" "}
+                          {rx.items.length === 1 ? "item" : "items"}
+                        </p>
+                        <p className="truncate text-xs text-muted-foreground">
+                          <span className="clinical-code">
+                            {getBranchCode(rx.branch_id)}
+                          </span>{" "}
+                          · {rx.doctor_name}
+                          {hold ? ` · Hold: ${hold.reason}` : ""}
+                        </p>
+                      </div>
                       <span
-                        className={`size-1.5 rounded-full ${
-                          doc.teleconsult_enabled
-                            ? "bg-clinical-emerald"
-                            : "bg-muted-foreground"
+                        className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium ${
+                          hold
+                            ? "bg-clinical-danger-soft text-clinical-danger"
+                            : "bg-clinical-amber-soft text-clinical-amber"
                         }`}
-                      />
-                      {doc.teleconsult_enabled ? "Open" : "Paused"}
-                    </span>
-                  </div>
-                )
-              })}
+                      >
+                        {hold ? "On hold" : "Pending"}
+                      </span>
+                    </div>
+                  )
+                })
+              })()}
             </div>
           </div>
         </div>
@@ -908,8 +900,9 @@ export function AdminDashboardView() {
             <h2 className="text-[14.5px] font-semibold text-foreground">
               Doctor video availability
             </h2>
-            <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">
-              Live schedule controls
+            <span className="shrink-0 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+              {filteredDoctors.filter((d) => d.teleconsult_enabled).length}/
+              {filteredDoctors.length} open
             </span>
           </div>
 
@@ -942,19 +935,21 @@ export function AdminDashboardView() {
                     </span>
                   </p>
                 </div>
-                <div className="flex shrink-0 items-center gap-2">
-                  <Switch
-                    checked={doc.teleconsult_enabled}
-                    onCheckedChange={() =>
-                      requestToggleDoctorSchedule(
-                        doc.doctor_id,
-                        doc.full_name,
-                        doc.teleconsult_enabled,
-                        bookedVideoCount
-                      )
-                    }
-                    aria-label={`Toggle teleconsult for ${doc.full_name}`}
-                  />
+                <div className="flex min-h-11 shrink-0 items-center gap-2">
+                  <div className="flex min-h-11 min-w-11 items-center justify-center">
+                    <Switch
+                      checked={doc.teleconsult_enabled}
+                      onCheckedChange={() =>
+                        requestToggleDoctorSchedule(
+                          doc.doctor_id,
+                          doc.full_name,
+                          doc.teleconsult_enabled,
+                          bookedVideoCount
+                        )
+                      }
+                      aria-label={`Toggle teleconsult for ${doc.full_name}`}
+                    />
+                  </div>
                   <span
                     className={`w-11 text-right text-xs font-medium ${
                       doc.teleconsult_enabled
@@ -1055,15 +1050,26 @@ export function AdminDashboardView() {
               {visibleAuditRows.length} locked audit entries
             </span>
           </div>
-          <Button
-            size="sm"
-            variant="clinical"
-            className="min-h-11 sm:min-h-8.5"
-            onClick={handleExportAuditCsv}
-          >
-            <DownloadSimpleIcon className="size-3.5" />
-            Export audit CSV
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              className="min-h-11 sm:min-h-8.5"
+              disabled={loadingAnomaly}
+              onClick={() => void handleRunAnomalyScan()}
+            >
+              {loadingAnomaly ? "Scanning..." : "Scan anomalies"}
+            </Button>
+            <Button
+              size="sm"
+              variant="clinical"
+              className="min-h-11 sm:min-h-8.5"
+              onClick={handleExportAuditCsv}
+            >
+              <DownloadSimpleIcon className="size-3.5" />
+              Export audit CSV
+            </Button>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 border-b border-divider bg-surface-subtle/60 px-4 py-2.5 sm:px-5">

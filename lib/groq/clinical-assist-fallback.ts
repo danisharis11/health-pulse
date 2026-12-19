@@ -162,6 +162,7 @@ export function runAdminExecutiveBriefFallback(
     (a, b) => b.dailyConsults - a.dailyConsults
   )
   const busiest = sortedBranches[0]
+  const leastBusy = sortedBranches[sortedBranches.length - 1]
   const totalDaily = req.branchVolumes.reduce((s, b) => s + b.dailyConsults, 0)
   const kpiMet = req.teleconsultSharePct >= req.targetTeleconsultPct
 
@@ -172,11 +173,13 @@ export function runAdminExecutiveBriefFallback(
         category: "Branch Load Balance",
         finding: `${busiest.code} (${busiest.name}) leads demand at ${busiest.dailyConsults} visits/day (${Math.round((busiest.dailyConsults / Math.max(1, totalDaily)) * 100)}% of network load).`,
         action:
-          "Route routine chronic refill slots from Parit Raja HQ overflow to available Batu Pahat Town Centre telemedicine sessions.",
+          leastBusy && leastBusy.code !== busiest.code
+            ? `Route routine chronic refill overflow from ${busiest.name} to available ${leastBusy.name} telemedicine sessions.`
+            : "Balance peak morning consultations across available video and walk-in clinic windows.",
       },
       {
         category: "Telemedicine KPI",
-        finding: `Live telemedicine share stands at ${req.teleconsultSharePct}% against Harmoni Care's ${req.targetTeleconsultPct}% chronic follow-up shift goal.`,
+        finding: `Live telemedicine share stands at ${req.teleconsultSharePct}% against the ${req.targetTeleconsultPct}% chronic follow-up shift goal.`,
         action: kpiMet
           ? "Maintain open morning teleconsult windows and monitor no-show recovery rates via automated SMS reminders."
           : "Enable additional weekday evening video slots for hypertensive and diabetic refill reviews.",
@@ -449,21 +452,24 @@ export function runAdminAnomalyScanFallback(
     })
   }
 
+  const targetPct = req.targetTeleconsultPct ?? 35
+  const emergencyNum = req.emergencyNumber || "999"
+  const hospitalShort = req.hospitalShort || "emergency referral hospital"
+
   if (req.emergencyTriageCount > 0) {
     anomalies.push({
       severity: "MEDIUM",
-      area: "999 Emergency Escalations",
-      observation: `${req.emergencyTriageCount} pre-triage screening(s) triggered the deterministic 999 Red-Flag Guard.`,
-      recommendedAction:
-        "Confirm HSNI emergency referral pathways and signage remain visible across all branches.",
+      area: `${emergencyNum} Emergency Escalations`,
+      observation: `${req.emergencyTriageCount} pre-triage screening(s) triggered the deterministic ${emergencyNum} Red-Flag Guard.`,
+      recommendedAction: `Confirm ${hospitalShort} emergency referral pathways and signage remain visible across all branches.`,
     })
   }
 
-  if (totalVisits > 0 && telePct < 35) {
+  if (totalVisits > 0 && telePct < targetPct) {
     anomalies.push({
       severity: "MEDIUM",
       area: "Telemedicine Shift Target",
-      observation: `Network telemedicine share is ${telePct}%, trailing the 35% chronic follow-up target.`,
+      observation: `Network telemedicine share is ${telePct}%, trailing the ${targetPct}% chronic follow-up target.`,
       recommendedAction:
         "Enable evening video consultation availability for branches with paused teleconsult rosters.",
     })

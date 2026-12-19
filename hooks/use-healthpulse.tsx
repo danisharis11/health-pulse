@@ -472,6 +472,7 @@ export function HealthPulseProvider({
           ok?: boolean
           error?: string
           heldPrescriptions?: Record<string, HeldPrescriptionRecord>
+          audit?: AuditLog
         }
         if (!res.ok || !json.ok) {
           stateRef.current = previousState
@@ -479,10 +480,22 @@ export function HealthPulseProvider({
           toast.error(json.error || "Could not update clinical hold.")
           return false
         }
-        if (json.heldPrescriptions) {
+        if (json.heldPrescriptions || json.audit) {
           commit((prev) => ({
             ...prev,
-            heldPrescriptions: json.heldPrescriptions,
+            ...(json.heldPrescriptions
+              ? { heldPrescriptions: json.heldPrescriptions }
+              : {}),
+            ...(json.audit
+              ? {
+                  auditLogs: [
+                    json.audit,
+                    ...prev.auditLogs.filter(
+                      (a) => a.audit_id !== json.audit!.audit_id
+                    ),
+                  ],
+                }
+              : {}),
           }))
         }
         return true

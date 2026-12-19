@@ -35,8 +35,6 @@ import { cn } from "cn"
 import { toast } from "sonner"
 
 import { AddAccountDialog } from "@/components/auth/add-account-dialog"
-import { AuthLandingView } from "@/components/auth/auth-landing-view"
-import { QuickCommandDialog } from "@/components/layout/quick-command-dialog"
 import { MotionReveal } from "@/components/shared/motion-reveal"
 import { PdpaConsentDialog } from "@/components/shared/pdpa-consent-dialog"
 import { Button } from "@/components/ui/button"
@@ -55,7 +53,6 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet"
 import { Skeleton } from "@/components/ui/skeleton"
-import { ClinicalTriagePanel } from "@/features/triage/clinical-triage-panel"
 import {
   useHealthPulse,
   type WorkspaceSection,
@@ -82,6 +79,28 @@ function WorkspacePanelSkeleton() {
     </div>
   )
 }
+
+const AuthLandingView = dynamic(
+  () =>
+    import("@/components/auth/auth-landing-view").then(
+      (mod) => mod.AuthLandingView
+    ),
+  { loading: () => <WorkspacePanelSkeleton /> }
+)
+const QuickCommandDialog = dynamic(
+  () =>
+    import("@/components/layout/quick-command-dialog").then(
+      (mod) => mod.QuickCommandDialog
+    ),
+  { ssr: false }
+)
+const ClinicalTriagePanel = dynamic(
+  () =>
+    import("@/features/triage/clinical-triage-panel").then(
+      (mod) => mod.ClinicalTriagePanel
+    ),
+  { loading: () => <WorkspacePanelSkeleton /> }
+)
 
 const RoleAssistantDrawer = dynamic(
   () =>
@@ -199,6 +218,10 @@ export function HealthPulseShell() {
     setAssistantMounted(true)
     setAssistantOpen(true)
   }, [])
+
+  React.useEffect(() => {
+    toast.dismiss()
+  }, [activeSection])
 
   React.useEffect(() => {
     if (!currentUser) return
@@ -374,16 +397,17 @@ export function HealthPulseShell() {
     state.branches.find((b) => b.branch_id === branchId) ?? state.branches[0]
 
   const userBranch = findBranch(currentUser.branchId)
+  const network = clinicSettings.network_profile
   const roleName = ROLE_LABELS[activeRole]
   const assistantMeta = ROLE_ASSISTANT_META[activeRole]
   const contextLabel =
     activeRole === "PATIENT"
-      ? userBranch?.name.replace(" (HQ)", "") ?? "Harmoni Care Clinic"
+      ? userBranch?.name.replace(" (HQ)", "") ?? `${network.shortName} Clinic`
       : activeRole === "DOCTOR"
         ? `${activeDoctor?.specialty.split("&")[0]?.trim() ?? "Clinical Care"} · ${userBranch?.code ?? "BP"}`
         : activeRole === "PHARMACIST"
           ? `Pharmacy · ${userBranch?.code ?? "BP"}`
-          : `Batu Pahat Network · ${state.branches.length} Branches`
+          : `${network.regionShort} Network`
 
   const visibleNav = navItemsByRole[activeRole]
   const hasSevereAllergy = Boolean(
@@ -553,7 +577,7 @@ export function HealthPulseShell() {
                 HealthPulse
               </div>
               <div className="truncate text-xs text-sidebar-muted">
-                Harmoni Care
+                {network.shortName}
               </div>
             </div>
           </button>
@@ -799,9 +823,9 @@ export function HealthPulseShell() {
         </nav>
       </div>
 
-      {/* Bottom: Signed-in Identity + Quick Multi-Account Switcher + Sign Out */}
+      {/* Bottom: Signed-in Identity + Quiet Allergy/Theme Controls + Quick Switcher + Sign Out */}
       <div className="space-y-2 border-t border-sidebar-border pt-3">
-        <div className="flex items-center gap-2.5 rounded-lg px-1.5 py-1">
+        <div className="flex items-center gap-2 rounded-lg px-1.5 py-1">
           <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-semibold text-accent-foreground">
             {displayInitials}
           </span>
@@ -813,7 +837,52 @@ export function HealthPulseShell() {
               {roleName} · {displayBranchShort}
             </p>
           </div>
+          {!isMobileDrawer && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="size-8 shrink-0 cursor-pointer text-sidebar-muted hover:text-sidebar-foreground"
+              onClick={() =>
+                setTheme(resolvedTheme === "dark" ? "light" : "dark")
+              }
+              aria-label="Toggle light or dark display theme"
+            >
+              <SunIcon className="hidden size-4 dark:block" />
+              <MoonIcon className="size-4 dark:hidden" />
+            </Button>
+          )}
         </div>
+
+        {activeRole === "PATIENT" &&
+          activePatient &&
+          activePatient.allergies.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setActiveSection("patient-records")
+                if (isMobileDrawer) setMobileNavOpen(false)
+              }}
+              title={activePatient.allergies
+                .map((a) => `${a.allergen} (${a.reaction} · ${a.severity})`)
+                .join("; ")}
+              className={cn(
+                "flex min-h-9 w-full cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-left text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none",
+                hasSevereAllergy
+                  ? "border-clinical-danger-border bg-clinical-danger-soft/75 text-clinical-danger hover:bg-clinical-danger-soft"
+                  : "border-clinical-amber-border bg-clinical-amber-soft/75 text-clinical-amber hover:bg-clinical-amber-soft"
+              )}
+            >
+              <ShieldWarningIcon className="size-3.5 shrink-0" weight="fill" />
+              <span className="min-w-0 flex-1 truncate">
+                Allergy:{" "}
+                {activePatient.allergies[0].allergen.split("/")[0].trim()}
+                {activePatient.allergies.length > 1
+                  ? ` +${activePatient.allergies.length - 1}`
+                  : ""}
+              </span>
+            </button>
+          )}
 
         {hasMultipleAccounts && (
           <div className="space-y-0.5 rounded-lg border border-sidebar-border bg-card p-1.5">
@@ -992,19 +1061,10 @@ export function HealthPulseShell() {
               type="button"
               aria-label={`Open ${assistantMeta.name}`}
               onClick={openAssistantDrawer}
-              className={cn(
-                "inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-1 rounded-lg border border-border bg-card text-xs font-medium text-primary hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:gap-1.5 sm:px-2.5",
-                activeRole === "PATIENT" ? "min-w-11 px-0 sm:w-auto" : "px-2"
-              )}
+              className="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-1 rounded-lg border border-border bg-card px-2.5 text-xs font-medium text-primary hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:gap-1.5"
             >
               <LifebuoyIcon className="size-4 shrink-0" weight="bold" />
-              <span
-                className={
-                  activeRole === "PATIENT" ? "sr-only" : "sm:hidden"
-                }
-              >
-                {assistantMeta.mobileLabel}
-              </span>
+              <span className="sm:hidden">{assistantMeta.mobileLabel}</span>
               <span className="hidden sm:inline">
                 {assistantMeta.shortLabel}
               </span>
@@ -1037,26 +1097,6 @@ export function HealthPulseShell() {
             </Menu.Root>
           </div>
         </header>
-
-        {/* MOBILE / TABLET ROLE CONTEXT STRIP */}
-        {activeRole !== "PATIENT" && (
-          <div className="no-print flex items-center justify-between gap-2 border-b border-divider bg-surface-subtle px-3.5 py-2 text-xs lg:hidden">
-            <div className="flex min-w-0 items-center gap-1.5">
-              <span className="shrink-0 font-semibold whitespace-nowrap text-foreground">
-                {roleName}
-              </span>
-              <span aria-hidden="true" className="shrink-0 text-input">
-                ·
-              </span>
-              <span className="min-w-0 truncate text-muted-foreground">
-                {contextLabel}
-              </span>
-            </div>
-            <span className="shrink-0 font-medium whitespace-nowrap text-clinical-emerald">
-              Signed in
-            </span>
-          </div>
-        )}
 
         {/* MOBILE PATIENT PERSISTENT ALLERGY STRIP (< 640px) */}
         {activeRole === "PATIENT" &&
@@ -1104,7 +1144,7 @@ export function HealthPulseShell() {
             )}
           </div>
 
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-2">
             {activeRole === "PATIENT" && (
               <a
                 href={`tel:${clinicSettings.emergency_contact.emergencyNumber}`}
@@ -1117,39 +1157,6 @@ export function HealthPulseShell() {
               </a>
             )}
 
-            {activeRole === "PATIENT" &&
-              activeSection !== "patient-records" &&
-              activePatient &&
-              activePatient.allergies.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setActiveSection("patient-records")}
-                  title={activePatient.allergies
-                    .map(
-                      (a) => `${a.allergen} (${a.reaction} · ${a.severity})`
-                    )
-                    .join("; ")}
-                  className={cn(
-                    "inline-flex h-7.5 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-xs font-semibold whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none",
-                    hasSevereAllergy
-                      ? "border-clinical-danger-border bg-card text-clinical-danger hover:bg-clinical-danger-soft"
-                      : "border-clinical-amber-border bg-card text-clinical-amber hover:bg-clinical-amber-soft"
-                  )}
-                >
-                  <ShieldWarningIcon
-                    className="size-3.5 shrink-0"
-                    weight="fill"
-                  />
-                  <span>
-                    Allergy:{" "}
-                    {activePatient.allergies[0].allergen.split("/")[0].trim()}
-                    {activePatient.allergies.length > 1
-                      ? ` +${activePatient.allergies.length - 1}`
-                      : ""}
-                  </span>
-                </button>
-              )}
-
             <button
               type="button"
               onClick={openAssistantDrawer}
@@ -1161,20 +1168,6 @@ export function HealthPulseShell() {
               />
               <span>{assistantMeta.name}</span>
             </button>
-
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="size-7.5 shrink-0 cursor-pointer"
-              onClick={() =>
-                setTheme(resolvedTheme === "dark" ? "light" : "dark")
-              }
-              aria-label="Toggle light or dark display theme"
-            >
-              <SunIcon className="hidden size-4 dark:block" />
-              <MoonIcon className="size-4 dark:hidden" />
-            </Button>
 
             {/* Authenticated Multi-Account Switcher Menu (Real Server-Verified Sessions) */}
             <Menu.Root>
@@ -1220,7 +1213,8 @@ export function HealthPulseShell() {
                       Symptom check
                     </h1>
                     <p className="text-[13px] text-muted-foreground">
-                      Non-diagnostic care guide · Harmoni Care Batu Pahat
+                      Non-diagnostic care guide · {network.shortName}{" "}
+                      {network.regionShort}
                     </p>
                   </div>
 
@@ -1363,8 +1357,8 @@ export function HealthPulseShell() {
           <DialogHeader>
             <DialogTitle className="pr-8">
               {activeRole === "PATIENT"
-                ? "Harmoni Care Batu Pahat clinics"
-                : "Harmoni Care branch directory"}
+                ? `${network.shortName} ${network.regionShort} clinics`
+                : `${network.shortName} branch directory`}
             </DialogTitle>
             <DialogDescription>
               {activeRole === "PATIENT"
@@ -1487,8 +1481,9 @@ export function HealthPulseShell() {
                     </summary>
                     <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
                       Book any open slot under Appointments (
-                      {dynamicFeeRangeLabel} upfront). Cancel free of charge (RM
-                      0.00) in one click before the visit starts.
+                      {dynamicFeeRangeLabel} upfront). Cancel free of charge (
+                      {formatRM(clinicSettings.billing_policy.cancelFeeRm)}) in
+                      one click before the visit starts.
                     </p>
                   </details>
                   <details className="group px-3.5 py-2.5 text-[13px]">
@@ -1500,11 +1495,71 @@ export function HealthPulseShell() {
                     </summary>
                     <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
                       Yes. Your e-prescription syncs across all{" "}
-                      {state.branches.length} Harmoni Care clinics for verified
-                      counter pickup.
+                      {state.branches.length} {network.shortName} clinics for
+                      verified counter pickup.
                     </p>
                   </details>
                 </div>
+              </div>
+            )}
+
+            {activeRole !== "PATIENT" && (
+              <div className="space-y-1.5 rounded-lg border border-border bg-surface-subtle/60 p-3 text-[13px]">
+                <p className="font-semibold text-foreground">
+                  Quick clinical SOP ({roleName})
+                </p>
+                <ul className="list-disc space-y-1 pl-4 text-xs leading-relaxed text-muted-foreground">
+                  {activeRole === "DOCTOR" && (
+                    <>
+                      <li>
+                        Review severe allergies and cross-branch BP history
+                        before signing ICD-10 and e-Rx.
+                      </li>
+                      <li>
+                        Hard-stop allergy alerts require either safe formulary
+                        substitution or a documented clinical rationale.
+                      </li>
+                      <li>
+                        Use Ctrl+K to jump quickly between consultations and
+                        patient messages.
+                      </li>
+                    </>
+                  )}
+                  {activeRole === "PHARMACIST" && (
+                    <>
+                      <li>
+                        Complete all 3 counter checks (identity, allergy/dose,
+                        bilingual counseling) before confirming dispense.
+                      </li>
+                      <li>
+                        Use Hold &amp; clarify to lock dispensing and notify the
+                        prescribing doctor &amp; audit trail.
+                      </li>
+                      <li>
+                        Print the BM/EN counseling slip directly from the right
+                        pane (auto white-paper print mode).
+                      </li>
+                    </>
+                  )}
+                  {activeRole === "ADMIN" && (
+                    <>
+                      <li>
+                        Monitor telemedicine share against the{" "}
+                        {clinicSettings.kpi_targets.targetTeleconsultPct}%
+                        network target across all {state.branches.length}{" "}
+                        branches.
+                      </li>
+                      <li>
+                        Pausing video bookings keeps already booked visits
+                        scheduled while halting new video slots.
+                      </li>
+                      <li>
+                        Audit logs are append-only under PDPA 2010 and can be
+                        scanned for anomalies or exported as CSV.
+                      </li>
+                    </>
+                  )}
+                </ul>
               </div>
             )}
           </div>

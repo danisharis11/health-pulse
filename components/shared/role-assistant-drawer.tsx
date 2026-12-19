@@ -25,7 +25,10 @@ import {
 } from "@/components/ui/sheet"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useHealthPulse } from "@/hooks/use-healthpulse"
-import { ROLE_ASSISTANT_META } from "@/lib/groq/assistant-policy"
+import {
+  getRoleStarterPrompts,
+  ROLE_ASSISTANT_META,
+} from "@/lib/groq/assistant-policy"
 import type { AssistantHighlight } from "@/lib/groq/assistant-service"
 
 interface ChatEntry {
@@ -200,6 +203,10 @@ export function RoleAssistantDrawer({
   } = useHealthPulse()
 
   const meta = ROLE_ASSISTANT_META[activeRole]
+  const starterPrompts = React.useMemo(
+    () => getRoleStarterPrompts(activeRole, clinicSettings),
+    [activeRole, clinicSettings]
+  )
   const [messages, setMessages] = React.useState<ChatEntry[]>([])
   const [input, setInput] = React.useState("")
   const [loading, setLoading] = React.useState(false)
@@ -441,8 +448,8 @@ export function RoleAssistantDrawer({
                 </p>
                 <p className="text-xs leading-relaxed text-muted-foreground">
                   {activeRole === "PATIENT"
-                    ? "This is an automated guide using your Harmoni Care records with automatic privacy protection — not a live doctor."
-                    : "Answers use your live Harmoni Care workspace context with automatic privacy protection."}
+                    ? `This is an automated guide using your ${clinicSettings.network_profile.shortName} records with automatic privacy protection — not a live doctor.`
+                    : `Answers use your live ${clinicSettings.network_profile.shortName} workspace context with automatic privacy protection.`}
                 </p>
                 {activeRole === "PATIENT" && (
                   <button
@@ -464,7 +471,7 @@ export function RoleAssistantDrawer({
                   Quick prompts
                 </p>
                 <div className="space-y-1.5">
-                  {meta.starterPrompts.map((prompt) => (
+                  {starterPrompts.map((prompt) => (
                     <button
                       key={prompt}
                       type="button"
@@ -511,7 +518,10 @@ export function RoleAssistantDrawer({
                             className="size-4 shrink-0"
                             weight="fill"
                           />
-                          <span>Emergency care notice — Call 999</span>
+                          <span>
+                            Emergency care notice — Call{" "}
+                            {clinicSettings.emergency_contact.emergencyNumber}
+                          </span>
                         </div>
                       )}
                       {entry.status === "FILTERED" && (

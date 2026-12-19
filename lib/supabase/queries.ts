@@ -2,6 +2,7 @@ import "server-only"
 
 import type { SupabaseClient } from "@supabase/supabase-js"
 
+import { FALLBACK_CLINIC_SETTINGS } from "@/lib/clinic-defaults"
 import { generateClinicalId } from "@/lib/format"
 import type { ServerSession } from "@/lib/supabase/session"
 import type {
@@ -42,26 +43,6 @@ interface DbClinicSettingRow {
   value_json: Record<string, unknown>
 }
 
-const FALLBACK_CLINIC_SETTINGS: ClinicSettings = {
-  emergency_contact: {
-    hospitalName: "Hospital Sultanah Nora Ismail",
-    hospitalShort: "HSNI",
-    phone: "07-436 3000",
-    emergencyNumber: "999",
-    region: "Batu Pahat, Johor",
-  },
-  pdpa_policy: {
-    version: "PDPA-2026.1",
-    retentionYears: 7,
-    consentNotice:
-      "Explicit opt-in required under Malaysia Personal Data Protection Act 2010",
-  },
-  operating_hours: {
-    defaultHours: "8:00 AM - 10:00 PM Daily",
-    timezone: "Asia/Kuala_Lumpur",
-  },
-}
-
 export function parseClinicSettingsRows(
   rows: DbClinicSettingRow[] | null | undefined
 ): ClinicSettings {
@@ -75,6 +56,9 @@ export function parseClinicSettingsRows(
   const emergency = byKey.get("emergency_contact")
   const pdpa = byKey.get("pdpa_policy")
   const hours = byKey.get("operating_hours")
+  const kpi = byKey.get("kpi_targets")
+  const network = byKey.get("network_profile")
+  const billing = byKey.get("billing_policy")
 
   return {
     emergency_contact: {
@@ -123,6 +107,44 @@ export function parseClinicSettingsRows(
           ? hours.timezone
           : FALLBACK_CLINIC_SETTINGS.operating_hours.timezone,
     },
+    kpi_targets: {
+      targetTeleconsultPct:
+        typeof kpi?.targetTeleconsultPct === "number"
+          ? kpi.targetTeleconsultPct
+          : FALLBACK_CLINIC_SETTINGS.kpi_targets.targetTeleconsultPct,
+    },
+    network_profile: {
+      name:
+        typeof network?.name === "string"
+          ? network.name
+          : FALLBACK_CLINIC_SETTINGS.network_profile.name,
+      shortName:
+        typeof network?.shortName === "string"
+          ? network.shortName
+          : FALLBACK_CLINIC_SETTINGS.network_profile.shortName,
+      regionShort:
+        typeof network?.regionShort === "string"
+          ? network.regionShort
+          : FALLBACK_CLINIC_SETTINGS.network_profile.regionShort,
+      pharmacyName:
+        typeof network?.pharmacyName === "string"
+          ? network.pharmacyName
+          : FALLBACK_CLINIC_SETTINGS.network_profile.pharmacyName,
+    },
+    billing_policy: {
+      platformFeeRm:
+        typeof billing?.platformFeeRm === "number"
+          ? billing.platformFeeRm
+          : FALLBACK_CLINIC_SETTINGS.billing_policy.platformFeeRm,
+      cancelFeeRm:
+        typeof billing?.cancelFeeRm === "number"
+          ? billing.cancelFeeRm
+          : FALLBACK_CLINIC_SETTINGS.billing_policy.cancelFeeRm,
+      rescheduleFeeRm:
+        typeof billing?.rescheduleFeeRm === "number"
+          ? billing.rescheduleFeeRm
+          : FALLBACK_CLINIC_SETTINGS.billing_policy.rescheduleFeeRm,
+    },
   }
 }
 
@@ -130,6 +152,9 @@ const PUBLIC_CLINIC_SETTING_KEYS = [
   "emergency_contact",
   "pdpa_policy",
   "operating_hours",
+  "kpi_targets",
+  "network_profile",
+  "billing_policy",
 ] as const
 
 const PRESCRIPTION_HOLDS_KEY = "prescription_holds"
@@ -428,16 +453,25 @@ export async function fetchScopedHealthPulseState(
     const rxIds = ((rxRes.data ?? []) as Array<{ prescription_id: string }>).map(
       (r) => r.prescription_id
     )
-    const rxItemsRes =
+    const [rxItemsRes, allHolds] = await Promise.all([
       rxIds.length > 0
-        ? await sb
+        ? sb
             .from("prescription_items")
             .select("*")
             .in("prescription_id", rxIds)
             .order("item_id", { ascending: true })
-        : { data: [], error: null }
+        : Promise.resolve({ data: [], error: null }),
+      rxIds.length > 0
+        ? fetchPrescriptionHolds(sb)
+        : Promise.resolve({} as Record<string, HeldPrescriptionRecord>),
+    ])
     if (rxItemsRes.error) {
       throw new Error(`Supabase query failed: ${rxItemsRes.error.message}`)
+    }
+    const ownRxIdSet = new Set(rxIds)
+    const scopedHolds: Record<string, HeldPrescriptionRecord> = {}
+    for (const [id, rec] of Object.entries(allHolds)) {
+      if (ownRxIdSet.has(id)) scopedHolds[id] = rec
     }
 
     return {
@@ -451,6 +485,7 @@ export async function fetchScopedHealthPulseState(
       medicalRecords: (recRes.data ?? []) as MedicalRecord[],
       messages: (msgRes.data ?? []) as Message[],
       prescriptions: hydratePrescriptions(rxRes.data, rxItemsRes.data),
+      heldPrescriptions: scopedHolds,
       auditLogs: [],
     }
   }
@@ -466,6 +501,7 @@ export async function fetchScopedHealthPulseState(
       messagesRes,
       rxRes,
       rxItemsRes,
+      heldPrescriptions,
     ] = await Promise.all([
       sb
         .from("users")
@@ -505,6 +541,7 @@ export async function fetchScopedHealthPulseState(
         .from("prescription_items")
         .select("*")
         .order("item_id", { ascending: true }),
+      fetchPrescriptionHolds(sb),
     ])
 
     for (const r of [
@@ -539,6 +576,7 @@ export async function fetchScopedHealthPulseState(
       medicalRecords: (recordsRes.data ?? []) as MedicalRecord[],
       messages: (messagesRes.data ?? []) as Message[],
       prescriptions: hydratePrescriptions(rxRes.data, rxItemsRes.data),
+      heldPrescriptions,
       auditLogs: [],
     }
   }

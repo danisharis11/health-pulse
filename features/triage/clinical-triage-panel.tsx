@@ -18,7 +18,8 @@ import { NativeSelect } from "@/components/ui/native-select"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Textarea } from "@/components/ui/textarea"
 import { useHealthPulse } from "@/hooks/use-healthpulse"
-import { formatShortName, formatShortTimestamp } from "@/lib/format"
+import { AGE_BANDS, ageToBand } from "@/lib/clinic-defaults"
+import { formatRM, formatShortName, formatShortTimestamp } from "@/lib/format"
 import { scrubClinicalPii } from "@/lib/groq/pii-scrubber"
 import { evaluateEmergencyRedFlags } from "@/lib/groq/red-flag-guard"
 import type {
@@ -28,14 +29,6 @@ import type {
 } from "@/types/domain"
 
 const TRIAGE_DRAFT_STORAGE_KEY = "healthpulse-triage-draft-v1"
-
-function ageToBand(age: number): string {
-  if (age < 12) return "Under 12"
-  if (age < 25) return "12-24"
-  if (age < 45) return "25-44"
-  if (age < 60) return "45-59"
-  return "60 and above"
-}
 
 function buildSnapshotKey(
   chips: string[],
@@ -51,8 +44,11 @@ function buildSnapshotKey(
   })
 }
 
-function formatUrgencyLabel(level: TriageAssessment["urgency_level"]): string {
-  if (level === "EMERGENCY") return "Emergency · Call 999"
+function formatUrgencyLabel(
+  level: TriageAssessment["urgency_level"],
+  emergencyNumber: string
+): string {
+  if (level === "EMERGENCY") return `Emergency · Call ${emergencyNumber}`
   if (level === "HIGH") return "High priority"
   if (level === "MODERATE") return "Moderate priority"
   return "Routine care"
@@ -184,6 +180,8 @@ export function ClinicalTriagePanel({
   const [submitting, setSubmitting] = React.useState(false)
   const [detailsOpen, setDetailsOpen] = React.useState(false)
   const [ageOverrideOpen, setAgeOverrideOpen] = React.useState(false)
+  const [mobileEditDuringEmergency, setMobileEditDuringEmergency] =
+    React.useState(false)
   const [confirmDismissEmergency, setConfirmDismissEmergency] =
     React.useState(false)
   const [formError, setFormError] = React.useState<string | null>(null)
@@ -372,13 +370,14 @@ export function ClinicalTriagePanel({
       scrollResultIntoViewOnMobile()
 
       if (data.redFlagTriggered) {
-        toast.error("Emergency warning signs detected. Please call 999 now.")
+        toast.error(
+          `Emergency warning signs detected. Please call ${clinicSettings.emergency_contact.emergencyNumber} now.`
+        )
       } else {
         toast.success("Care recommendation updated.")
       }
     } catch {
-      const msg =
-        "We couldn't complete symptom screening right now. You can retry or book any Harmoni Care doctor directly."
+      const msg = `We couldn't complete symptom screening right now. You can retry or book any ${clinicSettings.network_profile.shortName} doctor directly.`
       setFormError(msg)
       toast.error(msg)
     } finally {
@@ -395,16 +394,24 @@ export function ClinicalTriagePanel({
     )
   }, [latestAssessment, state.doctors])
 
+  const emergencyNumber = clinicSettings.emergency_contact.emergencyNumber
+
   return (
     <div
-      className={`overflow-hidden rounded-xl border bg-card shadow-xs lg:grid lg:grid-cols-12 lg:divide-x lg:divide-divider ${
+      className={`flex flex-col overflow-hidden rounded-xl border bg-card shadow-xs lg:grid lg:grid-cols-12 lg:divide-x lg:divide-divider ${
         isActiveEmergency
           ? "border-clinical-danger-border"
           : "border-border"
       }`}
     >
-      {/* LEFT PANE: Compact Patient-Authentic Symptom Intake (Fits Above 1280x800 Fold) */}
-      <section className="flex flex-col justify-between gap-3 p-4 sm:p-5 lg:col-span-7">
+      {/* LEFT PANE: Compact Patient-Authentic Symptom Intake (Collapsed Behind Toggle on Mobile During 999) */}
+      <section
+        className={`flex flex-col justify-between gap-3 p-4 sm:p-5 lg:col-span-7 ${
+          isActiveEmergency && !mobileEditDuringEmergency
+            ? "hidden lg:flex"
+            : "flex"
+        }`}
+      >
         <div className="space-y-2.5">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
@@ -450,7 +457,10 @@ export function ClinicalTriagePanel({
                       : "text-muted-foreground"
                   }`}
                 >
-                  {group.title.replace(" (999)", " · Call 999")}
+                  {group.title.replace(
+                    " (999)",
+                    ` · Call ${emergencyNumber}`
+                  )}
                 </p>
                 <div className="flex flex-wrap gap-1.5">
                   {group.chips.map((chip) => {
@@ -588,11 +598,11 @@ export function ClinicalTriagePanel({
                   onChange={(e) => setAgeBand(e.target.value)}
                   className="h-10 sm:h-8.5"
                 >
-                  <option value="Under 12">Under 12</option>
-                  <option value="12-24">12-24</option>
-                  <option value="25-44">25-44</option>
-                  <option value="45-59">45-59</option>
-                  <option value="60 and above">60 and above</option>
+                  {AGE_BANDS.map((band) => (
+                    <option key={band} value={band}>
+                      {band}
+                    </option>
+                  ))}
                 </NativeSelect>
               </div>
             )}
@@ -617,50 +627,44 @@ export function ClinicalTriagePanel({
         </div>
 
         {/* Clean Action Row — Visible Above Fold on 1280x800 */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-divider pt-2.5">
-          <button
-            type="button"
-            onClick={onOpenPdpa}
-            className="min-h-11 cursor-pointer rounded text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:min-h-8"
+        <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-divider pt-2.5 sm:gap-3">
+          {isDirty && hasScreenedThisSession && (
+            <span className="text-xs font-medium text-clinical-amber">
+              Edits not checked yet
+            </span>
+          )}
+          <Button
+            variant={
+              isActiveEmergency || bookingOwnsPrimaryCta
+                ? "outline"
+                : "clinical"
+            }
+            className="min-h-11 w-full sm:min-h-9.5 sm:w-auto"
+            onClick={handleRunScreening}
+            disabled={
+              isActiveEmergency || submitting || !patient.consent_triage_ai
+            }
           >
-            Privacy preferences
-          </button>
-
-          <div className="flex w-full flex-wrap items-center justify-end gap-2.5 sm:w-auto sm:gap-3">
-            {isDirty && hasScreenedThisSession && (
-              <span className="text-xs font-medium text-clinical-amber">
-                Edits not checked yet
-              </span>
-            )}
-            <Button
-              variant={
-                isActiveEmergency || bookingOwnsPrimaryCta
-                  ? "outline"
-                  : "clinical"
-              }
-              className="min-h-11 sm:min-h-9.5"
-              onClick={handleRunScreening}
-              disabled={
-                isActiveEmergency || submitting || !patient.consent_triage_ai
-              }
-            >
-              {isActiveEmergency
-                ? "Paused during emergency alert"
-                : submitting
-                  ? "Checking..."
-                  : bookingOwnsPrimaryCta
-                    ? "Re-check symptoms"
-                    : "Check symptoms"}
-              {!isActiveEmergency && <ArrowRightIcon className="size-4" />}
-            </Button>
-          </div>
+            {isActiveEmergency
+              ? "Paused during emergency alert"
+              : submitting
+                ? "Checking..."
+                : bookingOwnsPrimaryCta
+                  ? "Re-check symptoms"
+                  : "Check symptoms"}
+            {!isActiveEmergency && <ArrowRightIcon className="size-4" />}
+          </Button>
         </div>
       </section>
 
-      {/* RIGHT PANE: Care Recommendation */}
+      {/* RIGHT PANE: Care Recommendation (Promoted to First Position on Mobile During 999 Emergency) */}
       <section
         ref={resultPaneRef}
-        className="flex scroll-mt-24 flex-col justify-between gap-3 border-t border-divider bg-surface-subtle/75 p-4 sm:p-5 lg:col-span-5 lg:border-t-0"
+        className={`flex scroll-mt-24 flex-col justify-between gap-3 bg-surface-subtle/75 p-4 sm:p-5 lg:col-span-5 lg:border-t-0 ${
+          isActiveEmergency
+            ? "order-first border-b border-clinical-danger-border lg:order-none lg:border-b-0"
+            : "border-t border-divider"
+        }`}
       >
         {submitting ? (
           <div className="space-y-4 py-1" role="status" aria-live="polite">
@@ -699,7 +703,7 @@ export function ClinicalTriagePanel({
                 {latestAssessment?.red_flag_triggered &&
                 !latestAssessment.emergency_dismissed_at
                   ? latestAssessment.patient_guidance
-                  : "These symptoms need urgent emergency evaluation. Do not wait for an online consultation slot — call 999 or head to the nearest emergency department immediately."}
+                  : `These symptoms need urgent emergency evaluation. Do not wait for an online consultation slot — call ${emergencyNumber} or head to the nearest emergency department immediately.`}
               </p>
 
               <div className="space-y-1.5 border-t border-clinical-danger-border pt-3.5 text-[13px]">
@@ -711,16 +715,16 @@ export function ClinicalTriagePanel({
                   {clinicSettings.emergency_contact.hospitalShort}) ·{" "}
                   {clinicSettings.emergency_contact.region}
                 </p>
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[13px]">
                   <a
-                    href={`tel:${clinicSettings.emergency_contact.emergencyNumber}`}
-                    className="rounded font-semibold text-clinical-danger tabular-nums underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    href={`tel:${emergencyNumber}`}
+                    className="inline-flex min-h-11 items-center rounded font-semibold text-clinical-danger tabular-nums underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-7"
                   >
-                    Emergency: {clinicSettings.emergency_contact.emergencyNumber}
+                    Emergency: {emergencyNumber}
                   </a>
                   <a
                     href={`tel:${clinicSettings.emergency_contact.phone.replace(/[^0-9+]/g, "")}`}
-                    className="rounded font-medium text-foreground tabular-nums underline underline-offset-2 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    className="inline-flex min-h-11 items-center rounded font-medium text-foreground tabular-nums underline underline-offset-2 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-7"
                   >
                     Hospital: {clinicSettings.emergency_contact.phone}
                   </a>
@@ -730,12 +734,21 @@ export function ClinicalTriagePanel({
 
             <div className="space-y-2 pt-2">
               <a
-                href={`tel:${clinicSettings.emergency_contact.emergencyNumber}`}
+                href={`tel:${emergencyNumber}`}
                 className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-md bg-destructive px-4 text-sm font-semibold text-white transition-colors hover:bg-destructive/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:min-h-10"
               >
                 <PhoneCallIcon className="size-4" weight="fill" />
-                Call {clinicSettings.emergency_contact.emergencyNumber} now
+                Call {emergencyNumber} now
               </a>
+              <button
+                type="button"
+                onClick={() => setMobileEditDuringEmergency((v) => !v)}
+                className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center rounded-md text-[13px] font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:hidden"
+              >
+                {mobileEditDuringEmergency
+                  ? "Hide symptom list"
+                  : "Review or edit selected symptoms"}
+              </button>
               {!confirmDismissEmergency ? (
                 <Button
                   variant="outline"
@@ -850,7 +863,10 @@ export function ClinicalTriagePanel({
                 />
                 <div className="min-w-0">
                   <p className="text-[15px] font-semibold text-foreground">
-                    {formatUrgencyLabel(latestAssessment.urgency_level)}
+                    {formatUrgencyLabel(
+                      latestAssessment.urgency_level,
+                      emergencyNumber
+                    )}
                   </p>
                   <p className="text-[13px] text-pretty text-muted-foreground">
                     No emergency warning signs&nbsp;detected
@@ -880,7 +896,7 @@ export function ClinicalTriagePanel({
                 <div className="flex items-baseline justify-between gap-4">
                   <dt className="text-muted-foreground">Cancellation</dt>
                   <dd className="font-medium text-clinical-emerald tabular-nums">
-                    RM 0.00 · Free
+                    {formatRM(clinicSettings.billing_policy.cancelFeeRm)} · Free
                   </dd>
                 </div>
               </dl>
