@@ -15,6 +15,16 @@ import type {
 } from "@/lib/groq/clinical-assist-schemas"
 import type { ClinicalAssistTelemetry } from "@/lib/groq/clinical-assist-service"
 
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import {
@@ -37,7 +47,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Tabs, TabsContent } from "@/components/ui/tabs"
 import { useHealthPulse } from "@/hooks/use-healthpulse"
 import {
   formatRM,
@@ -101,6 +111,14 @@ export function AdminDashboardView() {
   const [auditRoleFilter, setAuditRoleFilter] = React.useState<
     "ALL" | UserRole
   >("ALL")
+  const [auditActionFilter, setAuditActionFilter] = React.useState<
+    "ALL" | AuditAction
+  >("ALL")
+  const [pauseConfirmDoctor, setPauseConfirmDoctor] = React.useState<{
+    doctorId: string
+    fullName: string
+    bookedVideoCount: number
+  } | null>(null)
   const [showAllAudits, setShowAllAudits] = React.useState(false)
   const adminTab: "overview" | "schedules" | "audit" =
     activeSection === "admin-schedules"
@@ -128,17 +146,33 @@ export function AdminDashboardView() {
   const [anomalyScan, setAnomalyScan] =
     React.useState<AdminAnomalyScanOutput | null>(null)
 
-  const filteredPatients = state.patients.filter((p) =>
-    branchFilter === "ALL" ? true : p.primary_branch_id === branchFilter
+  const filteredPatients = React.useMemo(
+    () =>
+      state.patients.filter((p) =>
+        branchFilter === "ALL" ? true : p.primary_branch_id === branchFilter
+      ),
+    [state.patients, branchFilter]
   )
-  const filteredAppts = state.appointments.filter((a) =>
-    branchFilter === "ALL" ? true : a.branch_id === branchFilter
+  const filteredAppts = React.useMemo(
+    () =>
+      state.appointments.filter((a) =>
+        branchFilter === "ALL" ? true : a.branch_id === branchFilter
+      ),
+    [state.appointments, branchFilter]
   )
-  const filteredRx = state.prescriptions.filter((p) =>
-    branchFilter === "ALL" ? true : p.branch_id === branchFilter
+  const filteredRx = React.useMemo(
+    () =>
+      state.prescriptions.filter((p) =>
+        branchFilter === "ALL" ? true : p.branch_id === branchFilter
+      ),
+    [state.prescriptions, branchFilter]
   )
-  const filteredAudits = state.auditLogs.filter((l) =>
-    branchFilter === "ALL" ? true : l.branch_id === branchFilter
+  const filteredAudits = React.useMemo(
+    () =>
+      state.auditLogs.filter((l) =>
+        branchFilter === "ALL" ? true : l.branch_id === branchFilter
+      ),
+    [state.auditLogs, branchFilter]
   )
 
   const teleconsultCount = filteredAppts.filter(
@@ -234,25 +268,58 @@ export function AdminDashboardView() {
     0
   )
 
-  const getBranchCode = (id: string) =>
-    state.branches.find((b) => b.branch_id === id)?.code || id
+  const getBranchCode = React.useCallback(
+    (id: string) => state.branches.find((b) => b.branch_id === id)?.code || id,
+    [state.branches]
+  )
 
-  const visibleAuditRows = filteredAudits.filter((log) => {
-    if (auditRoleFilter !== "ALL" && log.actor_role !== auditRoleFilter) {
-      return false
-    }
+  const visibleAuditRows = React.useMemo(() => {
     const q = auditSearch.trim().toLowerCase()
-    if (!q) return true
-    return (
-      log.actor_name.toLowerCase().includes(q) ||
-      log.action.toLowerCase().includes(q) ||
-      log.details.toLowerCase().includes(q) ||
-      getBranchCode(log.branch_id).toLowerCase().includes(q)
-    )
-  })
-  const renderedAudits = showAllAudits
-    ? visibleAuditRows
-    : visibleAuditRows.slice(0, 12)
+    return filteredAudits.filter((log) => {
+      if (auditRoleFilter !== "ALL" && log.actor_role !== auditRoleFilter) {
+        return false
+      }
+      if (auditActionFilter !== "ALL" && log.action !== auditActionFilter) {
+        return false
+      }
+      if (!q) return true
+      const actionLabel = (AUDIT_ACTION_LABELS[log.action] ?? "").toLowerCase()
+      const roleLabel = (ROLE_DISPLAY[log.actor_role]?.label ?? "").toLowerCase()
+      return (
+        log.actor_name.toLowerCase().includes(q) ||
+        log.action.toLowerCase().includes(q) ||
+        actionLabel.includes(q) ||
+        roleLabel.includes(q) ||
+        formatAuditDetailText(log.details).toLowerCase().includes(q) ||
+        log.details.toLowerCase().includes(q) ||
+        getBranchCode(log.branch_id).toLowerCase().includes(q)
+      )
+    })
+  }, [
+    filteredAudits,
+    auditRoleFilter,
+    auditActionFilter,
+    auditSearch,
+    getBranchCode,
+  ])
+
+  const renderedAudits = React.useMemo(
+    () => (showAllAudits ? visibleAuditRows : visibleAuditRows.slice(0, 12)),
+    [showAllAudits, visibleAuditRows]
+  )
+
+  const requestToggleDoctorSchedule = (
+    doctorId: string,
+    fullName: string,
+    currentlyEnabled: boolean,
+    bookedVideoCount: number
+  ) => {
+    if (currentlyEnabled && bookedVideoCount > 0) {
+      setPauseConfirmDoctor({ doctorId, fullName, bookedVideoCount })
+      return
+    }
+    toggleDoctorTeleconsult(doctorId)
+  }
 
   const downloadCsvFile = (filename: string, csvContent: string) => {
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" })
@@ -361,7 +428,7 @@ export function AdminDashboardView() {
     downloadCsvFile("harmoni-care-pdpa-audit-log.csv", csv)
     recordReportExport(`${branchLabel} (Filtered Audit Log)`)
     toast.success(
-      `Exported ${visibleAuditRows.length} filtered audit event(s) to CSV.`
+      `Exported ${visibleAuditRows.length} filtered audit ${visibleAuditRows.length === 1 ? "event" : "events"} to CSV.`
     )
   }
 
@@ -453,22 +520,22 @@ export function AdminDashboardView() {
       }
       className="gap-3.5"
     >
-      {/* 1. COMPACT SINGLE-ROW EXECUTIVE HEADER */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 xl:flex-nowrap">
+      {/* 1. COMPACT SINGLE-ROW EXECUTIVE HEADER (Scoped Per Active Tab — Zero 1280px Clipping) */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5 2xl:flex-nowrap">
         <div className="min-w-0">
-          <h1 className="truncate text-[19px] leading-tight font-semibold tracking-tight text-foreground">
+          <h1 className="text-[19px] leading-tight font-semibold tracking-tight text-foreground">
             {adminTab === "schedules"
               ? "Doctor schedules"
               : adminTab === "audit"
                 ? "Audit logs"
                 : "Branch operations"}
           </h1>
-          <p className="truncate text-[13px] text-muted-foreground">
-            {state.branches.length} Batu Pahat branches · Live data · PDPA 2010
+          <p className="text-[13px] text-muted-foreground">
+            {state.branches.length} clinic branches · Live data · PDPA 2010
           </p>
         </div>
 
-        <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2 xl:shrink-0 xl:flex-nowrap">
+        <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2">
           <NativeSelect
             id="admin-branch-filter"
             name="branchFilter"
@@ -479,7 +546,7 @@ export function AdminDashboardView() {
             className="h-11 truncate text-[13px] font-medium sm:h-8.5"
           >
             <option value="ALL">
-              All {state.branches.length} Batu Pahat branches
+              All {state.branches.length} clinic branches
             </option>
             {state.branches.map((b) => (
               <option key={b.branch_id} value={b.branch_id}>
@@ -488,128 +555,113 @@ export function AdminDashboardView() {
             ))}
           </NativeSelect>
 
-          <Button
-            size="sm"
-            variant="outline"
-            className="min-h-11 sm:min-h-8.5"
-            disabled={loadingAnomaly}
-            onClick={() => void handleRunAnomalyScan()}
-          >
-            {loadingAnomaly ? "Scanning..." : "Scan anomalies"}
-          </Button>
+          {adminTab === "overview" && (
+            <>
+              <Button
+                size="sm"
+                variant="outline"
+                className="min-h-11 sm:min-h-8.5"
+                disabled={loadingAnomaly}
+                onClick={() => void handleRunAnomalyScan()}
+              >
+                {loadingAnomaly ? "Scanning..." : "Scan anomalies"}
+              </Button>
 
-          <Button
-            size="sm"
-            variant="outline"
-            className="min-h-11 sm:min-h-8.5"
-            disabled={loadingBrief}
-            onClick={handleGenerateExecutiveBrief}
-          >
-            {loadingBrief ? "Compiling..." : "Executive brief"}
-          </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className="min-h-11 sm:min-h-8.5"
+                disabled={loadingBrief}
+                onClick={handleGenerateExecutiveBrief}
+              >
+                {loadingBrief ? "Compiling..." : "Executive brief"}
+              </Button>
 
-          <Button
-            size="sm"
-            variant="clinical"
-            className="min-h-11 sm:min-h-8.5"
-            onClick={handleExportMonthlyKpiCsv}
-          >
-            <DownloadSimpleIcon className="size-4" />
-            Export monthly report
-          </Button>
+              <Button
+                size="sm"
+                variant="clinical"
+                className="min-h-11 sm:min-h-8.5"
+                onClick={handleExportMonthlyKpiCsv}
+              >
+                <DownloadSimpleIcon className="size-4" />
+                Export report
+              </Button>
+            </>
+          )}
         </div>
       </div>
 
-      {/* 2. COMPACT HAIRLINE 4-KPI LEDGER STRIP */}
-      <div className="grid grid-cols-2 overflow-hidden rounded-xl border border-border bg-card shadow-2xs [&>*]:min-w-0 [&>*]:border-divider [&>*:nth-child(even)]:border-l [&>*:nth-child(n+3)]:border-t lg:grid-cols-4 lg:[&>*]:border-t-0 lg:[&>*:not(:first-child)]:border-l">
-        <div className="px-3.5 py-2.5">
-          <p className="text-[13px] font-medium text-muted-foreground">
-            Registered patients
-          </p>
-          <div className="mt-0.5 flex items-baseline gap-2">
-            <span className="text-lg font-semibold tracking-tight text-foreground tabular-nums">
-              {livePatientCount.toLocaleString("en-MY")}
-            </span>
-            <span className="shrink-0 text-xs whitespace-nowrap text-clinical-emerald">
-              Live
-            </span>
-          </div>
-        </div>
-
-        <div className="px-3.5 py-2.5">
-          <p className="text-[13px] font-medium text-muted-foreground">
-            Video consultations
-          </p>
-          <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-            {activeApptCount > 0 ? (
-              <>
-                <span className="text-lg font-semibold tracking-tight text-foreground tabular-nums">
-                  {teleconsultPct}%
-                </span>
-                <span className="text-xs text-muted-foreground tabular-nums">
-                  {teleconsultCount}/{activeApptCount} · Target &ge;35%
-                </span>
-              </>
-            ) : (
-              <span className="text-xs text-muted-foreground">
-                No live visits · Target &ge;35%
+      {/* 2. COMPACT HAIRLINE 4-KPI LEDGER STRIP (Shown on Overview Only — Opens Schedules & Audit Straight to Data) */}
+      {adminTab === "overview" && (
+        <div className="grid grid-cols-2 overflow-hidden rounded-xl border border-border bg-card shadow-2xs [&>*]:min-w-0 [&>*]:border-divider [&>*:nth-child(even)]:border-l [&>*:nth-child(n+3)]:border-t lg:grid-cols-4 lg:[&>*]:border-t-0 lg:[&>*:not(:first-child)]:border-l">
+          <div className="px-3.5 py-2.5">
+            <p className="text-[13px] font-medium text-muted-foreground">
+              Registered patients
+            </p>
+            <div className="mt-0.5 flex items-baseline gap-2">
+              <span className="text-lg font-semibold tracking-tight text-foreground tabular-nums">
+                {livePatientCount.toLocaleString("en-MY")}
               </span>
-            )}
-          </div>
-        </div>
-
-        <div className="px-3.5 py-2.5">
-          <p className="text-[13px] font-medium text-muted-foreground">
-            Prescriptions dispensed
-          </p>
-          <div className="mt-0.5 flex items-baseline gap-2">
-            <span className="text-lg font-semibold tracking-tight text-foreground tabular-nums">
-              {dispensedCount}
-              <span className="text-sm font-normal text-muted-foreground">
-                /{dispensedCount + pendingCount}
+              <span className="shrink-0 text-xs whitespace-nowrap text-clinical-emerald">
+                Live
               </span>
-            </span>
-            <span className="shrink-0 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
-              {pendingCount} pending
-            </span>
+            </div>
+          </div>
+
+          <div className="px-3.5 py-2.5">
+            <p className="text-[13px] font-medium text-muted-foreground">
+              Video consultations
+            </p>
+            <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+              {activeApptCount > 0 ? (
+                <>
+                  <span className="text-lg font-semibold tracking-tight text-foreground tabular-nums">
+                    {teleconsultPct}%
+                  </span>
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    {teleconsultCount}/{activeApptCount} · Target &ge;35%
+                  </span>
+                </>
+              ) : (
+                <span className="text-xs text-muted-foreground">
+                  No live visits · Target &ge;35%
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="px-3.5 py-2.5">
+            <p className="text-[13px] font-medium text-muted-foreground">
+              Prescriptions dispensed
+            </p>
+            <div className="mt-0.5 flex items-baseline gap-2">
+              <span className="text-lg font-semibold tracking-tight text-foreground tabular-nums">
+                {dispensedCount}
+                <span className="text-sm font-normal text-muted-foreground">
+                  /{dispensedCount + pendingCount}
+                </span>
+              </span>
+              <span className="shrink-0 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+                {pendingCount} pending
+              </span>
+            </div>
+          </div>
+
+          <div className="px-3.5 py-2.5">
+            <p className="text-[13px] font-medium text-muted-foreground">
+              Audit events
+            </p>
+            <div className="mt-0.5 flex items-baseline gap-2">
+              <span className="text-lg font-semibold tracking-tight text-foreground tabular-nums">
+                {filteredAudits.length}
+              </span>
+              <span className="shrink-0 text-xs whitespace-nowrap text-clinical-emerald">
+                Permanent log
+              </span>
+            </div>
           </div>
         </div>
-
-        <div className="px-3.5 py-2.5">
-          <p className="text-[13px] font-medium text-muted-foreground">
-            Audit events
-          </p>
-          <div className="mt-0.5 flex items-baseline gap-2">
-            <span className="text-lg font-semibold tracking-tight text-foreground tabular-nums">
-              {filteredAudits.length}
-            </span>
-            <span className="shrink-0 text-xs whitespace-nowrap text-clinical-emerald">
-              Permanent log
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* 3. MOBILE / TABLET LINE TAB BAR (Hidden on Desktop where Left Sidebar Owns Navigation) */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-divider lg:hidden">
-        <TabsList variant="line" className="h-10 gap-5 sm:h-9">
-          <TabsTrigger value="overview" className="px-1 text-[13.5px]">
-            Overview
-          </TabsTrigger>
-          <TabsTrigger value="schedules" className="gap-1.5 px-1 text-[13.5px]">
-            <span>Doctor schedules</span>
-            <span className="text-xs text-muted-foreground tabular-nums">
-              {filteredDoctors.length}
-            </span>
-          </TabsTrigger>
-          <TabsTrigger value="audit" className="gap-1.5 px-1 text-[13.5px]">
-            <span>Audit logs</span>
-            <span className="text-xs text-muted-foreground tabular-nums">
-              {visibleAuditRows.length}
-            </span>
-          </TabsTrigger>
-        </TabsList>
-      </div>
+      )}
 
       {/* TAB 1: OVERVIEW (Row 2: Visits + Triage Mix | Row 3: Recent Audit Activity + Branch Coverage) */}
       <TabsContent value="overview" className="mt-0 space-y-3.5">
@@ -724,7 +776,7 @@ export function AdminDashboardView() {
                 <button
                   type="button"
                   onClick={() => setAdminTab("schedules")}
-                  className="cursor-pointer rounded font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  className="inline-flex min-h-11 cursor-pointer items-center rounded font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-7"
                 >
                   Manage schedules
                 </button>
@@ -743,7 +795,7 @@ export function AdminDashboardView() {
               <button
                 type="button"
                 onClick={() => setAdminTab("audit")}
-                className="cursor-pointer rounded text-xs font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                className="inline-flex min-h-11 cursor-pointer items-center rounded text-xs font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-7"
               >
                 View all {filteredAudits.length} logs
               </button>
@@ -771,11 +823,11 @@ export function AdminDashboardView() {
                           {getBranchCode(log.branch_id)}
                         </span>
                       </div>
-                      <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                      <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
                         {formatAuditDetailText(log.details)}
                       </p>
                     </div>
-                    <time className="clinical-code shrink-0 text-xs whitespace-nowrap text-muted-foreground">
+                    <time className="shrink-0 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
                       {formatShortTimestamp(log.created_at)}
                     </time>
                   </div>
@@ -863,7 +915,14 @@ export function AdminDashboardView() {
 
           {/* Mobile Stacked Doctor Availability List (Zero Table Clipping < sm) */}
           <div className="divide-y divide-divider px-4 sm:hidden">
-            {filteredDoctors.map((doc) => (
+            {filteredDoctors.map((doc) => {
+              const bookedVideoCount = state.appointments.filter(
+                (a) =>
+                  a.doctor_id === doc.doctor_id &&
+                  a.mode === "TELEMEDICINE" &&
+                  (a.status === "BOOKED" || a.status === "IN_PROGRESS")
+              ).length
+              return (
               <div
                 key={doc.doctor_id}
                 className="flex items-center justify-between gap-3 py-3"
@@ -872,13 +931,13 @@ export function AdminDashboardView() {
                   <p className="truncate text-sm font-medium text-foreground">
                     {doc.full_name}
                   </p>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-[13px] text-muted-foreground">
                     {doc.specialty} ·{" "}
-                    <span className="clinical-code">
+                    <span className="clinical-code text-xs">
                       {getBranchCode(doc.branch_id)}
                     </span>{" "}
                     ·{" "}
-                    <span className="clinical-code font-medium text-foreground">
+                    <span className="clinical-code text-xs font-medium text-foreground">
                       {formatRM(doc.consult_fee_rm)}
                     </span>
                   </p>
@@ -887,7 +946,12 @@ export function AdminDashboardView() {
                   <Switch
                     checked={doc.teleconsult_enabled}
                     onCheckedChange={() =>
-                      toggleDoctorTeleconsult(doc.doctor_id)
+                      requestToggleDoctorSchedule(
+                        doc.doctor_id,
+                        doc.full_name,
+                        doc.teleconsult_enabled,
+                        bookedVideoCount
+                      )
                     }
                     aria-label={`Toggle teleconsult for ${doc.full_name}`}
                   />
@@ -902,7 +966,8 @@ export function AdminDashboardView() {
                   </span>
                 </div>
               </div>
-            ))}
+              )
+            })}
           </div>
 
           {/* Desktop & Tablet Availability Table */}
@@ -949,7 +1014,12 @@ export function AdminDashboardView() {
                         <Switch
                           checked={doc.teleconsult_enabled}
                           onCheckedChange={() =>
-                            toggleDoctorTeleconsult(doc.doctor_id)
+                            requestToggleDoctorSchedule(
+                              doc.doctor_id,
+                              doc.full_name,
+                              doc.teleconsult_enabled,
+                              bookedVideoCount
+                            )
                           }
                           aria-label={`Toggle teleconsult for ${doc.full_name}`}
                         />
@@ -987,11 +1057,11 @@ export function AdminDashboardView() {
           </div>
           <Button
             size="sm"
-            variant="outline"
-            className="min-h-10 sm:min-h-8"
+            variant="clinical"
+            className="min-h-11 sm:min-h-8.5"
             onClick={handleExportAuditCsv}
           >
-            <DownloadSimpleIcon className="size-3.5 text-primary" />
+            <DownloadSimpleIcon className="size-3.5" />
             Export audit CSV
           </Button>
         </div>
@@ -1005,8 +1075,8 @@ export function AdminDashboardView() {
               aria-label="Search audit log"
               value={auditSearch}
               onChange={(e) => setAuditSearch(e.target.value)}
-              placeholder="Search actor, action, or details..."
-              className="h-10 bg-card pr-9 pl-8 text-[13px] sm:h-9"
+              placeholder="Search actor, action (e.g. EMR viewed), or details..."
+              className="h-11 bg-card pr-10 pl-8 text-[13px] sm:h-9"
             />
             {auditSearch && (
               <button
@@ -1028,13 +1098,33 @@ export function AdminDashboardView() {
               setAuditRoleFilter(e.target.value as "ALL" | UserRole)
             }
             wrapperClassName="w-full sm:w-auto"
-            className="h-10 text-[13px] font-medium sm:h-9"
+            className="h-11 text-[13px] font-medium sm:h-9"
           >
             <option value="ALL">All roles</option>
             <option value="PATIENT">Patient</option>
             <option value="DOCTOR">Doctor</option>
             <option value="PHARMACIST">Pharmacist</option>
             <option value="ADMIN">Clinic Admin</option>
+          </NativeSelect>
+          <NativeSelect
+            id="admin-audit-action-filter"
+            name="auditActionFilter"
+            aria-label="Filter audit log by action"
+            value={auditActionFilter}
+            onChange={(e) =>
+              setAuditActionFilter(e.target.value as "ALL" | AuditAction)
+            }
+            wrapperClassName="w-full sm:w-auto"
+            className="h-11 text-[13px] font-medium sm:h-9"
+          >
+            <option value="ALL">All actions</option>
+            {(Object.entries(AUDIT_ACTION_LABELS) as Array<[AuditAction, string]>).map(
+              ([code, label]) => (
+                <option key={code} value={code}>
+                  {label}
+                </option>
+              )
+            )}
           </NativeSelect>
         </div>
 
@@ -1048,9 +1138,11 @@ export function AdminDashboardView() {
               <Button
                 size="sm"
                 variant="outline"
+                className="min-h-11 sm:min-h-8.5"
                 onClick={() => {
                   setAuditSearch("")
                   setAuditRoleFilter("ALL")
+                  setAuditActionFilter("ALL")
                   setBranchFilter("ALL")
                 }}
               >
@@ -1066,11 +1158,11 @@ export function AdminDashboardView() {
                     <span className="inline-block rounded bg-secondary px-2 py-0.5 text-xs font-medium text-foreground">
                       {AUDIT_ACTION_LABELS[log.action] ?? log.action}
                     </span>
-                    <time className="clinical-code text-xs whitespace-nowrap text-muted-foreground">
+                    <time className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">
                       {formatShortTimestamp(log.created_at)}
                     </time>
                   </div>
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px]">
                     <span className="font-medium text-foreground">
                       {log.actor_name}
                     </span>
@@ -1086,7 +1178,7 @@ export function AdminDashboardView() {
                     <span aria-hidden="true" className="text-input">
                       ·
                     </span>
-                    <span className="clinical-code text-muted-foreground">
+                    <span className="clinical-code text-xs text-muted-foreground">
                       {getBranchCode(log.branch_id)}
                     </span>
                   </div>
@@ -1100,7 +1192,7 @@ export function AdminDashboardView() {
         </div>
 
         {/* Desktop 6-Column Audit Ledger (>= xl, Zero Page Scroll on 1280x800) */}
-        <div className="hidden xl:block xl:max-h-[calc(100dvh-26.25rem)] xl:min-h-[200px] xl:overflow-y-auto">
+        <div className="hidden xl:block xl:max-h-[calc(100dvh-20.5rem)] xl:min-h-[240px] xl:overflow-y-auto">
           <Table>
             <TableHeader>
               <TableRow>
@@ -1126,6 +1218,7 @@ export function AdminDashboardView() {
                         onClick={() => {
                           setAuditSearch("")
                           setAuditRoleFilter("ALL")
+                          setAuditActionFilter("ALL")
                           setBranchFilter("ALL")
                         }}
                       >
@@ -1139,7 +1232,7 @@ export function AdminDashboardView() {
                   const roleMeta = ROLE_DISPLAY[log.actor_role]
                   return (
                     <TableRow key={log.audit_id}>
-                      <TableCell className="clinical-code py-2 text-xs whitespace-nowrap text-muted-foreground">
+                      <TableCell className="py-2 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
                         {formatShortTimestamp(log.created_at)}
                       </TableCell>
                       <TableCell className="py-2 font-medium whitespace-nowrap text-foreground">
@@ -1180,6 +1273,7 @@ export function AdminDashboardView() {
             <Button
               size="sm"
               variant="outline"
+              className="min-h-11 sm:min-h-8.5"
               onClick={() => setShowAllAudits((v) => !v)}
             >
               {showAllAudits
@@ -1370,6 +1464,48 @@ export function AdminDashboardView() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Confirmation Guard When Pausing a Doctor With Existing Booked Video Visits */}
+      <AlertDialog
+        open={Boolean(pauseConfirmDoctor)}
+        onOpenChange={(open) => {
+          if (!open) setPauseConfirmDoctor(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Pause new video bookings?</AlertDialogTitle>
+            <AlertDialogDescription>
+              <strong className="text-foreground">
+                {pauseConfirmDoctor?.fullName}
+              </strong>{" "}
+              currently has{" "}
+              <strong className="text-foreground tabular-nums">
+                {pauseConfirmDoctor?.bookedVideoCount}{" "}
+                {pauseConfirmDoctor?.bookedVideoCount === 1
+                  ? "existing video visit"
+                  : "existing video visits"}
+              </strong>{" "}
+              booked. Existing consultations remain scheduled; only new video
+              bookings will be paused.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep open</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => {
+                if (pauseConfirmDoctor) {
+                  toggleDoctorTeleconsult(pauseConfirmDoctor.doctorId)
+                  setPauseConfirmDoctor(null)
+                }
+              }}
+            >
+              Pause new video slots
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Tabs>
   )
 }

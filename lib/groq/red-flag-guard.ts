@@ -18,12 +18,12 @@ const RED_FLAG_RULES: Array<{ label: string; pattern: RegExp }> = [
   {
     label: "Severe Breathing Difficulty",
     pattern:
-      /\b(cannot breathe|can't breathe|unable to breathe|severe shortness of breath|gasping for air|sesak nafas|susah bernafas|turning blue|cyanosis)\b/i,
+      /\b(cannot breathe|can't breathe|unable to breathe|severe breathing difficulty|severe shortness of breath|gasping for air|sesak nafas|susah bernafas|turning blue|cyanosis)\b/i,
   },
   {
     label: "Suspected Stroke Symptoms",
     pattern:
-      /\b(facial droop|face drooping|slurred speech|sudden weakness on one side|arm numbness one side|cannot move one side|stroke)\b/i,
+      /\b(facial droop|face drooping|slurred speech|sudden weakness(?:\s+on one side)?|arm numbness one side|cannot move one side|stroke)\b/i,
   },
   {
     label: "Uncontrolled Bleeding or Trauma",
@@ -38,7 +38,7 @@ const RED_FLAG_RULES: Array<{ label: string; pattern: RegExp }> = [
   {
     label: "Suspected Anaphylaxis",
     pattern:
-      /\b(throat swelling|swollen tongue|anaphylaxis|cannot swallow air|severe allergic reaction)\b/i,
+      /\b(throat swelling|swollen tongue|anaphylaxis|cannot swallow air|severe allergic (?:reaction|swelling)|facial swelling)\b/i,
   },
 ]
 

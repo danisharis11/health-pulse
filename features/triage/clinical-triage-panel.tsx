@@ -943,7 +943,7 @@ export function ClinicalTriagePanel({
                   <span>
                     {detailsOpen
                       ? "Hide clinician note"
-                      : "View anonymized note for doctor"}
+                      : "View note for your doctor (personal details hidden)"}
                   </span>
                   <CaretDownIcon
                     className={`size-3.5 transition-transform motion-reduce:transition-none ${

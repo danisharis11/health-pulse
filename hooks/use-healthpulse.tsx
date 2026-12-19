@@ -13,6 +13,7 @@ import type {
   ConsultationMode,
   DataSourceMode,
   HealthPulseDatabaseState,
+  HeldPrescriptionRecord,
   Icd10Entry,
   MedicalRecord,
   MedicationFormularyItem,
@@ -39,10 +40,20 @@ export type WorkspaceSection =
   | "admin-schedules"
   | "admin-audit"
 
-export interface HeldPrescriptionRecord {
+export type { HeldPrescriptionRecord }
+
+export interface PendingBookingIntent {
+  doctorId?: string
+  branchId?: string
+  mode?: ConsultationMode
   reason: string
-  heldAt: string
-  heldBy: string
+  label: string
+  rescheduleAppointmentId?: string
+}
+
+export interface PendingMessageIntent {
+  doctorId: string
+  draft?: string
 }
 
 export type SignInResult =
@@ -136,6 +147,7 @@ function createEmptyState(
     medicalRecords: [],
     messages: [],
     prescriptions: [],
+    heldPrescriptions: {},
     auditLogs: [],
     icd10Catalog: [],
     medicationFormulary: [],
@@ -164,12 +176,19 @@ interface HealthPulseContextValue {
   activePrescriptionId: string
   heldPrescriptions: Record<string, HeldPrescriptionRecord>
   recommendedSpecialtyFilter: string | null
+  pendingBookingIntent: PendingBookingIntent | null
+  pendingMessageIntent: PendingMessageIntent | null
   setActiveSection: (section: WorkspaceSection) => void
   setActivePatientId: (id: string) => void
   setActiveDoctorId: (id: string) => void
   setActivePrescriptionId: (id: string) => void
-  toggleHoldPrescription: (prescriptionId: string, reason: string | null) => void
+  toggleHoldPrescription: (
+    prescriptionId: string,
+    reason: string | null
+  ) => Promise<boolean>
   setRecommendedSpecialtyFilter: (spec: string | null) => void
+  setPendingBookingIntent: (intent: PendingBookingIntent | null) => void
+  setPendingMessageIntent: (intent: PendingMessageIntent | null) => void
   refreshFromRemote: () => Promise<void>
   signInWithCredentials: (input: {
     email: string
@@ -214,6 +233,15 @@ interface HealthPulseContextValue {
     patientId: string
     doctorId: string
     branchId: string
+    triageId: string | null
+    mode: ConsultationMode
+    scheduledDate: string
+    scheduledTime: string
+    reason: string
+  }) => Promise<Appointment | null>
+  rescheduleAppointment: (input: {
+    oldAppointmentId: string
+    doctorId: string
     triageId: string | null
     mode: ConsultationMode
     scheduledDate: string
@@ -321,32 +349,16 @@ export function HealthPulseProvider({
   const [activePrescriptionId, setActivePrescriptionId] = React.useState(() =>
     resolveInitialPrescriptionId(initialState)
   )
-  const [heldPrescriptions, setHeldPrescriptions] = React.useState<
-    Record<string, HeldPrescriptionRecord>
-  >({})
   const [recommendedSpecialtyFilter, setRecommendedSpecialtyFilter] =
     React.useState<string | null>(null)
+  const [pendingBookingIntent, setPendingBookingIntent] =
+    React.useState<PendingBookingIntent | null>(null)
+  const [pendingMessageIntent, setPendingMessageIntent] =
+    React.useState<PendingMessageIntent | null>(null)
 
-  const toggleHoldPrescription = React.useCallback(
-    (prescriptionId: string, reason: string | null) => {
-      setHeldPrescriptions((prev) => {
-        if (!reason) {
-          if (!prev[prescriptionId]) return prev
-          const next = { ...prev }
-          delete next[prescriptionId]
-          return next
-        }
-        return {
-          ...prev,
-          [prescriptionId]: {
-            reason: reason.trim(),
-            heldAt: new Date().toISOString(),
-            heldBy: currentUser?.fullName ?? "Clinic Pharmacist",
-          },
-        }
-      })
-    },
-    [currentUser?.fullName]
+  const heldPrescriptions = React.useMemo(
+    () => state.heldPrescriptions ?? {},
+    [state.heldPrescriptions]
   )
 
   const setActiveSection = React.useCallback(
@@ -398,6 +410,8 @@ export function HealthPulseProvider({
       setActiveDoctorId(user.doctorId ?? nextState.doctors[0]?.doctor_id ?? "")
       setActivePrescriptionId(resolveInitialPrescriptionId(nextState))
       setRecommendedSpecialtyFilter(null)
+      setPendingBookingIntent(null)
+      setPendingMessageIntent(null)
     },
     []
   )
@@ -416,11 +430,71 @@ export function HealthPulseProvider({
   const handleUnauthorized = React.useCallback(() => {
     setCurrentUser(null)
     setSignedInAccounts([])
+    setPendingBookingIntent(null)
+    setPendingMessageIntent(null)
     const empty = createEmptyState(publicBranches, publicClinicSettings)
     stateRef.current = empty
     setState(empty)
     toast.error("Your clinic session expired. Please sign in again.")
   }, [publicBranches, publicClinicSettings])
+
+  const toggleHoldPrescription = React.useCallback(
+    async (prescriptionId: string, reason: string | null): Promise<boolean> => {
+      const previousState = stateRef.current
+      const cleanedReason = reason ? reason.trim() : null
+
+      commit((prev) => {
+        const nextHolds = { ...(prev.heldPrescriptions ?? {}) }
+        if (!cleanedReason) {
+          delete nextHolds[prescriptionId]
+        } else {
+          nextHolds[prescriptionId] = {
+            reason: cleanedReason,
+            heldAt: new Date().toISOString(),
+            heldBy: currentUser?.fullName ?? "Clinic Pharmacist",
+            heldByUserId: currentUser?.userId,
+          }
+        }
+        return { ...prev, heldPrescriptions: nextHolds }
+      })
+
+      try {
+        const res = await fetch("/api/healthpulse/prescriptions/hold", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prescriptionId, reason: cleanedReason }),
+        })
+        if (res.status === 401) {
+          handleUnauthorized()
+          return false
+        }
+        const json = (await res.json().catch(() => ({}))) as {
+          ok?: boolean
+          error?: string
+          heldPrescriptions?: Record<string, HeldPrescriptionRecord>
+        }
+        if (!res.ok || !json.ok) {
+          stateRef.current = previousState
+          setState(previousState)
+          toast.error(json.error || "Could not update clinical hold.")
+          return false
+        }
+        if (json.heldPrescriptions) {
+          commit((prev) => ({
+            ...prev,
+            heldPrescriptions: json.heldPrescriptions,
+          }))
+        }
+        return true
+      } catch {
+        stateRef.current = previousState
+        setState(previousState)
+        toast.error("Network error while saving clinical hold.")
+        return false
+      }
+    },
+    [commit, currentUser?.fullName, currentUser?.userId, handleUnauthorized]
+  )
 
   const signingOutRef = React.useRef(false)
   const bootstrapAbortRef = React.useRef<AbortController | null>(null)
@@ -1103,6 +1177,100 @@ export function HealthPulseProvider({
     [commit, handleUnauthorized, refreshFromRemote]
   )
 
+  const rescheduleAppointment = React.useCallback(
+    async (input: {
+      oldAppointmentId: string
+      doctorId: string
+      triageId: string | null
+      mode: ConsultationMode
+      scheduledDate: string
+      scheduledTime: string
+      reason: string
+    }): Promise<Appointment | null> => {
+      try {
+        const res = await fetch("/api/healthpulse/appointments", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            oldAppointmentId: input.oldAppointmentId,
+            appointment: {
+              doctor_id: input.doctorId,
+              triage_id: input.triageId,
+              mode: input.mode,
+              scheduled_date: input.scheduledDate,
+              scheduled_time: input.scheduledTime,
+              reason: input.reason,
+            },
+          }),
+        })
+        if (res.status === 401) {
+          handleUnauthorized()
+          return null
+        }
+        const json = (await res.json()) as {
+          ok?: boolean
+          conflict?: boolean
+          error?: string
+          appointment?: Appointment
+          cancelledAppointmentId?: string
+          cancelledAt?: string
+        }
+        if (!res.ok || !json.ok || !json.appointment) {
+          toast.error(json.error || "Unable to reschedule appointment slot.")
+          void refreshFromRemote()
+          return null
+        }
+
+        const savedAppt = json.appointment
+        const cancelledId = json.cancelledAppointmentId ?? input.oldAppointmentId
+        const cancelledAt = json.cancelledAt ?? new Date().toISOString()
+
+        commit((prev) => {
+          const oldTarget = prev.appointments.find(
+            (a) => a.appointment_id === cancelledId
+          )
+          const prunedSlots = (prev.bookedSlots ?? []).filter((s) =>
+            oldTarget
+              ? !(
+                  s.doctor_id === oldTarget.doctor_id &&
+                  s.scheduled_date === oldTarget.scheduled_date &&
+                  s.scheduled_time === oldTarget.scheduled_time
+                )
+              : true
+          )
+          return {
+            ...prev,
+            appointments: [
+              savedAppt,
+              ...prev.appointments.map((a) =>
+                a.appointment_id === cancelledId
+                  ? { ...a, status: "CANCELLED" as const, cancelled_at: cancelledAt }
+                  : a
+              ),
+            ],
+            bookedSlots: [
+              ...prunedSlots,
+              {
+                doctor_id: savedAppt.doctor_id,
+                scheduled_date: savedAppt.scheduled_date,
+                scheduled_time: savedAppt.scheduled_time,
+              },
+            ],
+          }
+        })
+
+        toast.success(
+          `Visit rescheduled to ${savedAppt.scheduled_date} at ${savedAppt.scheduled_time} (RM 0.00 reschedule fee).`
+        )
+        return savedAppt
+      } catch {
+        toast.error("Network error while rescheduling appointment.")
+        return null
+      }
+    },
+    [commit, handleUnauthorized, refreshFromRemote]
+  )
+
   const cancelAppointment = React.useCallback(
     (appointmentId: string) => {
       const previousState = stateRef.current
@@ -1517,12 +1685,16 @@ export function HealthPulseProvider({
       activePrescriptionId,
       heldPrescriptions,
       recommendedSpecialtyFilter,
+      pendingBookingIntent,
+      pendingMessageIntent,
       setActiveSection,
       setActivePatientId,
       setActiveDoctorId,
       setActivePrescriptionId,
       toggleHoldPrescription,
       setRecommendedSpecialtyFilter,
+      setPendingBookingIntent,
+      setPendingMessageIntent,
       refreshFromRemote,
       signInWithCredentials,
       registerPatient,
@@ -1536,6 +1708,7 @@ export function HealthPulseProvider({
       clearActiveEmergencyFlag,
       markTriageImported,
       bookAppointment,
+      rescheduleAppointment,
       cancelAppointment,
       completeConsultationAndPrescribe,
       sendSecureMessage,
@@ -1563,6 +1736,8 @@ export function HealthPulseProvider({
       activePrescriptionId,
       heldPrescriptions,
       recommendedSpecialtyFilter,
+      pendingBookingIntent,
+      pendingMessageIntent,
       setActiveSection,
       toggleHoldPrescription,
       refreshFromRemote,
@@ -1578,6 +1753,7 @@ export function HealthPulseProvider({
       clearActiveEmergencyFlag,
       markTriageImported,
       bookAppointment,
+      rescheduleAppointment,
       cancelAppointment,
       completeConsultationAndPrescribe,
       sendSecureMessage,

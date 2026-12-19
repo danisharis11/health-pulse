@@ -6,6 +6,7 @@ export interface RoleAssistantMetadata {
   role: UserRole
   name: string
   shortLabel: string
+  mobileLabel: string
   privacyBadge: string
   safetyNotice: string
   starterPrompts: string[]
@@ -17,20 +18,22 @@ export const ROLE_ASSISTANT_META: Record<UserRole, RoleAssistantMetadata> = {
     role: "PATIENT",
     name: "Care Guide",
     shortLabel: "Care Guide",
-    privacyBadge: "PDPA Protected · Personal records private",
+    mobileLabel: "Guide",
+    privacyBadge: "Automated guide (not a live doctor) · PDPA protected",
     safetyNotice:
-      "Guidance only, not a diagnosis. Call 999 for urgent emergencies.",
+      "Automated guidance only, not a live doctor or diagnosis. Call 999 for urgent emergencies.",
     starterPrompts: [
       "Explain my latest visit and prescription in simple terms",
       "Which doctors are available across Batu Pahat and what are the fees?",
       "How should I prepare for my upcoming video consultation?",
     ],
-    placeholder: "Ask in English or BM...",
+    placeholder: "Ask automated guide in English or BM...",
   },
   DOCTOR: {
     role: "DOCTOR",
     name: "Clinical Copilot",
     shortLabel: "Clinical Copilot",
+    mobileLabel: "Copilot",
     privacyBadge: "De-identified clinical support · EMR & formulary",
     safetyNotice:
       "Decision support only. Confirm diagnoses and prescriptions directly.",
@@ -45,6 +48,7 @@ export const ROLE_ASSISTANT_META: Record<UserRole, RoleAssistantMetadata> = {
     role: "PHARMACIST",
     name: "Pharmacy Assistant",
     shortLabel: "Pharmacy Assist",
+    mobileLabel: "Rx Help",
     privacyBadge: "De-identified dispensing support · Formulary & Rx",
     safetyNotice:
       "Dispensing support only. Complete all 3 pharmacist safety checks before handover.",
@@ -59,6 +63,7 @@ export const ROLE_ASSISTANT_META: Record<UserRole, RoleAssistantMetadata> = {
     role: "ADMIN",
     name: "Operations Analyst",
     shortLabel: "Ops Analyst",
+    mobileLabel: "Analyst",
     privacyBadge: "Clinic totals only · No individual patient records",
     safetyNotice:
       "PDPA clinic-totals mode: no individual patient records are accessed.",

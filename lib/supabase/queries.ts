@@ -13,6 +13,7 @@ import type {
   Consultation,
   Doctor,
   HealthPulseDatabaseState,
+  HeldPrescriptionRecord,
   Icd10Entry,
   MedicalRecord,
   MedicationFormularyItem,
@@ -125,11 +126,76 @@ export function parseClinicSettingsRows(
   }
 }
 
+const PUBLIC_CLINIC_SETTING_KEYS = [
+  "emergency_contact",
+  "pdpa_policy",
+  "operating_hours",
+] as const
+
+const PRESCRIPTION_HOLDS_KEY = "prescription_holds"
+
 export async function fetchClinicSettings(
   sb: SupabaseClient
 ): Promise<ClinicSettings> {
-  const { data } = await sb.from("clinic_settings").select("key, value_json")
+  const { data } = await sb
+    .from("clinic_settings")
+    .select("key, value_json")
+    .in("key", [...PUBLIC_CLINIC_SETTING_KEYS])
   return parseClinicSettingsRows(data as DbClinicSettingRow[] | null)
+}
+
+export async function fetchPrescriptionHolds(
+  sb: SupabaseClient
+): Promise<Record<string, HeldPrescriptionRecord>> {
+  const { data, error } = await sb
+    .from("clinic_settings")
+    .select("value_json")
+    .eq("key", PRESCRIPTION_HOLDS_KEY)
+    .maybeSingle()
+
+  if (error || !data || !data.value_json || typeof data.value_json !== "object") {
+    return {}
+  }
+
+  const out: Record<string, HeldPrescriptionRecord> = {}
+  for (const [rxId, raw] of Object.entries(
+    data.value_json as Record<string, unknown>
+  )) {
+    if (!raw || typeof raw !== "object") continue
+    const rec = raw as Record<string, unknown>
+    if (
+      typeof rec.reason === "string" &&
+      typeof rec.heldAt === "string" &&
+      typeof rec.heldBy === "string"
+    ) {
+      out[rxId] = {
+        reason: rec.reason,
+        heldAt: rec.heldAt,
+        heldBy: rec.heldBy,
+        ...(typeof rec.heldByUserId === "string"
+          ? { heldByUserId: rec.heldByUserId }
+          : {}),
+      }
+    }
+  }
+  return out
+}
+
+export async function savePrescriptionHolds(
+  sb: SupabaseClient,
+  holds: Record<string, HeldPrescriptionRecord>
+): Promise<void> {
+  const { error } = await sb.from("clinic_settings").upsert(
+    {
+      key: PRESCRIPTION_HOLDS_KEY,
+      value_json: holds,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "key" }
+  )
+  if (error) {
+    throw new Error(`Failed to persist prescription hold state: ${error.message}`)
+  }
 }
 
 /**
@@ -142,7 +208,10 @@ export async function fetchPublicClinicMetadata(sb: SupabaseClient): Promise<{
 }> {
   const [branchesRes, settingsRes] = await Promise.all([
     sb.from("branches").select("*").order("is_pilot", { ascending: false }),
-    sb.from("clinic_settings").select("key, value_json"),
+    sb
+      .from("clinic_settings")
+      .select("key, value_json")
+      .in("key", [...PUBLIC_CLINIC_SETTING_KEYS]),
   ])
   if (branchesRes.error) {
     throw new Error(`Failed to load clinic branches: ${branchesRes.error.message}`)
@@ -244,7 +313,10 @@ export async function fetchScopedHealthPulseState(
     await Promise.all([
       sb.from("branches").select("*").order("is_pilot", { ascending: false }),
       sb.from("doctors").select("*").order("doctor_id", { ascending: true }),
-      sb.from("clinic_settings").select("key, value_json"),
+      sb
+        .from("clinic_settings")
+        .select("key, value_json")
+        .in("key", [...PUBLIC_CLINIC_SETTING_KEYS]),
       sb.from("icd10_catalog").select("code, title, plain_label").order("code"),
       sb.from("medication_formulary").select("*").order("medication_id"),
       sb
@@ -472,23 +544,25 @@ export async function fetchScopedHealthPulseState(
   }
 
   if (session.role === "PHARMACIST") {
-    const [userRes, patientsRes, rxRes, rxItemsRes] = await Promise.all([
-      sb
-        .from("users")
-        .select(
-          "user_id, branch_id, email, full_name, role, phone, mfa_required, is_active, created_at"
-        )
-        .eq("user_id", session.userId),
-      sb.from("patients").select("*").order("patient_id", { ascending: true }),
-      sb
-        .from("prescriptions")
-        .select("*")
-        .order("issued_at", { ascending: false }),
-      sb
-        .from("prescription_items")
-        .select("*")
-        .order("item_id", { ascending: true }),
-    ])
+    const [userRes, patientsRes, rxRes, rxItemsRes, heldPrescriptions] =
+      await Promise.all([
+        sb
+          .from("users")
+          .select(
+            "user_id, branch_id, email, full_name, role, phone, mfa_required, is_active, created_at"
+          )
+          .eq("user_id", session.userId),
+        sb.from("patients").select("*").order("patient_id", { ascending: true }),
+        sb
+          .from("prescriptions")
+          .select("*")
+          .order("issued_at", { ascending: false }),
+        sb
+          .from("prescription_items")
+          .select("*")
+          .order("item_id", { ascending: true }),
+        fetchPrescriptionHolds(sb),
+      ])
 
     for (const r of [userRes, patientsRes, rxRes, rxItemsRes]) {
       if (r.error) throw new Error(`Supabase query failed: ${r.error.message}`)
@@ -505,6 +579,7 @@ export async function fetchScopedHealthPulseState(
       medicalRecords: [],
       messages: [],
       prescriptions: hydratePrescriptions(rxRes.data, rxItemsRes.data),
+      heldPrescriptions,
       auditLogs: [],
     }
   }
@@ -518,6 +593,7 @@ export async function fetchScopedHealthPulseState(
     rxRes,
     rxItemsRes,
     auditsRes,
+    heldPrescriptions,
   ] = await Promise.all([
     sb
       .from("users")
@@ -548,6 +624,7 @@ export async function fetchScopedHealthPulseState(
       .select("*")
       .order("created_at", { ascending: false })
       .limit(200),
+    fetchPrescriptionHolds(sb),
   ])
 
   for (const r of [
@@ -580,6 +657,7 @@ export async function fetchScopedHealthPulseState(
     medicalRecords: [],
     messages: [],
     prescriptions: hydratePrescriptions(rxRes.data, rxItemsRes.data),
+    heldPrescriptions,
     auditLogs: (auditsRes.data ?? []) as AuditLog[],
   }
 }

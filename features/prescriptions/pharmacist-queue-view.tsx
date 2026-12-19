@@ -53,6 +53,7 @@ import { useHealthPulse } from "@/hooks/use-healthpulse"
 import {
   checkAllergyConflict,
   formatFrequencyBm,
+  formatFrequencyPatient,
   formatFrequencyPlain,
   formatShortName,
   formatShortTimestamp,
@@ -66,11 +67,11 @@ function buildInstantCounselingDraft(
 ): PharmacyCounselingOutput {
   const enLines = rx.items.map(
     (item) =>
-      `${item.medication_name} (${item.dosage}, ${formatFrequencyPlain(item.frequency)} for ${item.duration_days} days): ${item.instructions}`
+      `${item.medication_name} (${item.dosage}, ${formatFrequencyPatient(item.frequency).toLowerCase()} for ${item.duration_days} ${item.duration_days === 1 ? "day" : "days"}): ${item.instructions}`
   )
   const bmLines = rx.items.map(
     (item) =>
-      `${item.medication_name} (${item.dosage}, ${formatFrequencyBm(item.frequency)} selama ${item.duration_days} hari): ${translateMedicationInstructionBm(item.medication_name, item.instructions)}`
+      `${item.medication_name} (${item.dosage}, ${formatFrequencyBm(item.frequency)} selama ${item.duration_days} hari): ${translateMedicationInstructionBm(item.medication_name, item.instructions, item.duration_days)}`
   )
   const precautions: string[] = [
     "Verify patient identity (full name & masked NRIC) and explain dosage timing before\u00A0handover.",
@@ -141,6 +142,10 @@ export function PharmacistQueueView({
   const [dispensing, setDispensing] = React.useState(false)
   const [holdDialogOpen, setHoldDialogOpen] = React.useState(false)
   const [holdReason, setHoldReason] = React.useState("")
+  const [savingHold, setSavingHold] = React.useState(false)
+  const [mobilePane, setMobilePane] = React.useState<"verify" | "counseling">(
+    "verify"
+  )
 
   // Feature B: Bilingual (BM + EN) Medication Counseling Label Guide
   const [loadingGuide, setLoadingGuide] = React.useState(false)
@@ -360,7 +365,7 @@ export function PharmacistQueueView({
               type="button"
               aria-pressed={statusFilter === opt.value}
               onClick={() => handleFilterChange(opt.value)}
-              className={`min-h-11 cursor-pointer rounded border px-3 text-[13px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:min-h-8 ${
+              className={`min-h-11 min-w-11 cursor-pointer rounded border px-3 text-[13px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:min-h-8 sm:min-w-0 ${
                 statusFilter === opt.value
                   ? "border-surface-elevated-border bg-surface-elevated font-semibold text-foreground shadow-2xs"
                   : "border-transparent text-muted-foreground hover:text-foreground"
@@ -468,10 +473,48 @@ export function PharmacistQueueView({
             branchName={getBranchName(selectedRx.branch_id)}
           />
 
+          {/* Mobile / Tablet Pane Switcher (1-Tap Toggle Between Verify & Counseling Slip) */}
+          <div
+            role="tablist"
+            aria-label="Prescription workspace sections"
+            className="no-print flex items-center gap-5 border-b border-divider xl:hidden"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mobilePane === "verify"}
+              onClick={() => setMobilePane("verify")}
+              className={`relative inline-flex min-h-11 cursor-pointer items-center gap-1.5 px-1 text-[13.5px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
+                mobilePane === "verify"
+                  ? "font-semibold text-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-[1.5px] after:bg-primary"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <span>Verify &amp; dispense</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mobilePane === "counseling"}
+              onClick={() => setMobilePane("counseling")}
+              className={`relative inline-flex min-h-11 cursor-pointer items-center gap-1.5 px-1 text-[13.5px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
+                mobilePane === "counseling"
+                  ? "font-semibold text-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-[1.5px] after:bg-primary"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <span>Counseling slip (BM / EN)</span>
+            </button>
+          </div>
+
           {/* 3. VIEWPORT-LOCKED SPLIT-PANE VERIFICATION + COUNSELING SHEET (Zero Page Scroll on 1280x800) */}
           <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-border bg-card shadow-2xs xl:h-[calc(100dvh-9rem)] xl:min-h-[490px] xl:grid-cols-12 xl:divide-x xl:divide-divider print:h-auto print:min-h-0 print:grid-cols-1 print:divide-x-0 print:overflow-visible print:bg-white">
             {/* LEFT (col-span-7): Verification Items + Hairline Safety Checklist + Pinned Confirm Footer */}
-            <div className="flex min-h-0 min-w-0 flex-col xl:col-span-7 print:col-span-1">
+            <div
+              className={`min-h-0 min-w-0 flex-col xl:col-span-7 xl:flex print:col-span-1 print:flex ${
+                mobilePane === "verify" ? "flex" : "hidden"
+              }`}
+            >
               <div className="flex shrink-0 items-start justify-between gap-3 border-b border-divider px-4 py-2.5 sm:px-5">
                 <div className="min-w-0">
                   <h2 className="text-[15.5px] font-semibold text-foreground">
@@ -483,7 +526,7 @@ export function PharmacistQueueView({
                   <p className="mt-0.5 text-[13px] text-muted-foreground">
                     {selectedRx.doctor_name} ·{" "}
                     {getBranchName(selectedRx.branch_id)} ·{" "}
-                    <span className="clinical-code text-xs">
+                    <span className="text-xs whitespace-nowrap tabular-nums">
                       {formatShortTimestamp(selectedRx.issued_at)}
                     </span>
                   </p>
@@ -560,13 +603,24 @@ export function PharmacistQueueView({
                   <Button
                     size="xs"
                     variant="outline"
-                    className="min-h-10 sm:min-h-7.5"
-                    onClick={() => {
-                      toggleHoldPrescription(selectedRx.prescription_id, null)
-                      toast.info("Prescription hold released.")
+                    disabled={savingHold}
+                    className="min-h-11 sm:min-h-7.5"
+                    onClick={async () => {
+                      setSavingHold(true)
+                      try {
+                        const ok = await toggleHoldPrescription(
+                          selectedRx.prescription_id,
+                          null
+                        )
+                        if (ok) {
+                          toast.info("Prescription hold released.")
+                        }
+                      } finally {
+                        setSavingHold(false)
+                      }
                     }}
                   >
-                    Release hold
+                    {savingHold ? "Releasing..." : "Release hold"}
                   </Button>
                 </div>
               )}
@@ -613,23 +667,24 @@ export function PharmacistQueueView({
                         Qty {item.quantity}
                       </span>
                     </div>
-                    <div className="grid grid-cols-3 gap-2 rounded-md bg-surface-subtle px-2.5 py-2 text-xs">
+                    <div className="grid grid-cols-2 gap-x-3 gap-y-2 rounded-md bg-surface-subtle px-3 py-2 text-xs">
                       <div className="min-w-0">
                         <p className="text-muted-foreground">Dosage</p>
-                        <p className="break-words font-medium text-foreground">
+                        <p className="font-medium text-foreground">
                           {item.dosage}
                         </p>
                       </div>
                       <div className="min-w-0">
-                        <p className="text-muted-foreground">Frequency</p>
-                        <p className="break-words font-medium text-foreground">
-                          {formatFrequencyPlain(item.frequency)}
+                        <p className="text-muted-foreground">Duration</p>
+                        <p className="font-medium text-foreground tabular-nums">
+                          {item.duration_days}{" "}
+                          {item.duration_days === 1 ? "day" : "days"}
                         </p>
                       </div>
-                      <div className="min-w-0">
-                        <p className="text-muted-foreground">Duration</p>
-                        <p className="break-words font-medium text-foreground">
-                          {item.duration_days} days
+                      <div className="col-span-2 min-w-0 border-t border-divider pt-1.5">
+                        <p className="text-muted-foreground">Frequency</p>
+                        <p className="font-medium text-foreground">
+                          {formatFrequencyPlain(item.frequency)}
                         </p>
                       </div>
                     </div>
@@ -722,7 +777,7 @@ export function PharmacistQueueView({
                         variant="outline"
                         disabled={loadingInteraction}
                         onClick={() => void handleRunInteractionCheck()}
-                        className="min-h-10 shrink-0 whitespace-nowrap sm:min-h-8"
+                        className="min-h-11 shrink-0 whitespace-nowrap sm:min-h-8"
                       >
                         {loadingInteraction
                           ? "Checking..."
@@ -947,7 +1002,7 @@ export function PharmacistQueueView({
                             }
                           }}
                         >
-                          Next pending Rx
+                          Next pending prescription
                         </Button>
                       )}
                     </div>
@@ -957,16 +1012,22 @@ export function PharmacistQueueView({
             </div>
 
             {/* RIGHT (col-span-5): Scrollable Bilingual Counseling Pane */}
-            <div className="print-slip-card flex min-h-0 min-w-0 flex-col border-t border-divider bg-surface-subtle/50 xl:col-span-5 xl:overflow-y-auto xl:border-t-0 print:col-span-1 print:overflow-visible print:bg-white">
+            <div
+              className={`print-slip-card min-h-0 min-w-0 flex-col border-t border-divider bg-surface-subtle/50 xl:col-span-5 xl:flex xl:overflow-y-auto xl:border-t-0 print:col-span-1 print:flex print:overflow-visible print:bg-white ${
+                mobilePane === "counseling" ? "flex border-t-0" : "hidden"
+              }`}
+            >
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-divider px-4 py-3 sm:px-5">
                 <div>
                   <h2 className="text-[15.5px] font-semibold text-foreground">
                     Counseling slip (BM / EN)
                   </h2>
                   <p className="no-print text-[13px] text-muted-foreground">
-                    {counselingGuide
-                      ? "Refined bilingual slip ready for handover"
-                      : "Draft — review before printing"}
+                    {selectedRx.status === "DISPENSED"
+                      ? "Finalized handover slip (read-only)"
+                      : counselingGuide
+                        ? "Refined bilingual slip ready for handover"
+                        : "Draft — review before printing"}
                   </p>
                   <p className="hidden text-[13px] text-muted-foreground print:block">
                     Patient medication guide (BM / EN)
@@ -975,19 +1036,21 @@ export function PharmacistQueueView({
 
                 {activeCounselingData && (
                   <div className="no-print flex flex-wrap items-center gap-1.5">
+                    {selectedRx.status === "PENDING" && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="min-h-11 sm:min-h-8"
+                        disabled={loadingGuide}
+                        onClick={handleGenerateCounselingGuide}
+                      >
+                        {loadingGuide ? "Refining..." : "Refine slip"}
+                      </Button>
+                    )}
                     <Button
                       size="sm"
                       variant="outline"
-                      className="min-h-10 sm:min-h-8"
-                      disabled={loadingGuide}
-                      onClick={handleGenerateCounselingGuide}
-                    >
-                      {loadingGuide ? "Refining..." : "Refine slip"}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="min-h-10 sm:min-h-8"
+                      className="min-h-11 sm:min-h-8"
                       onClick={() => {
                         const txt = [
                           `[EN] ${activeCounselingData.summaryEn}`,
@@ -1001,27 +1064,29 @@ export function PharmacistQueueView({
                           setCheckCounseling(true)
                         }
                         toast.success(
-                          "Bilingual counseling label copied & Step 3 checked."
+                          selectedRx.status === "PENDING"
+                            ? "Bilingual counseling label copied & Step 3 checked."
+                            : "Bilingual counseling label copied."
                         )
                       }}
                     >
                       <CopyIcon className="size-3.5" />
                       Copy
                     </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="min-h-10 sm:min-h-8"
-                      onClick={() => {
-                        if (selectedRx.status === "PENDING") {
+                    {selectedRx.status === "PENDING" && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="min-h-11 sm:min-h-8"
+                        onClick={() => {
                           setCheckCounseling(true)
-                        }
-                        window.print()
-                      }}
-                    >
-                      <PrinterIcon className="size-3.5 text-primary" />
-                      Print
-                    </Button>
+                          window.print()
+                        }}
+                      >
+                        <PrinterIcon className="size-3.5 text-primary" />
+                        Print
+                      </Button>
+                    )}
                   </div>
                 )}
               </div>
@@ -1203,20 +1268,29 @@ export function PharmacistQueueView({
               type="button"
               variant="destructive"
               className="min-h-11 sm:min-h-9"
-              disabled={holdReason.trim().length < 5 || !selectedRx}
-              onClick={() => {
+              disabled={
+                holdReason.trim().length < 5 || !selectedRx || savingHold
+              }
+              onClick={async () => {
                 if (!selectedRx) return
-                toggleHoldPrescription(
-                  selectedRx.prescription_id,
-                  holdReason.trim()
-                )
-                setHoldDialogOpen(false)
-                toast.warning(
-                  `${selectedRx.rx_code} placed on hold pending doctor clarification.`
-                )
+                setSavingHold(true)
+                try {
+                  const ok = await toggleHoldPrescription(
+                    selectedRx.prescription_id,
+                    holdReason.trim()
+                  )
+                  if (ok) {
+                    setHoldDialogOpen(false)
+                    toast.warning(
+                      `${selectedRx.rx_code} placed on hold and saved across pharmacy terminals.`
+                    )
+                  }
+                } finally {
+                  setSavingHold(false)
+                }
               }}
             >
-              Place prescription on hold
+              {savingHold ? "Saving hold..." : "Place prescription on hold"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1237,7 +1311,10 @@ export function PharmacistQueueView({
             <AlertDialogDescription>
               This marks{" "}
               <strong className="text-foreground">
-                {selectedRx?.items.length ?? 0} medication(s)
+                {selectedRx?.items.length ?? 0}{" "}
+                {(selectedRx?.items.length ?? 0) === 1
+                  ? "medication"
+                  : "medications"}
               </strong>{" "}
               as dispensed for{" "}
               <strong className="text-foreground">

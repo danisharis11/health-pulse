@@ -195,6 +195,7 @@ export function RoleAssistantDrawer({
     activeRole,
     activePatientId,
     activePrescriptionId,
+    setActiveSection,
     handleSessionExpired,
   } = useHealthPulse()
 
@@ -434,14 +435,28 @@ export function RoleAssistantDrawer({
             </div>
           ) : messages.length === 0 ? (
             <div className="space-y-4 py-1">
-              <div className="rounded-xl border border-border bg-card p-4">
+              <div className="space-y-2 rounded-xl border border-border bg-card p-4">
                 <p className="text-[13.5px] font-semibold text-foreground">
                   Ask naturally in Bahasa Melayu or English
                 </p>
-                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                  Answers use your live Harmoni Care records with automatic
-                  privacy protection.
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  {activeRole === "PATIENT"
+                    ? "This is an automated guide using your Harmoni Care records with automatic privacy protection — not a live doctor."
+                    : "Answers use your live Harmoni Care workspace context with automatic privacy protection."}
                 </p>
+                {activeRole === "PATIENT" && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onOpenChange(false)
+                      setActiveSection("patient-messages")
+                    }}
+                    className="inline-flex min-h-11 cursor-pointer items-center gap-1 rounded text-[13px] font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-7"
+                  >
+                    <span>Need a real doctor? Open Messages</span>
+                    <ArrowUpRightIcon className="size-3.5" aria-hidden="true" />
+                  </button>
+                )}
               </div>
 
               <div className="space-y-2">

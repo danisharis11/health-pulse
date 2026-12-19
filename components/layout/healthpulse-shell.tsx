@@ -12,6 +12,7 @@ import {
   CaretDownIcon,
   ChatCircleTextIcon,
   CheckIcon,
+  CopyIcon,
   FileTextIcon,
   HeartbeatIcon,
   LifebuoyIcon,
@@ -28,8 +29,10 @@ import {
   StethoscopeIcon,
   SunIcon,
   UserPlusIcon,
+  WarningOctagonIcon,
 } from "@phosphor-icons/react"
 import { cn } from "cn"
+import { toast } from "sonner"
 
 import { AddAccountDialog } from "@/components/auth/add-account-dialog"
 import { AuthLandingView } from "@/components/auth/auth-landing-view"
@@ -279,7 +282,7 @@ export function HealthPulseShell() {
       {
         id: "patient-booking",
         label: "Appointments",
-        mobileLabel: "Visits",
+        mobileLabel: "Appts",
         icon: <CalendarCheckIcon className="size-4" />,
         count: activePatient
           ? state.appointments.filter(
@@ -340,14 +343,12 @@ export function HealthPulseShell() {
         label: "Doctor schedules",
         mobileLabel: "Schedules",
         icon: <StethoscopeIcon className="size-4" />,
-        count: state.doctors.length,
       },
       {
         id: "admin-audit",
         label: "Audit logs",
         mobileLabel: "Audit",
         icon: <ShieldCheckIcon className="size-4" />,
-        count: state.auditLogs.length,
       },
     ],
   }
@@ -475,8 +476,18 @@ export function HealthPulseShell() {
       <Menu.Separator className="my-1 h-px bg-divider" />
       <Menu.Group className="space-y-0.5">
         <Menu.Item
+          onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
+          className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] text-foreground transition-colors outline-none data-[highlighted]:bg-surface-subtle sm:hidden"
+        >
+          <SunIcon className="hidden size-3.5 shrink-0 dark:block" />
+          <MoonIcon className="size-3.5 shrink-0 dark:hidden" />
+          <span>
+            {resolvedTheme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+          </span>
+        </Menu.Item>
+        <Menu.Item
           onClick={openAddAccountDialog}
-          className="flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] font-medium text-primary transition-colors outline-none data-[highlighted]:bg-accent/60 sm:min-h-8.5"
+          className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] font-medium text-primary transition-colors outline-none data-[highlighted]:bg-accent/60 sm:min-h-8.5"
         >
           <UserPlusIcon className="size-3.5 shrink-0" weight="bold" />
           <span>Sign in another account</span>
@@ -484,7 +495,7 @@ export function HealthPulseShell() {
         {activeRole === "PATIENT" && (
           <Menu.Item
             onClick={openPdpaDialog}
-            className="flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] text-foreground transition-colors outline-none data-[highlighted]:bg-surface-subtle sm:min-h-8.5"
+            className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] text-foreground transition-colors outline-none data-[highlighted]:bg-surface-subtle sm:min-h-8.5"
           >
             <ShieldCheckIcon className="size-3.5 shrink-0 text-clinical-emerald" />
             <span>Privacy &amp; PDPA consent</span>
@@ -683,12 +694,17 @@ export function HealthPulseShell() {
                         )}
                       >
                         <div className="flex items-center justify-between gap-1.5">
-                          <span className="clinical-code truncate text-xs font-semibold">
+                          <span className="clinical-code text-xs font-semibold whitespace-nowrap">
                             {rx.rx_code}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-1.5">
+                          <span className="min-w-0 truncate text-xs text-sidebar-muted">
+                            {formatShortName(rx.patient_name)}
                           </span>
                           <span
                             className={cn(
-                              "shrink-0 rounded px-1.5 py-0.5 text-xs font-semibold",
+                              "shrink-0 rounded px-1.5 py-0.5 text-xs font-semibold whitespace-nowrap",
                               rx.status === "DISPENSED"
                                 ? "bg-clinical-emerald-soft text-clinical-emerald"
                                 : isHeld
@@ -707,9 +723,6 @@ export function HealthPulseShell() {
                                   : "Pending"}
                           </span>
                         </div>
-                        <span className="truncate text-xs text-sidebar-muted">
-                          {formatShortName(rx.patient_name)}
-                        </span>
                       </button>
                     )
                   })
@@ -721,17 +734,33 @@ export function HealthPulseShell() {
           <div className="pt-2.5">
             <div className="mb-2 border-t border-sidebar-border" />
             {isMobileDrawer && (
-              <button
-                type="button"
-                onClick={() => {
-                  openAssistantDrawer()
-                  setMobileNavOpen(false)
-                }}
-                className="flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] font-medium text-primary transition-colors hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none"
-              >
-                <LifebuoyIcon className="size-4 shrink-0" weight="bold" />
-                <span className="truncate">{assistantMeta.name}</span>
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    openAssistantDrawer()
+                    setMobileNavOpen(false)
+                  }}
+                  className="flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] font-medium text-primary transition-colors hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none"
+                >
+                  <LifebuoyIcon className="size-4 shrink-0" weight="bold" />
+                  <span className="truncate">{assistantMeta.name}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTheme(resolvedTheme === "dark" ? "light" : "dark")
+                    setMobileNavOpen(false)
+                  }}
+                  className="flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] font-normal text-sidebar-muted transition-colors hover:bg-secondary/80 hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none"
+                >
+                  <SunIcon className="hidden size-4 shrink-0 dark:block" />
+                  <MoonIcon className="size-4 shrink-0 dark:hidden" />
+                  <span className="truncate">
+                    {resolvedTheme === "dark" ? "Light display mode" : "Dark display mode"}
+                  </span>
+                </button>
+              </>
             )}
             {activeRole === "PATIENT" && (
               <button
@@ -947,7 +976,10 @@ export function HealthPulseShell() {
               type="button"
               variant="ghost"
               size="icon"
-              className="size-11 shrink-0 cursor-pointer"
+              className={cn(
+                "size-11 shrink-0 cursor-pointer",
+                activeRole === "PATIENT" ? "hidden sm:inline-flex" : "inline-flex"
+              )}
               onClick={() =>
                 setTheme(resolvedTheme === "dark" ? "light" : "dark")
               }
@@ -960,10 +992,19 @@ export function HealthPulseShell() {
               type="button"
               aria-label={`Open ${assistantMeta.name}`}
               onClick={openAssistantDrawer}
-              className="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-1 rounded-lg border border-border bg-card px-2 text-xs font-medium text-primary hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:gap-1.5 sm:px-2.5"
+              className={cn(
+                "inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-1 rounded-lg border border-border bg-card text-xs font-medium text-primary hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:gap-1.5 sm:px-2.5",
+                activeRole === "PATIENT" ? "min-w-11 px-0 sm:w-auto" : "px-2"
+              )}
             >
               <LifebuoyIcon className="size-4 shrink-0" weight="bold" />
-              <span className="sm:hidden">Guide</span>
+              <span
+                className={
+                  activeRole === "PATIENT" ? "sr-only" : "sm:hidden"
+                }
+              >
+                {assistantMeta.mobileLabel}
+              </span>
               <span className="hidden sm:inline">
                 {assistantMeta.shortLabel}
               </span>
@@ -971,7 +1012,7 @@ export function HealthPulseShell() {
             <Menu.Root>
               <Menu.Trigger
                 aria-label={`Account menu (${roleName})`}
-                className="group inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-2 text-xs font-medium text-foreground hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:px-2.5"
+                className="group inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-2 text-xs font-medium text-foreground hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:px-2.5"
               >
                 <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-semibold text-accent-foreground sm:hidden">
                   {displayInitials}
@@ -1026,7 +1067,7 @@ export function HealthPulseShell() {
               type="button"
               onClick={() => setActiveSection("patient-records")}
               className={cn(
-                "no-print flex min-h-10 w-full cursor-pointer items-center justify-between gap-2 border-b px-3.5 py-1.5 text-left text-xs font-medium sm:hidden",
+                "no-print flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 border-b px-3.5 py-2 text-left text-xs font-medium sm:hidden",
                 hasSevereAllergy
                   ? "border-clinical-danger-border bg-clinical-danger-soft text-clinical-danger"
                   : "border-clinical-amber-border bg-clinical-amber-soft text-clinical-amber"
@@ -1166,7 +1207,7 @@ export function HealthPulseShell() {
           tabIndex={-1}
           className={cn(
             "mx-auto w-full min-w-0 max-w-7xl flex-1 px-4 py-3.5 focus:outline-none sm:px-6 lg:px-6 lg:py-4",
-            visibleNav.length > 1 && "pb-20 lg:pb-4"
+            visibleNav.length > 1 && "pb-24 lg:pb-4"
           )}
         >
           <MotionReveal key={`${currentUser.userId}:${activeSection}`}>
@@ -1248,7 +1289,7 @@ export function HealthPulseShell() {
                     <span className="relative">
                       {item.icon}
                       {item.count !== undefined && item.count > 0 && (
-                        <span className="absolute -top-1.5 -right-3 flex min-w-4 items-center justify-center rounded-full bg-brand-blue px-1 text-xs leading-4 font-semibold text-white tabular-nums">
+                        <span className="absolute -top-1.5 -right-3.5 flex min-w-4 items-center justify-center rounded-full bg-brand-blue px-1 text-xs leading-4 font-semibold text-white tabular-nums">
                           {item.count > 99 ? "99+" : item.count}
                         </span>
                       )}
@@ -1347,57 +1388,77 @@ export function HealthPulseShell() {
                   <p className="text-[13px] text-muted-foreground">
                     {branch.address}
                   </p>
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 text-[13px]">
-                    <a
-                      href={`tel:${branch.phone.replace(/[^0-9+]/g, "")}`}
-                      className="inline-flex items-center gap-1 rounded font-medium text-primary tabular-nums hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pt-0.5 text-[13px]">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <a
+                        href={`tel:${branch.phone.replace(/[^0-9+]/g, "")}`}
+                        className="inline-flex min-h-11 items-center gap-1 rounded font-medium text-primary tabular-nums hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-7"
+                      >
+                        <PhoneCallIcon className="size-3.5" />
+                        {branch.phone}
+                      </a>
+                      <span className="text-muted-foreground">
+                        {branch.operating_hours}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      aria-label={`Copy phone number for ${branch.name}`}
+                      onClick={() => {
+                        void navigator.clipboard?.writeText(branch.phone)
+                        toast.success(`Copied ${branch.phone} (${branch.code}).`)
+                      }}
+                      className="inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-md border border-border bg-surface-subtle px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-7"
                     >
-                      <PhoneCallIcon className="size-3.5" />
-                      {branch.phone}
-                    </a>
-                    <span className="text-muted-foreground">
-                      {branch.operating_hours}
-                    </span>
+                      <CopyIcon className="size-3.5" />
+                      <span>Copy</span>
+                    </button>
                   </div>
                 </div>
               ))}
             </div>
 
-            <div className="border-l-2 border-destructive py-0.5 pl-3.5 text-[13px]">
-              <p className="font-semibold text-clinical-danger">
-                {activeRole === "PATIENT"
-                  ? "Medical emergencies · 24/7"
-                  : "24/7 Emergency Department Referral"}
-              </p>
-              <p className="mt-0.5 text-muted-foreground">
-                {activeRole === "PATIENT" ? (
-                  <>
-                    For chest pain, breathing difficulty, or sudden weakness,
-                    call{" "}
-                  </>
-                ) : (
-                  <>
-                    For acute red-flag cases requiring ambulance or emergency
-                    transfer, dial{" "}
-                  </>
-                )}
-                <a
-                  href={`tel:${clinicSettings.emergency_contact.emergencyNumber}`}
-                  className="rounded font-semibold text-clinical-danger tabular-nums underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none"
-                >
-                  {clinicSettings.emergency_contact.emergencyNumber}
-                </a>{" "}
-                or refer directly to{" "}
-                {clinicSettings.emergency_contact.hospitalName} (
-                {clinicSettings.emergency_contact.hospitalShort} ·{" "}
-                <a
-                  href={`tel:${clinicSettings.emergency_contact.phone.replace(/[^0-9+]/g, "")}`}
-                  className="rounded font-medium text-foreground tabular-nums underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                >
-                  {clinicSettings.emergency_contact.phone}
-                </a>
-                ).
-              </p>
+            <div className="flex items-start gap-2.5 rounded-lg border border-clinical-danger-border bg-clinical-danger-soft/65 p-3 text-[13px]">
+              <WarningOctagonIcon
+                className="mt-0.5 size-4 shrink-0 text-clinical-danger"
+                weight="fill"
+              />
+              <div>
+                <p className="font-semibold text-clinical-danger">
+                  {activeRole === "PATIENT"
+                    ? "Medical emergencies · 24/7"
+                    : "24/7 Emergency Department Referral"}
+                </p>
+                <p className="mt-0.5 text-muted-foreground">
+                  {activeRole === "PATIENT" ? (
+                    <>
+                      For chest pain, breathing difficulty, or sudden weakness,
+                      call{" "}
+                    </>
+                  ) : (
+                    <>
+                      For acute red-flag cases requiring ambulance or emergency
+                      transfer, dial{" "}
+                    </>
+                  )}
+                  <a
+                    href={`tel:${clinicSettings.emergency_contact.emergencyNumber}`}
+                    className="rounded font-semibold text-clinical-danger tabular-nums underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none"
+                  >
+                    {clinicSettings.emergency_contact.emergencyNumber}
+                  </a>{" "}
+                  or refer directly to{" "}
+                  {clinicSettings.emergency_contact.hospitalName} (
+                  {clinicSettings.emergency_contact.hospitalShort} ·{" "}
+                  <a
+                    href={`tel:${clinicSettings.emergency_contact.phone.replace(/[^0-9+]/g, "")}`}
+                    className="rounded font-medium text-foreground tabular-nums underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  >
+                    {clinicSettings.emergency_contact.phone}
+                  </a>
+                  ).
+                </p>
+              </div>
             </div>
 
             {activeRole === "PATIENT" && (

@@ -3,9 +3,13 @@ import test from "node:test"
 
 import {
   checkAllergyConflict,
+  findSafeAllergyAlternative,
+  formatFrequencyBm,
+  formatFrequencyPatient,
   formatRM,
   getSafeAllergyAlternative,
   roundPercentagesTo100,
+  translateMedicationInstructionBm,
 } from "../lib/format.ts"
 import { runDeterministicFallbackTriage } from "../lib/groq/fallback-engine.ts"
 import { scrubClinicalPii } from "../lib/groq/pii-scrubber.ts"
@@ -129,4 +133,63 @@ test("formatRM and roundPercentagesTo100 maintain exact clinical telemetry invar
     pct.reduce((a, b) => a + b, 0),
     100
   )
+})
+
+test("evaluateEmergencyRedFlags matches all 4 urgent symptom catalog chips deterministically", () => {
+  const chips = [
+    "Chest pain / tightness",
+    "Severe breathing difficulty",
+    "Sudden weakness / slurred speech",
+    "Severe allergic swelling",
+  ]
+  for (const chip of chips) {
+    const res = evaluateEmergencyRedFlags("", [chip])
+    assert.equal(res.triggered, true, `Expected urgent chip "${chip}" to trigger 999 guard`)
+  }
+})
+
+test("translateMedicationInstructionBm derives BM dynamically without fabricating unprescribed numbers", () => {
+  const noTempBm = translateMedicationInstructionBm(
+    "Paracetamol 500mg Tablet",
+    "Take 1-2 tablets every 6 hours if fever or ache.",
+    5
+  )
+  assert.equal(noTempBm.includes("37.8"), false)
+  assert.equal(noTempBm.includes("setiap 6 jam"), true)
+
+  const withTempBm = translateMedicationInstructionBm(
+    "Paracetamol 500mg Tablet",
+    "Take 1 to 2 tablets every 6 hours if fever exceeds 38.2 C.",
+    5
+  )
+  assert.equal(withTempBm.includes("38.2°C"), true)
+
+  const customDaysBm = translateMedicationInstructionBm(
+    "Amoxicillin 500mg Capsule",
+    "Complete the full course. Do not skip doses.",
+    5
+  )
+  assert.equal(customDaysBm.includes("5 hari"), true)
+  assert.equal(customDaysBm.includes("7 hari"), false)
+
+  assert.equal(formatFrequencyPatient("TDS PRN").includes("TDS"), false)
+  assert.equal(formatFrequencyBm("OD").includes("pagi"), false)
+})
+
+test("findSafeAllergyAlternative dynamically selects conflict-free substitute from formulary", () => {
+  const formulary = [
+    { name: "Amoxicillin 500mg Capsule", genericClass: "Penicillin Antibiotic" },
+    { name: "Azithromycin 250mg Tablet", genericClass: "Macrolide Antibiotic" },
+    { name: "Paracetamol 500mg Tablet", genericClass: "Analgesic / Antipyretic" },
+  ]
+  const allergies = [
+    { allergen: "Penicillin / Amoxicillin", severity: "SEVERE", reaction: "Anaphylaxis" },
+  ]
+  const alt = findSafeAllergyAlternative(
+    "Penicillin / Amoxicillin",
+    "Penicillin Antibiotic",
+    formulary,
+    allergies
+  )
+  assert.equal(alt?.name, "Azithromycin 250mg Tablet")
 })

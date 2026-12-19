@@ -23,12 +23,12 @@ function Tabs({
 }
 
 const tabsListVariants = cva(
-  "group/tabs-list inline-flex w-fit items-center justify-center rounded-lg border border-border bg-secondary p-1 text-muted-foreground group-data-horizontal/tabs:h-9.5 group-data-vertical/tabs:h-fit group-data-vertical/tabs:flex-col",
+  "group/tabs-list inline-flex w-fit items-center justify-center rounded-lg border border-border bg-secondary p-1 text-muted-foreground group-data-horizontal/tabs:h-11 sm:group-data-horizontal/tabs:h-9.5 group-data-vertical/tabs:h-fit group-data-vertical/tabs:flex-col",
   {
     variants: {
       variant: {
         default: "bg-secondary",
-        line: "h-10 gap-5 rounded-none border-0 border-b border-border bg-transparent p-0",
+        line: "h-11.5 gap-5 rounded-none border-0 border-b border-border bg-transparent p-0 sm:h-9.5",
       },
     },
     defaultVariants: {

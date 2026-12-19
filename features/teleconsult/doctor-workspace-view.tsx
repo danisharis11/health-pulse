@@ -51,11 +51,12 @@ import { useHealthPulse } from "@/hooks/use-healthpulse"
 import { useLocalMedia } from "@/hooks/use-local-media"
 import {
   checkAllergyConflict,
+  findSafeAllergyAlternative,
   formatFrequencyPlain,
   formatShortName,
   formatShortTimestamp,
+  getMalaysiaTodayIso,
   getPersonInitials,
-  getSafeAllergyAlternative,
 } from "@/lib/format"
 import type {
   Appointment,
@@ -255,9 +256,13 @@ export function DoctorWorkspaceView() {
   )
 
   // Progressive disclosure tabs & collapsible video state (Choice 3A: calm neutral collapsed default)
+  const [mobilePane, setMobilePane] = React.useState<"consult" | "chart">(
+    "consult"
+  )
   const [leftTab, setLeftTab] = React.useState<"consult" | "emr">("consult")
   const [rightTab, setRightTab] = React.useState<"notes" | "rx">("notes")
   const [videoExpanded, setVideoExpanded] = React.useState(false)
+  const todayIso = React.useMemo(() => getMalaysiaTodayIso(), [])
 
   // Video controls state (starts at 00:00 Ready to join until clinician clicks Start call)
   const [callActive, setCallActive] = React.useState(false)
@@ -907,7 +912,33 @@ export function DoctorWorkspaceView() {
     if (Object.keys(nextErrors).length > 0 || !vitalsCheck.parsed) {
       setFormErrors(nextErrors)
       setRightTab("notes")
-      toast.error("Fix highlighted vital signs and assessment fields first.")
+      setMobilePane("chart")
+      const hasVitalErr = Boolean(
+        nextErrors.bp || nextErrors.hr || nextErrors.temp || nextErrors.spo2
+      )
+      toast.error(
+        hasVitalErr
+          ? "Complete the highlighted vital signs and assessment fields before signing."
+          : "Complete the highlighted assessment fields before signing."
+      )
+      const firstId = nextErrors.bp
+        ? "vitals-bp"
+        : nextErrors.hr
+          ? "vitals-hr"
+          : nextErrors.temp
+            ? "vitals-temp"
+            : nextErrors.spo2
+              ? "vitals-spo2"
+              : nextErrors.icd10Code
+                ? "doctor-icd10"
+                : nextErrors.clinicalNotes
+                  ? "doctor-notes"
+                  : "doctor-patient-summary"
+      requestAnimationFrame(() => {
+        const el = document.getElementById(firstId)
+        el?.scrollIntoView({ behavior: "smooth", block: "center" })
+        el?.focus()
+      })
       return
     }
     setFormErrors({})
@@ -987,17 +1018,15 @@ export function DoctorWorkspaceView() {
   }
 
   const isCompletedAppt = selectedAppt?.status === "COMPLETED"
-  const safeAllergyAlt = allergyConflictModal
-    ? getSafeAllergyAlternative(
-        allergyConflictModal.allergen,
-        allergyConflictModal.med.genericClass
-      )
-    : null
-  const safeAltFormularyMed = safeAllergyAlt
-    ? medicationFormulary.find((m) =>
-        m.name.toLowerCase().includes(safeAllergyAlt.medKeyword)
-      ) ?? null
-    : null
+  const safeAltFormularyMed =
+    allergyConflictModal && patient
+      ? findSafeAllergyAlternative(
+          allergyConflictModal.allergen,
+          allergyConflictModal.med.genericClass,
+          medicationFormulary,
+          patient.allergies
+        )
+      : null
 
   if (!patient || !selectedAppt) {
     return (
@@ -1077,6 +1106,9 @@ export function DoctorWorkspaceView() {
                 }`}
               >
                 <span className="text-[13px] font-medium text-primary tabular-nums">
+                  {appt.scheduled_date !== todayIso && appt.status === "BOOKED"
+                    ? `${appt.scheduled_date.slice(5)} · `
+                    : ""}
                   {appt.scheduled_time}
                 </span>
                 <span className="text-[13.5px] font-medium whitespace-nowrap text-foreground">
@@ -1086,6 +1118,9 @@ export function DoctorWorkspaceView() {
                   {getBranchCode(appt.branch_id)} ·{" "}
                   {appt.mode === "TELEMEDICINE" ? "Video" : "Clinic"}
                   {triage ? ` · ${formatTitleCase(triage.urgency_level)}` : ""}
+                  {appt.scheduled_date < todayIso && appt.status === "BOOKED"
+                    ? " · Overdue"
+                    : ""}
                   {appt.status !== "BOOKED"
                     ? ` · ${formatTitleCase(appt.status)}`
                     : ""}
@@ -1117,10 +1152,53 @@ export function DoctorWorkspaceView() {
         branchName={getBranchName(patient.primary_branch_id)}
       />
 
+      {/* Mobile / Tablet Pane Switcher (1-Tap Toggle Between Consult & Charting/Rx) */}
+      <div
+        role="tablist"
+        aria-label="Doctor workspace panes"
+        className="flex items-center gap-5 border-b border-divider xl:hidden"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mobilePane === "consult"}
+          onClick={() => setMobilePane("consult")}
+          className={`relative inline-flex min-h-11 cursor-pointer items-center gap-1.5 px-1 text-[13.5px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
+            mobilePane === "consult"
+              ? "font-semibold text-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-[1.5px] after:bg-primary"
+              : "text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          <span>Consult &amp; history</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mobilePane === "chart"}
+          onClick={() => setMobilePane("chart")}
+          className={`relative inline-flex min-h-11 cursor-pointer items-center gap-1.5 px-1 text-[13.5px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
+            mobilePane === "chart"
+              ? "font-semibold text-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-[1.5px] after:bg-primary"
+              : "text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          <span>Chart &amp; Rx</span>
+          {draftItems.length > 0 && (
+            <span className="rounded-full bg-accent px-1.5 py-0.5 text-xs font-semibold text-accent-foreground tabular-nums">
+              {draftItems.length}
+            </span>
+          )}
+        </button>
+      </div>
+
       {/* 3. VIEWPORT-LOCKED SPLIT-PANE CLINICAL WORKSPACE (Zero Page Scroll on 1280x800) */}
       <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-border bg-card shadow-2xs xl:h-[calc(100dvh-14.25rem)] xl:min-h-[480px] xl:grid-cols-12 xl:divide-x xl:divide-divider">
         {/* LEFT PANE (col-span-5): Consult & Triage | History & BP Trend */}
-        <div className="flex min-h-0 flex-col xl:col-span-5">
+        <div
+          className={`min-h-0 flex-col xl:col-span-5 xl:flex ${
+            mobilePane === "consult" ? "flex" : "hidden"
+          }`}
+        >
           <Tabs
             value={leftTab}
             onValueChange={(v) => setLeftTab(v as "consult" | "emr")}
@@ -1355,13 +1433,23 @@ export function DoctorWorkspaceView() {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-[13.5px] font-semibold text-foreground">
                       Pre-triage note ·{" "}
-                      <span className="font-normal text-muted-foreground">
+                      <span
+                        className={
+                          linkedTriage.urgency_level === "EMERGENCY" ||
+                          linkedTriage.urgency_level === "HIGH"
+                            ? "font-semibold text-clinical-danger"
+                            : linkedTriage.urgency_level === "MODERATE"
+                              ? "font-semibold text-clinical-amber"
+                              : "font-medium text-clinical-emerald"
+                        }
+                      >
                         {formatTitleCase(linkedTriage.urgency_level)}
                       </span>
                     </span>
                     <Button
                       size="xs"
                       variant="outline"
+                      className="min-h-11 sm:min-h-7.5"
                       disabled={
                         isCompletedAppt ||
                         clinicalNotes.includes("[Pre-Triage")
@@ -1393,7 +1481,7 @@ export function DoctorWorkspaceView() {
                     <button
                       type="button"
                       onClick={() => setLeftTab("emr")}
-                      className="cursor-pointer rounded text-xs font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                      className="inline-flex min-h-11 cursor-pointer items-center rounded text-xs font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-7"
                     >
                       View all {pastRecords.length} visits
                     </button>
@@ -1431,6 +1519,7 @@ export function DoctorWorkspaceView() {
                 <Button
                   size="sm"
                   variant="outline"
+                  className="min-h-11 sm:min-h-8"
                   disabled={loadingDigest || pastRecords.length === 0}
                   onClick={handleGenerateEmrDigest}
                 >
@@ -1682,18 +1771,12 @@ export function DoctorWorkspaceView() {
           </Tabs>
         </div>
 
-        {/* RIGHT PANE (col-span-7): Assessment & E-Prescription */}
-        <div className="flex min-h-0 flex-col border-t border-divider xl:col-span-7 xl:border-t-0">
-          {/* Pane Header */}
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-divider px-4 py-2.5 sm:px-5">
-            <h2 className="text-[14.5px] font-semibold tracking-[-0.015em] text-foreground">
-              Clinical note &amp; prescription
-            </h2>
-            <span className="text-xs text-muted-foreground">
-              {doctor?.full_name}
-            </span>
-          </div>
-
+        {/* RIGHT PANE (col-span-7): Assessment & E-Prescription (Aligned Tab Baseline with Left Pane) */}
+        <div
+          className={`min-h-0 flex-col border-t border-divider xl:col-span-7 xl:flex xl:border-t-0 ${
+            mobilePane === "chart" ? "flex border-t-0" : "hidden"
+          }`}
+        >
           {/* Post-Sign Inline Handoff Banner */}
           {signedBanner && (
             <div
@@ -1730,6 +1813,7 @@ export function DoctorWorkspaceView() {
                   <Button
                     size="sm"
                     variant="outline"
+                    className="min-h-11 sm:min-h-8"
                     onClick={() =>
                       handleSelectAppointment(nextQueuedAppt.appointment_id)
                     }
@@ -1741,16 +1825,16 @@ export function DoctorWorkspaceView() {
             </div>
           )}
 
-          {/* Guided 2-Tab Bar */}
+          {/* Guided 2-Tab Bar (Exact Same Top Baseline as Left Pane Consult / History) */}
           <Tabs
             value={rightTab}
             onValueChange={(v) => setRightTab(v as "notes" | "rx")}
             className="flex min-h-0 flex-1 flex-col gap-0"
           >
-            <div className="shrink-0 overflow-x-auto overflow-y-hidden border-b border-divider px-4 pt-1 sm:px-5">
+            <div className="flex shrink-0 items-center justify-between gap-2 overflow-x-auto overflow-y-hidden border-b border-divider px-4 pt-1.5 sm:px-5">
               <TabsList
                 variant="line"
-                className="w-max min-w-full justify-start gap-5 border-0"
+                className="w-max justify-start gap-5 border-0"
               >
                 <TabsTrigger value="notes" className="flex-none pb-2">
                   Assessment
@@ -1762,6 +1846,9 @@ export function DoctorWorkspaceView() {
                   </span>
                 </TabsTrigger>
               </TabsList>
+              <span className="hidden truncate pb-1.5 text-xs text-muted-foreground sm:inline">
+                {doctor ? formatShortName(doctor.full_name) : ""}
+              </span>
             </div>
 
             {/* RIGHT TAB 1: Vitals, ICD-10, Clinical Notes & Bilingual Summary */}
@@ -1969,7 +2056,8 @@ export function DoctorWorkspaceView() {
                     htmlFor="doctor-notes"
                     className="block text-[13px] font-semibold text-foreground"
                   >
-                    Clinical notes (EMR)
+                    Clinical notes (EMR){" "}
+                    <span className="text-clinical-danger">*</span>
                   </label>
                   <div className="flex items-center gap-1.5">
                     {notesBeforeSoap !== null && !isCompletedAppt && (
@@ -1977,6 +2065,7 @@ export function DoctorWorkspaceView() {
                         type="button"
                         size="sm"
                         variant="ghost"
+                        className="min-h-11 sm:min-h-8"
                         onClick={() => {
                           setClinicalNotes(notesBeforeSoap)
                           setNotesBeforeSoap(null)
@@ -1990,6 +2079,7 @@ export function DoctorWorkspaceView() {
                       type="button"
                       size="sm"
                       variant="outline"
+                      className="min-h-11 sm:min-h-8"
                       disabled={loadingAmbientSoap || isCompletedAppt}
                       onClick={() => void handleStructureShorthand()}
                     >
@@ -2001,6 +2091,9 @@ export function DoctorWorkspaceView() {
                   id="doctor-notes"
                   disabled={isCompletedAppt}
                   aria-invalid={Boolean(formErrors.clinicalNotes)}
+                  aria-describedby={
+                    formErrors.clinicalNotes ? "doctor-notes-err" : undefined
+                  }
                   value={clinicalNotes}
                   onChange={(e) => {
                     setClinicalNotes(e.target.value)
@@ -2009,6 +2102,14 @@ export function DoctorWorkspaceView() {
                   rows={2}
                   className="min-h-[64px] py-2 text-sm leading-5"
                 />
+                {formErrors.clinicalNotes && (
+                  <p
+                    id="doctor-notes-err"
+                    className="text-xs text-clinical-danger"
+                  >
+                    {formErrors.clinicalNotes}
+                  </p>
+                )}
                 {ambientSoap && !isCompletedAppt && (
                   <div className="space-y-2 rounded-lg border border-accent-border bg-surface-subtle/75 p-3 text-[13px]">
                     <div className="flex flex-wrap items-center justify-between gap-1.5">
@@ -2018,7 +2119,7 @@ export function DoctorWorkspaceView() {
                       <button
                         type="button"
                         onClick={() => setAmbientSoap(null)}
-                        className="cursor-pointer text-xs text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        className="inline-flex min-h-11 cursor-pointer items-center rounded px-1 text-xs text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-7"
                       >
                         Dismiss
                       </button>
@@ -2074,13 +2175,15 @@ export function DoctorWorkspaceView() {
                     htmlFor="doctor-patient-summary"
                     className="text-[13px] font-semibold text-foreground"
                   >
-                    Patient visit summary
+                    Patient visit summary{" "}
+                    <span className="text-clinical-danger">*</span>
                   </label>
                   <div className="flex items-center gap-1.5">
                     {summaryDraft && (
                       <Button
                         size="sm"
                         variant="ghost"
+                        className="min-h-11 sm:min-h-8"
                         disabled={isCompletedAppt}
                         onClick={() => setSummaryDialogOpen(true)}
                       >
@@ -2090,6 +2193,7 @@ export function DoctorWorkspaceView() {
                     <Button
                       size="sm"
                       variant="outline"
+                      className="min-h-11 sm:min-h-8"
                       disabled={loadingSummaryDraft || isCompletedAppt}
                       onClick={handleDraftBilingualSummary}
                     >
@@ -2101,6 +2205,11 @@ export function DoctorWorkspaceView() {
                   id="doctor-patient-summary"
                   disabled={isCompletedAppt}
                   aria-invalid={Boolean(formErrors.summaryForPatient)}
+                  aria-describedby={
+                    formErrors.summaryForPatient
+                      ? "doctor-summary-err"
+                      : undefined
+                  }
                   value={summaryForPatient}
                   onChange={(e) => {
                     setSummaryForPatient(e.target.value)
@@ -2109,6 +2218,14 @@ export function DoctorWorkspaceView() {
                   rows={2}
                   className="min-h-[54px] py-2 text-sm leading-5"
                 />
+                {formErrors.summaryForPatient && (
+                  <p
+                    id="doctor-summary-err"
+                    className="text-xs text-clinical-danger"
+                  >
+                    {formErrors.summaryForPatient}
+                  </p>
+                )}
               </div>
             </TabsContent>
 
@@ -2130,7 +2247,7 @@ export function DoctorWorkspaceView() {
                   <button
                     type="button"
                     onClick={() => setRightTab("notes")}
-                    className="cursor-pointer rounded text-xs font-medium text-clinical-amber hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    className="inline-flex min-h-11 cursor-pointer items-center rounded text-xs font-medium text-clinical-amber hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-7"
                   >
                     Select primary ICD-10 diagnosis in Assessment →
                   </button>
@@ -2327,13 +2444,17 @@ export function DoctorWorkspaceView() {
               {draftItems.length > 0 && !isCompletedAppt && (
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[13px] text-muted-foreground">
                   <span>
-                    Include these {draftItems.length} medication(s) in the
-                    patient&apos;s EN/BM visit summary?
+                    Include{" "}
+                    {draftItems.length === 1
+                      ? "this 1 medication"
+                      : `these ${draftItems.length} medications`}{" "}
+                    in the patient&apos;s EN/BM visit summary?
                   </span>
                   <Button
                     type="button"
                     size="xs"
                     variant="outline"
+                    className="min-h-11 sm:min-h-7.5"
                     disabled={loadingSummaryDraft}
                     onClick={handleDraftBilingualSummary}
                   >
@@ -2370,7 +2491,7 @@ export function DoctorWorkspaceView() {
               <>
                 <span className="text-[13px] text-muted-foreground tabular-nums">
                   {draftItems.length > 0
-                    ? `${draftItems.length} medication(s) staged · Review Rx before signing`
+                    ? `${draftItems.length} ${draftItems.length === 1 ? "medication" : "medications"} staged · Review Rx before signing`
                     : "No medications staged"}
                 </span>
                 <div className="flex flex-wrap items-center gap-2">
@@ -2378,7 +2499,7 @@ export function DoctorWorkspaceView() {
                     <Button
                       size="sm"
                       variant="outline"
-                      className="min-h-10 sm:min-h-8.5"
+                      className="min-h-11 sm:min-h-8.5"
                       onClick={requestSignAndDispatch}
                     >
                       Sign without Rx
@@ -2386,7 +2507,7 @@ export function DoctorWorkspaceView() {
                   )}
                   <Button
                     variant="clinical"
-                    className="min-h-10 sm:min-h-9"
+                    className="min-h-11 sm:min-h-9"
                     onClick={() => setRightTab("rx")}
                   >
                     Review prescription
@@ -2403,14 +2524,14 @@ export function DoctorWorkspaceView() {
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="min-h-10 sm:min-h-8.5"
+                  className="min-h-11 sm:min-h-8.5"
                   onClick={() => setRightTab("notes")}
                 >
                   Back to notes
                 </Button>
                 <Button
                   variant="clinical"
-                  className="min-h-10 sm:min-h-9"
+                  className="min-h-11 sm:min-h-9"
                   onClick={requestSignAndDispatch}
                 >
                   {draftItems.length > 0
@@ -2434,7 +2555,7 @@ export function DoctorWorkspaceView() {
               Signing permanently locks this consultation note for{" "}
               <strong className="text-foreground">{patient.full_name}</strong>
               {draftItems.length > 0
-                ? ` and dispatches ${draftItems.length} medication(s) to Harmoni Care Pharmacy.`
+                ? ` and dispatches ${draftItems.length} ${draftItems.length === 1 ? "medication" : "medications"} to Harmoni Care Pharmacy.`
                 : " without issuing a new prescription."}
             </AlertDialogDescription>
           </AlertDialogHeader>

@@ -15,7 +15,11 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useHealthPulse } from "@/hooks/use-healthpulse"
-import { formatFrequencyPatient, formatShortTimestamp } from "@/lib/format"
+import {
+  formatBranchShort,
+  formatFrequencyPatient,
+  formatShortTimestamp,
+} from "@/lib/format"
 
 export function PatientRecordsView() {
   const {
@@ -23,9 +27,14 @@ export function PatientRecordsView() {
     icd10Catalog,
     activePatientId,
     setActiveSection,
+    setPendingBookingIntent,
+    setPendingMessageIntent,
     handleSessionExpired,
   } = useHealthPulse()
 
+  const [mobilePane, setMobilePane] = React.useState<"visits" | "prescriptions">(
+    "visits"
+  )
   const [explainingId, setExplainingId] = React.useState<string | null>(null)
   const [explanationsByRecord, setExplanationsByRecord] = React.useState<
     Record<string, PatientRecordExplainerOutput>
@@ -100,8 +109,7 @@ export function PatientRecordsView() {
                 Unified patient health summary &amp; e-prescription record
               </p>
               <p className="text-xs text-muted-foreground">
-                Parit Raja HQ · Batu Pahat Town Centre · Sri Gading Community
-                Clinic
+                {state.branches.map((b) => formatBranchShort(b.name)).join(" · ")}
               </p>
             </div>
             <div className="text-right text-xs text-muted-foreground">
@@ -155,14 +163,24 @@ export function PatientRecordsView() {
             Health records
           </h1>
           <p className="text-[13px] text-pretty text-muted-foreground">
-            Synced across all {state.branches.length} Harmoni Care Batu
-            Pahat&nbsp;clinics.
+            Synced across all {state.branches.length} Harmoni Care clinics
+            {activePatient ? (
+              <>
+                {" "}
+                · Blood {activePatient.blood_type} ·{" "}
+                <span className="clinical-code text-xs">
+                  {activePatient.ic_masked}
+                </span>
+              </>
+            ) : (
+              "."
+            )}
           </p>
         </div>
         <Button
           size="sm"
           variant="outline"
-          className="min-h-10 sm:min-h-8.5"
+          className="min-h-11 sm:min-h-8.5"
           onClick={() => window.print()}
         >
           <PrinterIcon className="size-4 text-primary" />
@@ -170,58 +188,94 @@ export function PatientRecordsView() {
         </Button>
       </div>
 
-      {/* Visible On-Screen Recorded Drug Allergies Plate */}
+      {/* Visible On-Screen Recorded Drug Allergies Plate (Strictly Safety — No Demographics Mixed In) */}
       {activePatient && (
         <div
           role="region"
           aria-label="Recorded drug allergies"
-          className={`no-print flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-[13px] ${
+          className={`no-print flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border px-3.5 py-2.5 text-[13px] ${
             activePatient.allergies.length > 0
               ? "border-clinical-danger-border bg-clinical-danger-soft text-clinical-danger"
               : "border-clinical-emerald-border bg-clinical-emerald-soft text-clinical-emerald"
           }`}
         >
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="inline-flex items-center gap-1.5 font-semibold">
-              {activePatient.allergies.length > 0 ? (
-                <WarningOctagonIcon className="size-4 shrink-0" weight="fill" />
-              ) : (
-                <CheckCircleIcon className="size-4 shrink-0" weight="fill" />
-              )}
-              Drug allergies:
-            </span>
+          <span className="inline-flex items-center gap-1.5 font-semibold">
             {activePatient.allergies.length > 0 ? (
-              activePatient.allergies.map((allergy) => (
-                <span
-                  key={allergy.allergen}
-                  className="inline-flex flex-wrap items-center gap-x-1 text-[13.5px]"
-                >
-                  <strong className="font-medium">{allergy.allergen}</strong>
-                  <span className="opacity-85">
-                    ({allergy.reaction} ·{" "}
-                    {allergy.severity.charAt(0) +
-                      allergy.severity.slice(1).toLowerCase()}
-                    )
-                  </span>
-                </span>
-              ))
+              <WarningOctagonIcon className="size-4 shrink-0" weight="fill" />
             ) : (
-              <span>No known drug allergies</span>
+              <CheckCircleIcon className="size-4 shrink-0" weight="fill" />
             )}
-          </div>
-          <span className="rounded-md bg-card/85 px-2 py-0.5 text-[13px] font-medium text-foreground">
-            Blood {activePatient.blood_type} ·{" "}
-            <span className="clinical-code text-xs">
-              {activePatient.ic_masked}
-            </span>
+            Drug allergies:
           </span>
+          {activePatient.allergies.length > 0 ? (
+            activePatient.allergies.map((allergy) => (
+              <span
+                key={allergy.allergen}
+                className="inline-flex flex-wrap items-center gap-x-1 text-[13.5px]"
+              >
+                <strong className="font-medium">{allergy.allergen}</strong>
+                <span className="opacity-85">
+                  ({allergy.reaction} ·{" "}
+                  {allergy.severity.charAt(0) +
+                    allergy.severity.slice(1).toLowerCase()}
+                  )
+                </span>
+              </span>
+            ))
+          ) : (
+            <span>No known drug allergies</span>
+          )}
         </div>
       )}
+
+      {/* Mobile Pane Switcher (Reach Prescriptions & Book Refill in 1 Tap) */}
+      <div
+        role="tablist"
+        aria-label="Health record sections"
+        className="no-print flex items-center gap-5 border-b border-divider lg:hidden"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mobilePane === "visits"}
+          onClick={() => setMobilePane("visits")}
+          className={`relative inline-flex min-h-11 cursor-pointer items-center gap-1.5 px-1 text-[13.5px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
+            mobilePane === "visits"
+              ? "font-semibold text-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-[1.5px] after:bg-primary"
+              : "text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          <span>Visit history</span>
+          <span className="text-xs text-muted-foreground tabular-nums">
+            {records.length}
+          </span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mobilePane === "prescriptions"}
+          onClick={() => setMobilePane("prescriptions")}
+          className={`relative inline-flex min-h-11 cursor-pointer items-center gap-1.5 px-1 text-[13.5px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
+            mobilePane === "prescriptions"
+              ? "font-semibold text-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-[1.5px] after:bg-primary"
+              : "text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          <span>Prescriptions</span>
+          <span className="rounded-full bg-accent px-1.5 py-0.5 text-xs font-semibold text-accent-foreground tabular-nums">
+            {prescriptions.length}
+          </span>
+        </button>
+      </div>
 
       {/* Viewport-Locked Split-Pane Record Sheet (Zero Page Scroll on 1280x800) */}
       <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-border bg-card shadow-2xs lg:h-[calc(100dvh-13.75rem)] lg:min-h-[460px] lg:grid-cols-12 lg:divide-x lg:divide-divider print:h-auto print:min-h-0 print:grid-cols-1 print:divide-x-0 print:overflow-visible print:bg-white">
         {/* Visit History */}
-        <section className="min-w-0 p-4 sm:p-5 lg:col-span-7 lg:overflow-y-auto print:col-span-1 print:overflow-visible">
+        <section
+          className={`min-w-0 p-4 sm:p-5 lg:col-span-7 lg:block lg:overflow-y-auto print:col-span-1 print:block print:overflow-visible ${
+            mobilePane === "visits" ? "block" : "hidden"
+          }`}
+        >
           <div className="border-b border-divider pb-2.5">
             <h2 className="text-[15px] font-semibold text-foreground">
               Visit history
@@ -269,7 +323,7 @@ export function PatientRecordsView() {
                           {rec.icd10_code}
                         </span>
                       </div>
-                      <time className="clinical-code text-xs text-muted-foreground">
+                      <time className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">
                         {formatShortTimestamp(rec.created_at)}
                       </time>
                     </div>
@@ -293,7 +347,7 @@ export function PatientRecordsView() {
                       {rec.vitals && (
                         <span
                           title="Recorded clinical vitals"
-                          className="text-[13px] text-muted-foreground tabular-nums"
+                          className="clinical-code text-xs text-muted-foreground"
                         >
                           {[
                             rec.vitals.bloodPressure
@@ -392,7 +446,11 @@ export function PatientRecordsView() {
         </section>
 
         {/* Prescriptions */}
-        <section className="min-w-0 border-t border-divider bg-surface-subtle/50 p-4 sm:p-5 lg:col-span-5 lg:overflow-y-auto lg:border-t-0 print:col-span-1 print:overflow-visible print:bg-white">
+        <section
+          className={`min-w-0 border-t border-divider bg-surface-subtle/50 p-4 sm:p-5 lg:col-span-5 lg:block lg:overflow-y-auto lg:border-t-0 print:col-span-1 print:block print:overflow-visible print:bg-white ${
+            mobilePane === "prescriptions" ? "block border-t-0" : "hidden"
+          }`}
+        >
           <div className="border-b border-divider pb-2.5">
             <h2 className="text-[15px] font-semibold text-foreground">
               Prescriptions
@@ -428,7 +486,7 @@ export function PatientRecordsView() {
                   </div>
                   <p className="text-[13px] text-muted-foreground">
                     {rx.doctor_name} ·{" "}
-                    <span className="clinical-code text-xs">
+                    <span className="text-xs whitespace-nowrap tabular-nums">
                       {formatShortTimestamp(rx.issued_at)}
                     </span>
                   </p>
@@ -443,7 +501,7 @@ export function PatientRecordsView() {
                             {item.medication_name}
                           </span>
                           <span className="shrink-0 text-[13px] font-medium text-primary tabular-nums">
-                            Qty {item.quantity}
+                            Quantity: {item.quantity}
                           </span>
                         </div>
                         <p className="text-[13px] text-muted-foreground tabular-nums">
@@ -468,7 +526,19 @@ export function PatientRecordsView() {
                     <div className="no-print flex items-center gap-1">
                       <button
                         type="button"
-                        onClick={() => setActiveSection("patient-booking")}
+                        onClick={() => {
+                          const medSummary = rx.items
+                            .map((i) => `${i.medication_name} (${i.dosage})`)
+                            .join(", ")
+                          setPendingBookingIntent({
+                            doctorId: rx.doctor_id,
+                            branchId: rx.branch_id,
+                            mode: "TELEMEDICINE",
+                            reason: `Prescription refill (${rx.rx_code}): ${medSummary}`,
+                            label: `Refill request: ${medSummary} (${rx.rx_code})`,
+                          })
+                          setActiveSection("patient-booking")
+                        }}
                         className="inline-flex min-h-11 cursor-pointer items-center rounded px-1.5 text-[13px] font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-8"
                       >
                         Book refill
@@ -478,7 +548,16 @@ export function PatientRecordsView() {
                       </span>
                       <button
                         type="button"
-                        onClick={() => setActiveSection("patient-messages")}
+                        onClick={() => {
+                          const medNames = rx.items
+                            .map((i) => i.medication_name)
+                            .join(", ")
+                          setPendingMessageIntent({
+                            doctorId: rx.doctor_id,
+                            draft: `Hello ${rx.doctor_name}, I have a follow-up question regarding my prescription ${rx.rx_code} (${medNames}).`,
+                          })
+                          setActiveSection("patient-messages")
+                        }}
                         className="inline-flex min-h-11 cursor-pointer items-center rounded px-1.5 text-[13px] font-medium text-muted-foreground hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-8"
                       >
                         Ask doctor

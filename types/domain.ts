@@ -328,6 +328,13 @@ export interface BookedSlotSummary {
   scheduled_time: string
 }
 
+export interface HeldPrescriptionRecord {
+  reason: string
+  heldAt: string
+  heldBy: string
+  heldByUserId?: string
+}
+
 export interface HealthPulseDatabaseState {
   version: number
   branches: Branch[]
@@ -341,6 +348,7 @@ export interface HealthPulseDatabaseState {
   medicalRecords: MedicalRecord[]
   messages: Message[]
   prescriptions: Prescription[]
+  heldPrescriptions?: Record<string, HeldPrescriptionRecord>
   auditLogs: AuditLog[]
   icd10Catalog?: Icd10Entry[]
   medicationFormulary?: MedicationFormularyItem[]

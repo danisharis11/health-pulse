@@ -49,7 +49,40 @@ export function checkAllergyConflict(
 }
 
 /**
- * Class-matched safe medication substitution for allergy hard-stop conflicts.
+ * Dynamically locate a class-matched conflict-free substitute from the live clinic formulary.
+ * Never hardcodes drug names — inspects genericClass + checks against all patient allergies.
+ */
+export function findSafeAllergyAlternative<
+  T extends { name: string; genericClass: string },
+>(
+  allergen: string,
+  genericClass: string,
+  formulary: readonly T[],
+  allergies: Array<{ allergen: string; severity: string; reaction: string }>
+): T | null {
+  const combined = `${allergen} ${genericClass}`.toLowerCase()
+  const isAntibiotic = /(penicillin|amoxicillin|beta-lactam|antibiotic|sulfa)/.test(
+    combined
+  )
+  const isAnalgesic = /(aspirin|nsaid|ibuprofen|diclofenac|analgesic|pain)/.test(
+    combined
+  )
+
+  const candidates = formulary.filter((med) => {
+    if (checkAllergyConflict(med.name, med.genericClass, allergies)) {
+      return false
+    }
+    const cls = med.genericClass.toLowerCase()
+    if (isAntibiotic) return cls.includes("antibiotic")
+    if (isAnalgesic) return /(analgesic|antipyretic|pain)/.test(cls)
+    return false
+  })
+
+  return candidates[0] ?? null
+}
+
+/**
+ * Class-matched safe medication substitution helper (fallback when formulary list is unavailable).
  * Never suggests an antibiotic for non-antibiotic allergies (e.g. Aspirin/NSAID).
  */
 export function getSafeAllergyAlternative(
@@ -70,6 +103,19 @@ export function getSafeAllergyAlternative(
     }
   }
   return null
+}
+
+/**
+ * Shorten official clinic branch names cleanly without hardcoding specific sites.
+ */
+export function formatBranchShort(name?: string): string {
+  if (!name) return ""
+  return name
+    .replace(/\s+Main Polyclinic\s*\(HQ\)/i, " (HQ)")
+    .replace(/\s+Town Centre Clinic/i, " Town Centre")
+    .replace(/\s+Community Clinic/i, "")
+    .replace(/\s+Clinic$/i, "")
+    .trim()
 }
 
 const PATRONYMIC_TOKENS = new Set(["bin", "binti", "bt", "b.", "a/l", "a/p"])
@@ -183,12 +229,12 @@ export function formatFrequencyPlain(frequency: string): string {
 }
 
 /**
- * Natural Bahasa Melayu dosage frequency translation (zero English leakage).
+ * Natural Bahasa Melayu dosage frequency translation (zero English leakage, zero assumed meal/time).
  */
 export function formatFrequencyBm(frequency: string): string {
   const upper = frequency.trim().toUpperCase()
-  if (upper.startsWith("TDS PRN")) return "3 kali sehari jika perlu"
-  if (upper.startsWith("OD")) return "1 kali sehari (waktu pagi)"
+  if (upper.startsWith("TDS PRN")) return "sehingga 3 kali sehari jika perlu"
+  if (upper.startsWith("OD")) return "1 kali sehari"
   if (upper.startsWith("BD")) return "2 kali sehari"
   if (upper.startsWith("TDS")) return "3 kali sehari"
   if (upper.startsWith("QID")) return "4 kali sehari"
@@ -197,38 +243,166 @@ export function formatFrequencyBm(frequency: string): string {
   return "mengikut arahan label dos klinik"
 }
 
+function translateClauseToBm(sentence: string, durationDays?: number): string {
+  const raw = sentence.trim().replace(/\.$/, "")
+  if (!raw) return ""
+  const lower = raw.toLowerCase()
+
+  // Pattern 1: Day 1 loading dose + Days 2 to N maintenance
+  const loadingMatch =
+    /take\s+(\d+)\s+(tablets?|capsules?)\s+on\s+day\s+1,?\s+then\s+(\d+)\s+(tablets?|capsules?)\s+daily\s+(?:on\s+)?days?\s+(\d+)\s*(?:to|-)\s*(\d+)/i.exec(
+      raw
+    )
+  if (loadingMatch) {
+    const unit1 = loadingMatch[2].toLowerCase().startsWith("cap")
+      ? "kapsul"
+      : "biji"
+    const unit2 = loadingMatch[4].toLowerCase().startsWith("cap")
+      ? "kapsul"
+      : "biji"
+    return `Ambil ${loadingMatch[1]} ${unit1} pada Hari 1, kemudian ${loadingMatch[3]} ${unit2} sehari pada Hari ${loadingMatch[5]} hingga ${loadingMatch[6]}.`
+  }
+
+  // Pattern 2: Complete the full N-day course
+  const courseMatch =
+    /complete\s+(?:the\s+)?full\s+(?:(\d+)[- ]day\s+)?course/i.exec(raw)
+  if (courseMatch) {
+    const days = courseMatch[1] ? Number(courseMatch[1]) : durationDays
+    return days
+      ? `Habiskan kesemua dos selama ${days} hari.`
+      : "Habiskan kesemua dos mengikut tempoh ditetapkan."
+  }
+
+  // Pattern 3: Do not skip / stop early
+  if (/(do not skip|don't skip|do not stop early)/i.test(lower)) {
+    return "Jangan langkau dos atau berhenti awal walaupun sudah rasa sihat."
+  }
+
+  // Pattern 4: Drowsiness precaution
+  if (/may cause.*drowsiness/i.test(lower)) {
+    return "Boleh menyebabkan rasa mengantuk ringan."
+  }
+
+  // Pattern 5: General "Take <dose> <timing> <condition>" translator
+  const takeMatch =
+    /^take\s+(\d+(?:\s*(?:to|-)\s*\d+)?)\s+(tablets?|capsules?|puffs?|ml|drops?)\s*(.*)$/i.exec(
+      raw
+    )
+  if (takeMatch) {
+    const qty = takeMatch[1].replace(/\s*(?:to|-)\s*/i, " hingga ")
+    const unitRaw = takeMatch[2].toLowerCase()
+    const unit = unitRaw.startsWith("cap")
+      ? "kapsul"
+      : unitRaw.startsWith("puff")
+        ? "sedutan"
+        : unitRaw.startsWith("drop")
+          ? "titis"
+          : unitRaw === "ml"
+            ? "ml"
+            : "biji"
+
+    let rest = takeMatch[3].trim()
+    const translatedParts: string[] = []
+
+    const everyHours = /every\s+(\d+)\s+hours?/i.exec(rest)
+    if (everyHours) {
+      translatedParts.push(`setiap ${everyHours[1]} jam`)
+      rest = rest.replace(everyHours[0], "").trim()
+    }
+
+    const minsBeforeBreakfast = /(\d+)\s+minutes?\s+before\s+breakfast/i.exec(
+      rest
+    )
+    if (minsBeforeBreakfast) {
+      translatedParts.push(
+        `${minsBeforeBreakfast[1]} minit sebelum sarapan pagi`
+      )
+      rest = rest.replace(minsBeforeBreakfast[0], "").trim()
+    } else if (/before\s+breakfast/i.test(rest)) {
+      translatedParts.push("sebelum sarapan pagi")
+      rest = rest.replace(/before\s+breakfast/i, "").trim()
+    }
+
+    if (/after\s+breakfast\s+and\s+dinner/i.test(rest)) {
+      translatedParts.push("selepas sarapan dan makan malam")
+      rest = rest.replace(/after\s+breakfast\s+and\s+dinner/i, "").trim()
+    } else if (/after\s+meals?|with\s+food/i.test(rest)) {
+      translatedParts.push("selepas makan")
+      rest = rest.replace(/after\s+meals?|with\s+food/i, "").trim()
+    } else if (/before\s+meals?/i.test(rest)) {
+      translatedParts.push("sebelum makan")
+      rest = rest.replace(/before\s+meals?/i, "").trim()
+    }
+
+    if (/with\s+or\s+without\s+food/i.test(rest)) {
+      translatedParts.push("sebelum atau selepas makan")
+      rest = rest.replace(/with\s+or\s+without\s+food/i, "").trim()
+    }
+
+    if (/every\s+morning/i.test(rest)) {
+      translatedParts.push("setiap pagi")
+      rest = rest.replace(/every\s+morning/i, "").trim()
+    } else if (/at\s+bedtime|every\s+night/i.test(rest)) {
+      translatedParts.push("sebelum tidur")
+      rest = rest.replace(/at\s+bedtime|every\s+night/i, "").trim()
+    }
+
+    // Condition clauses — preserve exact clinical thresholds (never invent numbers!)
+    const feverTemp =
+      /if\s+fever\s+exceeds\s+(\d+(?:\.\d+)?)\s*°?\s*c(?:\s+or\s+(pain|ache))?/i.exec(
+        rest
+      )
+    if (feverTemp) {
+      const extra = feverTemp[2] ? " atau sakit" : ""
+      translatedParts.push(`jika demam melebihi ${feverTemp[1]}°C${extra}`)
+    } else if (/if\s+fever\s+or\s+(?:pain|ache)\s+persists/i.test(rest)) {
+      translatedParts.push("jika demam atau sakit berlarutan")
+    } else if (/if\s+fever\s+or\s+(?:pain|ache)/i.test(rest)) {
+      translatedParts.push("jika demam atau sakit")
+    } else if (/for\s+nasal\s+congestion/i.test(rest)) {
+      translatedParts.push("untuk melegakan hidung tersumbat")
+    } else if (/for\s+(?:allergy|itch(?:ing)?|rash)/i.test(rest)) {
+      translatedParts.push("untuk melegakan alahan atau gatal")
+    } else if (/for\s+pain/i.test(rest)) {
+      translatedParts.push("jika sakit")
+    } else if (/if\s+needed|when\s+needed/i.test(rest)) {
+      translatedParts.push("jika perlu")
+    }
+
+    const tail = translatedParts.length > 0 ? ` ${translatedParts.join(" ")}` : ""
+    return `Ambil ${qty} ${unit}${tail}.`
+  }
+
+  return "Ikut arahan dos pada label ubat klinik dengan tepat."
+}
+
 /**
- * Natural Bahasa Melayu medication instruction helper for instant pharmacy slips.
+ * Dynamic Bahasa Melayu medication instruction translator for pharmacy slips.
+ * Derives faithfully from the actual prescribed English instructions and duration —
+ * never hardcodes drug names or fabricates temperatures/days not ordered by the doctor.
  */
 export function translateMedicationInstructionBm(
-  medicationName: string,
-  englishInstructions: string
+  _medicationName: string,
+  englishInstructions: string,
+  durationDays?: number
 ): string {
-  const lower = medicationName.toLowerCase()
-  if (lower.includes("amlodipine")) {
-    return "Ambil 1 biji setiap pagi sebelum atau selepas makan."
+  const cleaned = englishInstructions.trim()
+  if (!cleaned) {
+    return "Ikut arahan ahli farmasi pada label ubat."
   }
-  if (lower.includes("metformin")) {
-    return "Ambil 1 biji selepas sarapan dan makan malam."
-  }
-  if (lower.includes("paracetamol")) {
-    return "Ambil 1 hingga 2 biji setiap 6 jam jika demam melebihi 37.8°C atau sakit."
-  }
-  if (lower.includes("amoxicillin")) {
-    return "Habiskan kesemua dos selama 7 hari. Jangan berhenti awal walaupun sudah rasa sihat."
-  }
-  if (lower.includes("azithromycin")) {
-    return "Ambil 2 biji pada Hari 1, kemudian 1 biji sehari pada Hari 2 hingga 5."
-  }
-  if (lower.includes("omeprazole")) {
-    return "Ambil 1 kapsul 30 minit sebelum sarapan pagi."
-  }
-  if (lower.includes("cetirizine")) {
-    return "Ambil 1 biji sebelum tidur bagi melegakan selsema atau gatal. Boleh menyebabkan rasa mengantuk ringan."
-  }
-  return englishInstructions
-    ? "Ikut arahan dos pada label klinik dengan tepat."
-    : "Ikut arahan ahli farmasi pada label ubat."
+
+  const sentences = cleaned
+    .split(/(?<=[.!?])\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+
+  const translated = sentences
+    .map((s) => translateClauseToBm(s, durationDays))
+    .filter(Boolean)
+
+  // Deduplicate identical fallback phrases
+  const unique = translated.filter((line, idx) => translated.indexOf(line) === idx)
+  return unique.join(" ") || "Ikut arahan dos pada label ubat klinik dengan tepat."
 }
 
 /**

@@ -314,7 +314,10 @@ insert into public.symptom_catalog (
   ('sym-06', 'chronic', 'Chronic & follow-up', 'Blood sugar follow-up', false, 6),
   ('sym-07', 'chronic', 'Chronic & follow-up', 'Prescription refill', false, 7),
   ('sym-08', 'chronic', 'Chronic & follow-up', 'Gastric discomfort', false, 8),
-  ('sym-09', 'urgent', 'Urgent warning signs (999)', 'Chest pain / tightness', true, 9)
+  ('sym-09', 'urgent', 'Urgent warning signs (999)', 'Chest pain / tightness', true, 9),
+  ('sym-10', 'urgent', 'Urgent warning signs (999)', 'Severe breathing difficulty', true, 10),
+  ('sym-11', 'urgent', 'Urgent warning signs (999)', 'Sudden weakness / slurred speech', true, 11),
+  ('sym-12', 'urgent', 'Urgent warning signs (999)', 'Severe allergic swelling', true, 12)
 on conflict (symptom_id) do update set
   group_key = excluded.group_key,
   group_title = excluded.group_title,

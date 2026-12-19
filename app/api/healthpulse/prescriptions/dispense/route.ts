@@ -2,7 +2,11 @@ import { NextResponse } from "next/server"
 import { z } from "zod"
 
 import { parseJsonBody } from "@/lib/api/http"
-import { insertAuditLog } from "@/lib/supabase/queries"
+import {
+  fetchPrescriptionHolds,
+  insertAuditLog,
+  savePrescriptionHolds,
+} from "@/lib/supabase/queries"
 import { getSupabaseAdmin } from "@/lib/supabase/server"
 import { getServerSession } from "@/lib/supabase/session"
 
@@ -47,6 +51,20 @@ export async function POST(req: Request) {
 
     const now = new Date().toISOString()
 
+    // Server-side clinical hold guard: block dispensing while pharmacist hold is active
+    const activeHolds = await fetchPrescriptionHolds(sb)
+    const existingHold = activeHolds[parsed.data.prescriptionId]
+    if (existingHold) {
+      return NextResponse.json(
+        {
+          ok: false,
+          code: "PRESCRIPTION_ON_HOLD",
+          error: `Prescription is currently on clinical hold (${existingHold.reason}). Clear the hold after doctor clarification before dispensing.`,
+        },
+        { status: 409 }
+      )
+    }
+
     // Atomic conditional transition: prevents concurrent double-dispensing and duplicate audit events
     const { data: dispensedRx, error: updateErr } = await sb
       .from("prescriptions")
@@ -84,6 +102,13 @@ export async function POST(req: Request) {
         { ok: false, error: "Prescription has already been dispensed." },
         { status: 409 }
       )
+    }
+
+    // Ensure any stale hold record is removed after dispensing
+    if (activeHolds[parsed.data.prescriptionId]) {
+      const cleaned = { ...activeHolds }
+      delete cleaned[parsed.data.prescriptionId]
+      await savePrescriptionHolds(sb, cleaned).catch(() => {})
     }
 
     const audit = await insertAuditLog(sb, {

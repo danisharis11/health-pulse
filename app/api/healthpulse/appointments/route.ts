@@ -29,6 +29,24 @@ const CancelApptSchema = z.object({
   appointmentId: z.string().trim().min(1).max(64),
 })
 
+const RescheduleApptSchema = z.object({
+  oldAppointmentId: z.string().trim().min(1).max(64),
+  appointment: z.object({
+    doctor_id: z.string().trim().min(1).max(64),
+    triage_id: z.string().trim().max(64).nullable().default(null),
+    mode: z.enum(["TELEMEDICINE", "IN_CLINIC"]),
+    scheduled_date: z
+      .string()
+      .trim()
+      .refine(
+        (v) => isDateNotInPastMY(v),
+        "Choose a valid appointment date starting today (Asia/Kuala_Lumpur)."
+      ),
+    scheduled_time: z.string().trim().min(1).max(32),
+    reason: z.string().trim().min(2).max(400),
+  }),
+})
+
 export async function POST(req: Request) {
   const sb = getSupabaseAdmin()
   if (!sb) {
@@ -324,6 +342,235 @@ export async function PATCH(req: Request) {
     console.error("[appointments/PATCH]", err)
     return NextResponse.json(
       { ok: false, error: "Cancellation failed." },
+      { status: 500 }
+    )
+  }
+}
+
+export async function PUT(req: Request) {
+  const sb = getSupabaseAdmin()
+  if (!sb) {
+    return NextResponse.json(
+      { ok: false, error: "Database connection not configured." },
+      { status: 503 }
+    )
+  }
+
+  const session = await getServerSession(sb)
+  if (!session) {
+    return NextResponse.json(
+      { ok: false, error: "Please sign in to reschedule an appointment." },
+      { status: 401 }
+    )
+  }
+  if (session.role !== "PATIENT" || !session.patientId) {
+    return NextResponse.json(
+      { ok: false, error: "Only patients can reschedule their appointments." },
+      { status: 403 }
+    )
+  }
+
+  const bodyRes = await parseJsonBody(req)
+  if (!bodyRes.ok) return bodyRes.response
+
+  try {
+    const parsed = RescheduleApptSchema.safeParse(bodyRes.data)
+    if (!parsed.success) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error:
+            parsed.error.issues[0]?.message || "Invalid reschedule details.",
+        },
+        { status: 400 }
+      )
+    }
+
+    const { oldAppointmentId, appointment: input } = parsed.data
+
+    // 1. Server-side 999 emergency booking guard
+    const { data: activeEmergency } = await sb
+      .from("triage_assessments")
+      .select("triage_id")
+      .eq("patient_id", session.patientId)
+      .eq("red_flag_triggered", true)
+      .is("emergency_dismissed_at", null)
+      .limit(1)
+      .maybeSingle()
+
+    if (activeEmergency) {
+      return NextResponse.json(
+        {
+          ok: false,
+          code: "EMERGENCY_RED_FLAG_ACTIVE",
+          error:
+            "Online booking is paused due to an active 999 emergency alert. Call 999 immediately or dismiss the alert after seeking care.",
+        },
+        { status: 409 }
+      )
+    }
+
+    // 2. Verify original appointment belongs to patient and can be swapped
+    const { data: oldAppt, error: oldErr } = await sb
+      .from("appointments")
+      .select(
+        "appointment_id, patient_id, doctor_id, branch_id, triage_id, scheduled_date, scheduled_time, status"
+      )
+      .eq("appointment_id", oldAppointmentId)
+      .maybeSingle()
+
+    if (oldErr || !oldAppt) {
+      return NextResponse.json(
+        { ok: false, error: "Original appointment not found." },
+        { status: 404 }
+      )
+    }
+    if (oldAppt.patient_id !== session.patientId) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "You are not authorized to reschedule this appointment.",
+        },
+        { status: 403 }
+      )
+    }
+    if (oldAppt.status === "COMPLETED") {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "Completed consultations cannot be rescheduled.",
+        },
+        { status: 409 }
+      )
+    }
+
+    // 3. Validate target doctor & published schedule
+    const { data: doctor, error: drErr } = await sb
+      .from("doctors")
+      .select(
+        "doctor_id, full_name, branch_id, consult_fee_rm, teleconsult_enabled, available_slots"
+      )
+      .eq("doctor_id", input.doctor_id)
+      .maybeSingle()
+
+    if (drErr || !doctor) {
+      return NextResponse.json(
+        { ok: false, error: "Selected clinician was not found." },
+        { status: 404 }
+      )
+    }
+
+    const doctorSlots = Array.isArray(doctor.available_slots)
+      ? (doctor.available_slots as string[])
+      : []
+    if (!doctorSlots.includes(input.scheduled_time)) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error:
+            "Selected time slot is not on this clinician's published schedule.",
+        },
+        { status: 400 }
+      )
+    }
+
+    if (input.mode === "TELEMEDICINE" && !doctor.teleconsult_enabled) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error:
+            "Telemedicine video slots are currently paused for this doctor. Please select an in-clinic visit.",
+        },
+        { status: 400 }
+      )
+    }
+
+    // 4. Insert the new slot FIRST (preserves old appointment untouched if 23505 conflict happens)
+    const now = new Date().toISOString()
+    const newAppointmentRow = {
+      appointment_id: generateClinicalId("apt"),
+      patient_id: session.patientId,
+      doctor_id: String(doctor.doctor_id),
+      branch_id: String(doctor.branch_id),
+      triage_id: input.triage_id ?? (oldAppt.triage_id ? String(oldAppt.triage_id) : null),
+      mode: input.mode,
+      scheduled_date: input.scheduled_date,
+      scheduled_time: input.scheduled_time,
+      fee_rm: Number(doctor.consult_fee_rm),
+      status: "BOOKED" as const,
+      reason: input.reason,
+      cancelled_at: null,
+      created_at: now,
+    }
+
+    const { error: insertErr } = await sb
+      .from("appointments")
+      .insert(newAppointmentRow)
+
+    if (insertErr) {
+      if (insertErr.code === "23505") {
+        return NextResponse.json(
+          {
+            ok: false,
+            conflict: true,
+            error:
+              "Selected appointment slot is no longer available. Your original visit was kept.",
+          },
+          { status: 409 }
+        )
+      }
+      return NextResponse.json(
+        { ok: false, error: insertErr.message },
+        { status: 500 }
+      )
+    }
+
+    // 5. Cancel the old slot atomically; rollback new row if old cancel fails
+    if (oldAppt.status !== "CANCELLED") {
+      const { error: cancelErr } = await sb
+        .from("appointments")
+        .update({ status: "CANCELLED", cancelled_at: now })
+        .eq("appointment_id", oldAppt.appointment_id)
+        .in("status", ["BOOKED", "IN_PROGRESS"])
+
+      if (cancelErr) {
+        await sb
+          .from("appointments")
+          .delete()
+          .eq("appointment_id", newAppointmentRow.appointment_id)
+        return NextResponse.json(
+          {
+            ok: false,
+            error: "Could not swap original booking. Please try again.",
+          },
+          { status: 500 }
+        )
+      }
+    }
+
+    const audit = await insertAuditLog(sb, {
+      actor_user_id: session.userId,
+      actor_name: session.fullName,
+      actor_role: "PATIENT",
+      branch_id: String(doctor.branch_id),
+      action: "BOOK_APPT",
+      target_entity: "APPOINTMENTS",
+      target_id: newAppointmentRow.appointment_id,
+      details: `Rescheduled from ${oldAppt.scheduled_date} ${oldAppt.scheduled_time} to ${newAppointmentRow.scheduled_date} ${newAppointmentRow.scheduled_time} (${newAppointmentRow.mode}, RM ${newAppointmentRow.fee_rm.toFixed(2)}, RM 0.00 reschedule fee) with ${doctor.full_name}.`,
+      created_at: now,
+    })
+
+    return NextResponse.json({
+      ok: true,
+      appointment: newAppointmentRow,
+      cancelledAppointmentId: oldAppt.appointment_id,
+      cancelledAt: now,
+      audit,
+    })
+  } catch (err) {
+    console.error("[appointments/PUT]", err)
+    return NextResponse.json(
+      { ok: false, error: "Reschedule request failed." },
       { status: 500 }
     )
   }

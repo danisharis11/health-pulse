@@ -30,24 +30,38 @@ export function SecureMessagingView({
 }) {
   const {
     state,
+    clinicSettings,
     activePatientId,
     setActivePatientId,
     activeDoctorId,
+    pendingMessageIntent,
+    setPendingMessageIntent,
     sendSecureMessage,
     markThreadRead,
   } = useHealthPulse()
   const [draftsByThread, setDraftsByThread] = React.useState<
     Record<string, string>
   >(() => {
-    if (typeof window === "undefined") return {}
-    try {
-      const raw = window.sessionStorage.getItem(MSG_DRAFT_STORAGE_KEY)
-      return raw ? (JSON.parse(raw) as Record<string, string>) : {}
-    } catch {
-      return {}
+    let base: Record<string, string> = {}
+    if (typeof window !== "undefined") {
+      try {
+        const raw = window.sessionStorage.getItem(MSG_DRAFT_STORAGE_KEY)
+        if (raw) base = JSON.parse(raw) as Record<string, string>
+      } catch {
+        // Ignore sessionStorage errors
+      }
     }
+    if (perspective === "PATIENT" && pendingMessageIntent?.draft) {
+      const targetKey = `PATIENT:${activePatientId}:${pendingMessageIntent.doctorId}`
+      base = { ...base, [targetKey]: pendingMessageIntent.draft }
+    }
+    return base
   })
-  const [selectedDoctorId, setSelectedDoctorId] = React.useState(activeDoctorId)
+  const [selectedDoctorId, setSelectedDoctorId] = React.useState(() =>
+    perspective === "PATIENT" && pendingMessageIntent
+      ? pendingMessageIntent.doctorId
+      : activeDoctorId
+  )
   const [sendingBody, setSendingBody] = React.useState<string | null>(null)
   const streamEndRef = React.useRef<HTMLDivElement | null>(null)
 
@@ -76,6 +90,13 @@ export function SecureMessagingView({
       ? doctor?.full_name || "Doctor"
       : patient?.full_name || "Patient"
   const otherInitials = getPersonInitials(otherName)
+
+  // Clear one-shot handoff intent after initial mount consumption
+  React.useEffect(() => {
+    if (perspective === "PATIENT" && pendingMessageIntent) {
+      setPendingMessageIntent(null)
+    }
+  }, [perspective, pendingMessageIntent, setPendingMessageIntent])
 
   // F3: Clear unread badge as soon as the thread is opened or updated
   React.useEffect(() => {
@@ -163,8 +184,8 @@ export function SecureMessagingView({
             text: "Please continue your current daily dose and log morning blood pressure.",
           },
           {
-            label: "e-Rx ready at pharmacy",
-            text: "Your e-prescription has been sent to Harmoni Care Pharmacy for pickup.",
+            label: "Prescription ready",
+            text: "Your prescription has been sent to Harmoni Care Pharmacy for pickup.",
           },
           {
             label: "Seek clinic if dizzy",
@@ -179,7 +200,7 @@ export function SecureMessagingView({
           <h1 className="text-[19px] leading-tight font-semibold tracking-tight text-foreground">
             Messages
           </h1>
-          <p className="text-[13px] text-muted-foreground">
+          <p className="hidden text-[13px] text-muted-foreground sm:block">
             Care thread with {otherName}.
           </p>
         </div>
@@ -265,7 +286,7 @@ export function SecureMessagingView({
 
           <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
             <LockKeyIcon className="size-3.5 text-clinical-emerald" />
-            End-to-end encrypted
+            TLS &amp; PDPA encrypted
           </span>
         </div>
       </div>
@@ -329,29 +350,34 @@ export function SecureMessagingView({
           )}
         </div>
 
-        {/* Message Stream (min-h-0 Prevents Composer Clipping on 720p Laptops — B2) */}
+        {/* Message Stream (Compact Mobile Height Ensures Composer + 999 Notice Stay Above Bottom Nav) */}
         <div
           role="log"
           aria-live="polite"
           aria-label="Encrypted clinical message thread"
-          className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-background px-3.5 py-3.5 sm:px-5"
+          className="max-h-[28dvh] min-h-[140px] flex-1 space-y-3 overflow-y-auto bg-background px-3.5 py-3 sm:px-5 lg:max-h-none lg:min-h-0"
         >
           {thread.length === 0 && !sendingBody ? (
-            <div className="flex h-full min-h-[160px] items-center justify-center text-center text-sm text-muted-foreground">
+            <div className="flex h-full min-h-[140px] items-center justify-center text-center text-sm text-muted-foreground">
               No messages with {otherName} yet. Start the conversation below.
             </div>
           ) : (
             <>
-              {thread.map((msg) => {
+              {thread.map((msg, idx) => {
                 const isOwn = msg.sender_role === perspective
+                const isLatestOwn =
+                  isOwn &&
+                  !thread
+                    .slice(idx + 1)
+                    .some((later) => later.sender_role === perspective)
                 return (
                   <div
                     key={msg.message_id}
                     className={`flex flex-col ${isOwn ? "items-end" : "items-start"}`}
                   >
-                    <span className="mb-1 px-1 text-xs text-muted-foreground">
+                    <span className="mb-1 px-1 text-xs text-muted-foreground tabular-nums">
                       {isOwn ? "You" : msg.sender_name} ·{" "}
-                      <span className="clinical-code">
+                      <span className="whitespace-nowrap">
                         {formatShortTimestamp(msg.sent_at)}
                       </span>
                     </span>
@@ -364,6 +390,11 @@ export function SecureMessagingView({
                     >
                       {msg.body}
                     </div>
+                    {isLatestOwn && (
+                      <span className="mt-0.5 px-1 text-xs text-muted-foreground">
+                        {msg.is_read ? "Read" : "Sent"}
+                      </span>
+                    )}
                   </div>
                 )
               })}
@@ -395,33 +426,39 @@ export function SecureMessagingView({
                 not wait for a message reply.
               </span>
               <a
-                href="tel:999"
-                className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-md bg-destructive px-2.5 text-xs font-semibold text-white hover:bg-destructive/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                href={`tel:${clinicSettings.emergency_contact.emergencyNumber}`}
+                className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-md bg-destructive px-2.5 text-xs font-semibold text-white hover:bg-destructive/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-9"
               >
                 <PhoneCallIcon className="size-3.5" weight="fill" />
-                Call 999 now
+                Call {clinicSettings.emergency_contact.emergencyNumber} now
               </a>
             </div>
           )}
 
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-            <span className="shrink-0 text-[13px] font-medium text-muted-foreground">
-              Quick replies:
-            </span>
-            {quickReplies.map((preset) => (
-              <button
-                key={preset.label}
-                type="button"
-                onClick={() =>
-                  updateDraft((prev) =>
-                    prev.trim() ? `${prev.trim()} ${preset.text}` : preset.text
-                  )
-                }
-                className="min-h-10 shrink-0 cursor-pointer rounded-full border border-border bg-surface-subtle px-3 py-1 text-left text-[13px] font-medium whitespace-nowrap text-foreground transition-colors hover:border-primary hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:min-h-8"
-              >
-                {preset.label}
-              </button>
-            ))}
+          <div className="relative">
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 pr-6 sm:pr-0">
+              <span className="shrink-0 text-[13px] font-medium text-muted-foreground">
+                Quick replies:
+              </span>
+              {quickReplies.map((preset) => (
+                <button
+                  key={preset.label}
+                  type="button"
+                  onClick={() =>
+                    updateDraft((prev) =>
+                      prev.trim() ? `${prev.trim()} ${preset.text}` : preset.text
+                    )
+                  }
+                  className="min-h-11 shrink-0 cursor-pointer rounded-full border border-border bg-surface-subtle px-3 py-1 text-left text-[13px] font-medium whitespace-nowrap text-foreground transition-colors hover:border-primary hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:min-h-8"
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 right-0 w-7 bg-gradient-to-l from-card to-transparent sm:hidden"
+            />
           </div>
 
           <form
@@ -440,8 +477,8 @@ export function SecureMessagingView({
               onChange={(e) => updateDraft(e.target.value)}
               placeholder={
                 perspective === "PATIENT"
-                  ? "Type a follow-up question for your doctor..."
-                  : "Send post-consultation care guidance to patient..."
+                  ? `Message ${formatShortName(otherName)}...`
+                  : "Send post-consultation care guidance..."
               }
               className="h-11 flex-1 sm:h-10"
             />
@@ -457,18 +494,20 @@ export function SecureMessagingView({
           </form>
 
           {perspective === "PATIENT" ? (
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-[13px] text-muted-foreground">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-xs text-muted-foreground sm:text-[13px]">
               <span>
-                For routine follow-up questions only. For chest pain, breathing
-                difficulty, or urgent emergencies, call emergency services
-                immediately.
+                Routine follow-up only. For chest pain, breathing difficulty, or
+                emergencies, call{" "}
+                {clinicSettings.emergency_contact.emergencyNumber} immediately.
               </span>
               <a
-                href="tel:999"
-                className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-clinical-danger-border bg-clinical-danger-soft px-3 text-xs font-semibold text-clinical-danger transition-colors hover:bg-clinical-danger-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:min-h-8"
+                href={`tel:${clinicSettings.emergency_contact.emergencyNumber}`}
+                className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-clinical-danger-border bg-clinical-danger-soft px-3 text-xs font-semibold text-clinical-danger transition-colors hover:bg-clinical-danger-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:hidden"
               >
                 <PhoneCallIcon className="size-3.5 shrink-0" weight="fill" />
-                <span>Call 999</span>
+                <span>
+                  Call {clinicSettings.emergency_contact.emergencyNumber}
+                </span>
               </a>
             </div>
           ) : (
