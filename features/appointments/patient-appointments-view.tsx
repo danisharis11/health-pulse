@@ -5,7 +5,6 @@ import {
   BuildingsIcon,
   CalendarBlankIcon,
   CaretDownIcon,
-  ClockIcon,
   MicrophoneIcon,
   MicrophoneSlashIcon,
   PhoneCallIcon,
@@ -501,7 +500,9 @@ export function PatientAppointmentsView() {
             />
             <div>
               <p className="text-[13.5px] font-semibold">
-                Online booking paused: Active 999 emergency alert
+                Online booking paused: Active{" "}
+                {clinicSettings.emergency_contact.emergencyNumber} emergency
+                alert
               </p>
               <p className="text-xs text-clinical-danger/90">
                 Emergency symptoms detected (
@@ -926,9 +927,7 @@ export function PatientAppointmentsView() {
               wrapperClassName="w-full sm:w-auto"
               className="h-11 bg-background text-[13px] font-medium sm:h-8.5"
             >
-              <option value="ALL">
-                All {state.branches.length} clinic branches
-              </option>
+              <option value="ALL">All clinics</option>
               {state.branches.map((b) => (
                 <option key={b.branch_id} value={b.branch_id}>
                   {b.name}
@@ -1119,16 +1118,7 @@ export function PatientAppointmentsView() {
                       </div>
                     </div>
 
-                    <div className="space-y-2 border-t border-divider pt-2.5">
-                      <div className="flex items-center justify-between gap-2 text-[13px] text-muted-foreground">
-                        <span className="flex items-center gap-1 tabular-nums">
-                          <ClockIcon className="size-3.5 shrink-0 text-primary" />
-                          Next:{" "}
-                          <strong className="font-semibold text-foreground tabular-nums">
-                            {openSlots[0] || "None left"}
-                          </strong>
-                        </span>
-                      </div>
+                    <div className="border-t border-divider pt-2.5">
                       {openSlots.length === 0 && nextAvailableDate ? (
                         <button
                           type="button"

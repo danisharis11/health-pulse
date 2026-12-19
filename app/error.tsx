@@ -4,6 +4,7 @@ import * as React from "react"
 import { PhoneCallIcon, WarningCircleIcon } from "@phosphor-icons/react"
 
 import { Button } from "@/components/ui/button"
+import { FALLBACK_CLINIC_SETTINGS } from "@/lib/clinic-defaults"
 
 export default function GlobalError({
   error,
@@ -12,6 +13,8 @@ export default function GlobalError({
   error: Error & { digest?: string }
   reset: () => void
 }) {
+  const { network_profile, emergency_contact } = FALLBACK_CLINIC_SETTINGS
+
   React.useEffect(() => {
     console.error("[HealthPulse] Unhandled workspace error:", error)
   }, [error])
@@ -25,7 +28,7 @@ export default function GlobalError({
         <div className="space-y-2">
           <div className="inline-flex items-center gap-2 text-xs font-semibold text-clinical-danger">
             <WarningCircleIcon className="size-4 shrink-0" weight="fill" />
-            <span>Harmoni Care · HealthPulse</span>
+            <span>{network_profile.shortName} · HealthPulse</span>
           </div>
           <h1 className="font-heading text-lg font-semibold tracking-tight text-foreground">
             Something went wrong loading this page
@@ -46,22 +49,23 @@ export default function GlobalError({
             Try again
           </Button>
           <a
-            href="tel:999"
+            href={`tel:${emergency_contact.emergencyNumber}`}
             className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-clinical-danger-border bg-clinical-danger-soft px-3.5 text-sm font-semibold text-clinical-danger transition-colors hover:bg-clinical-danger-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-9"
           >
             <PhoneCallIcon className="size-4 shrink-0" weight="fill" />
-            <span>Emergency 999</span>
+            <span>Emergency {emergency_contact.emergencyNumber}</span>
           </a>
         </div>
 
         <p className="border-t border-divider pt-3 text-xs leading-relaxed text-muted-foreground">
           Medical emergency? Call{" "}
           <span className="font-semibold text-clinical-danger tabular-nums">
-            999
+            {emergency_contact.emergencyNumber}
           </span>{" "}
-          or go to Hospital Sultanah Nora Ismail (HSNI ·{" "}
+          or go to {emergency_contact.hospitalName} (
+          {emergency_contact.hospitalShort} ·{" "}
           <span className="font-medium text-foreground tabular-nums">
-            07-436 3000
+            {emergency_contact.phone}
           </span>
           ).
         </p>

@@ -981,10 +981,10 @@ export function HealthPulseProvider({
             }
             stateRef.current = previousState
             setState(previousState)
-            toast.error(err.error || "Could not save PDPA consent preferences.")
+            toast.error(err.error || "Could not save privacy preferences.")
             return
           }
-          toast.success("PDPA 2010 consent preferences saved.")
+          toast.success("Privacy preferences saved.")
         })
         .catch(() => {
           stateRef.current = previousState
@@ -1645,7 +1645,7 @@ export function HealthPulseProvider({
           return false
         }
         toggleHoldPrescription(prescriptionId, null)
-        toast.success("Medication dispensed and logged to PDPA audit trail.")
+        toast.success("Prescription dispensed.")
         return true
       } catch {
         stateRef.current = previousState

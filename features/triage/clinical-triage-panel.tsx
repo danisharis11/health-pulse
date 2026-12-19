@@ -895,10 +895,10 @@ export function ClinicalTriagePanel({
               </div>
 
               {/* Quiet Priority Indicator */}
-              <div className="flex items-start gap-2.5 border-y border-divider py-3">
+              <div className="flex items-center gap-2.5 border-y border-divider py-3">
                 <span
                   aria-hidden="true"
-                  className={`mt-1.5 size-2 shrink-0 rounded-full ${
+                  className={`size-2 shrink-0 rounded-full ${
                     latestAssessment.urgency_level === "HIGH"
                       ? "bg-clinical-high"
                       : latestAssessment.urgency_level === "MODERATE"
@@ -906,17 +906,12 @@ export function ClinicalTriagePanel({
                         : "bg-clinical-emerald"
                   }`}
                 />
-                <div className="min-w-0">
-                  <p className="text-[15px] font-semibold text-foreground">
-                    {formatUrgencyLabel(
-                      latestAssessment.urgency_level,
-                      emergencyNumber
-                    )}
-                  </p>
-                  <p className="text-[13px] text-pretty text-muted-foreground">
-                    No emergency warning signs&nbsp;detected
-                  </p>
-                </div>
+                <p className="text-[15px] font-semibold text-foreground">
+                  {formatUrgencyLabel(
+                    latestAssessment.urgency_level,
+                    emergencyNumber
+                  )}
+                </p>
               </div>
 
               {/* Clean Details Ledger */}
@@ -952,46 +947,31 @@ export function ClinicalTriagePanel({
                   {latestAssessment.patient_guidance}
                 </p>
                 <p className="text-[13px] leading-relaxed text-pretty text-muted-foreground">
-                  Guidance only, not a diagnosis. A{" "}
-                  {clinicSettings.network_profile.shortName} doctor will confirm
-                  your&nbsp;care.
+                  Guidance only — not a medical&nbsp;diagnosis.
                 </p>
               </div>
             </div>
 
             {/* Bottom Actions & Progressive Disclosure — Visible Above Fold on 1280x800 */}
             <div className="space-y-2.5 border-t border-divider pt-3">
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                <Button
-                  variant={bookingOwnsPrimaryCta ? "clinical" : "outline"}
-                  className="min-h-11 w-full min-w-0 sm:min-h-9.5 sm:flex-1"
-                  onClick={() => {
-                    setRecommendedSpecialtyFilter(
-                      latestAssessment.recommended_specialty
-                    )
-                    setActiveSection("patient-booking")
-                  }}
-                >
-                  <span className="truncate">
-                    Book{" "}
-                    {latestAssessment.recommended_specialty
-                      .split("&")[0]
-                      .trim()}
-                  </span>
-                  <ArrowRightIcon className="size-4 shrink-0" />
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className="min-h-11 w-full shrink-0 sm:min-h-9.5 sm:w-auto"
-                  onClick={() => {
-                    setRecommendedSpecialtyFilter(null)
-                    setActiveSection("patient-booking")
-                  }}
-                >
-                  All clinics
-                </Button>
-              </div>
+              <Button
+                variant={bookingOwnsPrimaryCta ? "clinical" : "outline"}
+                className="min-h-11 w-full min-w-0 sm:min-h-9.5"
+                onClick={() => {
+                  setRecommendedSpecialtyFilter(
+                    latestAssessment.recommended_specialty
+                  )
+                  setActiveSection("patient-booking")
+                }}
+              >
+                <span className="truncate">
+                  Book{" "}
+                  {latestAssessment.recommended_specialty
+                    .split("&")[0]
+                    .trim()}
+                </span>
+                <ArrowRightIcon className="size-4 shrink-0" />
+              </Button>
 
               <div>
                 <button
@@ -1001,9 +981,7 @@ export function ClinicalTriagePanel({
                   className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded text-left text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:min-h-8"
                 >
                   <span>
-                    {detailsOpen
-                      ? "Hide clinician note"
-                      : "View note for your doctor (personal details hidden)"}
+                    {detailsOpen ? "Hide doctor note" : "Doctor note"}
                   </span>
                   <CaretDownIcon
                     className={`size-3.5 transition-transform motion-reduce:transition-none ${

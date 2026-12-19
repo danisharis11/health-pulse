@@ -429,22 +429,20 @@ export function AuthLandingView() {
           className="lg:col-span-5 lg:col-start-8 lg:row-span-2 lg:row-start-1 lg:self-center"
         >
           <div className="rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6">
-            <div className="mb-3.5 space-y-0.5">
-              <h2 className="text-lg font-semibold tracking-tight text-foreground">
-                {pendingMfa
-                  ? "Two-factor verification"
-                  : tab === "login"
-                    ? "Sign in"
+            {(pendingMfa || tab === "register") && (
+              <div className="mb-3.5 space-y-0.5">
+                <h2 className="text-lg font-semibold tracking-tight text-foreground">
+                  {pendingMfa
+                    ? "Two-factor verification"
                     : "Create patient account"}
-              </h2>
-              {(pendingMfa || tab === "register") && (
+                </h2>
                 <p className="text-[13.5px] text-muted-foreground">
                   {pendingMfa
                     ? "Single-use 6-digit staff verification code"
                     : `Step ${regStep} of 2 · ${regStep === 1 ? "Your details" : "Clinic & privacy"}`}
                 </p>
-              )}
-            </div>
+              </div>
+            )}
 
             <Tabs
               value={tab}
@@ -1263,16 +1261,20 @@ export function AuthLandingView() {
           className="space-y-4 lg:col-span-7 lg:col-start-1 lg:row-start-2"
         >
           <div>
-            <div className="flex items-baseline justify-between gap-2 pb-2">
+            <div className="pb-2">
               <p className="text-[13px] font-semibold tracking-tight text-foreground">
                 {network.regionShort} clinics
               </p>
-              <span className="text-[13px] text-muted-foreground tabular-nums">
-                {publicBranches.length} connected locations
-              </span>
             </div>
             <div className="divide-y divide-divider border-y border-divider">
-              {publicBranches.map((branch) => (
+              {publicBranches.map((branch) => {
+                const shortAddr = branch.address
+                  .split(",")
+                  .map((s) => s.trim())
+                  .filter(Boolean)
+                  .slice(0, 2)
+                  .join(", ")
+                return (
                 <div key={branch.branch_id} className="space-y-0.5 py-3">
                   <div className="flex items-baseline justify-between gap-3">
                     <p className="truncate text-sm font-semibold text-foreground">
@@ -1283,9 +1285,7 @@ export function AuthLandingView() {
                     </span>
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-0.5 text-[13px] text-muted-foreground">
-                    <span className="min-w-0 sm:truncate">
-                      {branch.address}
-                    </span>
+                    <span className="min-w-0 sm:truncate">{shortAddr}</span>
                     <a
                       href={`tel:${branch.phone.replace(/[^0-9+]/g, "")}`}
                       className="inline-flex min-h-11 shrink-0 items-center rounded font-medium text-primary tabular-nums hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-0"
@@ -1294,7 +1294,8 @@ export function AuthLandingView() {
                     </a>
                   </div>
                 </div>
-              ))}
+                )
+              })}
             </div>
           </div>
 

@@ -40,6 +40,7 @@ async function persistTriageRecord(params: {
     ageBand: string
   }
   response: TriageApiResponse
+  emergencyNumber: string
 }): Promise<{
   savedAssessment: TriageAssessment
   savedAudit: AuditLog
@@ -92,7 +93,7 @@ async function persistTriageRecord(params: {
     LOW: "Routine",
     MODERATE: "Moderate",
     HIGH: "High priority",
-    EMERGENCY: "Emergency 999",
+    EMERGENCY: `Emergency ${params.emergencyNumber}`,
   }
   const modeAuditLabel: Record<TriageAssessment["inference_mode"], string> = {
     GROQ_LIVE: "automated screening",
@@ -215,7 +216,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           error:
-            "PDPA 2010 pre-triage consent is turned off for your account. Enable symptom screening consent under Privacy & consent to proceed.",
+            "Symptom check consent is turned off for your account. Enable it under Privacy to proceed.",
           code: "PDPA_CONSENT_REQUIRED",
         },
         { status: 403, headers: { "Cache-Control": "no-store" } }
@@ -267,6 +268,7 @@ export async function POST(request: NextRequest) {
         patientRow,
         input,
         response: baseResponse,
+        emergencyNumber,
       })
 
       return NextResponse.json(
@@ -323,6 +325,7 @@ export async function POST(request: NextRequest) {
         patientRow,
         input,
         response: baseResponse,
+        emergencyNumber,
       })
 
       return NextResponse.json(
@@ -365,6 +368,7 @@ export async function POST(request: NextRequest) {
       patientRow,
       input,
       response: baseResponse,
+      emergencyNumber,
     })
 
     return NextResponse.json(

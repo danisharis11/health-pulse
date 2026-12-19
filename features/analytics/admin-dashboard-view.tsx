@@ -76,19 +76,43 @@ const ROLE_DISPLAY: Record<UserRole, { label: string; dot: string }> = {
   PATIENT: { label: "Patient", dot: "bg-muted-foreground" },
 }
 
-function formatAuditDetailText(raw: string): string {
+function formatAuditDetailText(raw: string, emergencyNumber: string): string {
+  const consentMatch =
+    /(?:PDPA\s*2010\s+|Privacy\s+(?:preferences|consent)\s+)?(?:consent\s+)?updated\s*\(Pre-[Tt]riage:\s*(Opt-In|Declined|On|Off),\s*Reminders:\s*(Opt-In|Declined|On|Off)\)/i.exec(
+      raw
+    )
+  if (consentMatch) {
+    const pre =
+      /opt-in|on/i.test(consentMatch[1]) ? "On" : "Off"
+    const rem =
+      /opt-in|on/i.test(consentMatch[2]) ? "On" : "Off"
+    return `Pre-triage: ${pre} · Reminders: ${rem}`
+  }
+
   return raw
-    .replace(/\bvia GROQ_LIVE\b/g, "via automated screening")
-    .replace(/\bvia LOCAL_FALLBACK\b/g, "via clinical rules backup")
-    .replace(/\bvia RED_FLAG_GUARD\b/g, "via emergency safety guard")
+    .replace(/\s*with explicit PDPA\s*2010\s*consent\s*\([^)]*\)/gi, "")
+    .replace(/\bPDPA\s*2010\s*/gi, "")
+    .replace(/\bPDPA\s+/gi, "")
+    .replace(/\b3-point\s+safety\s+checklist\s+and\s+/gi, "")
+    .replace(/\b3-point\s+/gi, "")
+    .replace(/\s*via GROQ_LIVE\b/gi, "")
+    .replace(/\s*via LOCAL_FALLBACK\b/gi, "")
+    .replace(/\s*via RED_FLAG_GUARD\b/gi, "")
+    .replace(/\s*via automated screening\b/gi, "")
+    .replace(/\b1 PII identifier\b/gi, "1 personal detail")
+    .replace(/\b(\d+) PII identifiers\b/gi, "$1 personal details")
     .replace(/\b1 PII fields\b/g, "1 personal detail")
     .replace(/\b(\d+) PII fields\b/g, "$1 personal details")
-    .replace(/\b1 clinical record\(s\)/g, "1 clinical record")
-    .replace(/\b(\d+) clinical record\(s\)/g, "$1 clinical records")
+    .replace(/\b1 clinical record\(s\)/g, "1 record")
+    .replace(/\b(\d+) clinical record\(s\)/g, "$1 records")
+    .replace(/\bclinical records reviewed\b/gi, "records reviewed")
     .replace(/\bLOW\b/g, "Routine")
     .replace(/\bMODERATE\b/g, "Moderate")
     .replace(/\bHIGH\b/g, "High priority")
-    .replace(/\bEMERGENCY\b/g, "Emergency 999")
+    .replace(/\bEMERGENCY\b/g, `Emergency ${emergencyNumber}`)
+    .replace(/\(\s*\)/g, "")
+    .replace(/\s{2,}/g, " ")
+    .trim()
 }
 
 /**
@@ -110,6 +134,7 @@ export function AdminDashboardView() {
   } = useHealthPulse()
   const targetTeleconsultPct = clinicSettings.kpi_targets.targetTeleconsultPct
   const network = clinicSettings.network_profile
+  const emergencyNumber = clinicSettings.emergency_contact.emergencyNumber
   const [branchFilter, setBranchFilter] = React.useState<string>("ALL")
   const [auditSearch, setAuditSearch] = React.useState("")
   const [auditRoleFilter, setAuditRoleFilter] = React.useState<
@@ -249,8 +274,8 @@ export function AdminDashboardView() {
       color: "var(--clinical-high)",
     },
     {
-      label: "999",
-      fullLabel: "Emergency (999 Guard)",
+      label: emergencyNumber,
+      fullLabel: `Emergency (${emergencyNumber} Guard)`,
       count: filteredTriageAssessments.filter(
         (t) => t.urgency_level === "EMERGENCY"
       ).length,
@@ -294,7 +319,9 @@ export function AdminDashboardView() {
         log.action.toLowerCase().includes(q) ||
         actionLabel.includes(q) ||
         roleLabel.includes(q) ||
-        formatAuditDetailText(log.details).toLowerCase().includes(q) ||
+        formatAuditDetailText(log.details, emergencyNumber)
+          .toLowerCase()
+          .includes(q) ||
         log.details.toLowerCase().includes(q) ||
         getBranchCode(log.branch_id).toLowerCase().includes(q)
       )
@@ -304,13 +331,31 @@ export function AdminDashboardView() {
     auditRoleFilter,
     auditActionFilter,
     auditSearch,
+    emergencyNumber,
     getBranchCode,
   ])
 
   const renderedAudits = React.useMemo(
-    () => (showAllAudits ? visibleAuditRows : visibleAuditRows.slice(0, 12)),
+    () => (showAllAudits ? visibleAuditRows : visibleAuditRows.slice(0, 8)),
     [showAllAudits, visibleAuditRows]
   )
+
+  const recentOverviewAudits = React.useMemo(() => {
+    const unique: typeof filteredAudits = []
+    for (const log of filteredAudits) {
+      const prev = unique[unique.length - 1]
+      if (
+        prev &&
+        prev.actor_name === log.actor_name &&
+        prev.action === log.action
+      ) {
+        continue
+      }
+      unique.push(log)
+      if (unique.length >= 3) break
+    }
+    return unique
+  }, [filteredAudits])
 
   const requestToggleDoctorSchedule = (
     doctorId: string,
@@ -540,13 +585,13 @@ export function AdminDashboardView() {
                 ? "Audit logs"
                 : "Branch operations"}
           </h1>
-          <p className="text-[13px] text-muted-foreground tabular-nums">
-            {adminTab === "schedules"
-              ? `${filteredDoctors.filter((d) => d.teleconsult_enabled).length}/${filteredDoctors.length} open for video`
-              : adminTab === "audit"
-                ? `${visibleAuditRows.length} ${visibleAuditRows.length === 1 ? "entry" : "entries"}`
-                : `${state.branches.length} clinics`}
-          </p>
+          {adminTab !== "overview" && (
+            <p className="text-[13px] text-muted-foreground tabular-nums">
+              {adminTab === "schedules"
+                ? `${filteredDoctors.filter((d) => d.teleconsult_enabled).length}/${filteredDoctors.length} open for video`
+                : `${visibleAuditRows.length} ${visibleAuditRows.length === 1 ? "entry" : "entries"}`}
+            </p>
+          )}
         </div>
 
         <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2">
@@ -791,25 +836,11 @@ export function AdminDashboardView() {
                   ))}
                 </div>
               </div>
-
-              <div className="flex items-center justify-between border-t border-divider pt-2.5 text-xs text-muted-foreground">
-                <span>
-                  {filteredDoctors.filter((d) => d.teleconsult_enabled).length}/
-                  {filteredDoctors.length} doctors open for video
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setAdminTab("schedules")}
-                  className="inline-flex min-h-11 cursor-pointer items-center rounded font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-7"
-                >
-                  Manage schedules
-                </button>
-              </div>
             </div>
           </div>
         </div>
 
-        {/* Row 3: Purposeful Operational Context — Recent PDPA Activity + Branch Video Readiness */}
+        {/* Row 3: Purposeful Operational Context — Deduplicated Recent Activity + Pharmacy & Video Coverage */}
         <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-border bg-card shadow-2xs xl:grid-cols-12 xl:divide-x xl:divide-divider">
           <div className="flex min-w-0 flex-col xl:col-span-7">
             <div className="flex items-center justify-between gap-2 border-b border-divider px-4 py-2.5 sm:px-5">
@@ -819,18 +850,18 @@ export function AdminDashboardView() {
               <button
                 type="button"
                 onClick={() => setAdminTab("audit")}
-                className="inline-flex min-h-11 cursor-pointer items-center rounded text-xs font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-7"
+                className="inline-flex min-h-11 cursor-pointer items-center rounded text-[13px] font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-7"
               >
-                View all {filteredAudits.length} logs
+                View all {filteredAudits.length}
               </button>
             </div>
             <div className="divide-y divide-divider px-4 sm:px-5">
-              {filteredAudits.slice(0, 4).map((log) => {
+              {recentOverviewAudits.map((log) => {
                 const roleMeta = ROLE_DISPLAY[log.actor_role]
                 return (
                   <div
                     key={log.audit_id}
-                    className="flex items-baseline justify-between gap-3 py-2 text-[13px]"
+                    className="flex items-baseline justify-between gap-3 py-2.5 text-[13px]"
                   >
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
@@ -847,82 +878,95 @@ export function AdminDashboardView() {
                           {getBranchCode(log.branch_id)}
                         </span>
                       </div>
-                      <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
-                        {formatAuditDetailText(log.details)}
+                      <p className="mt-0.5 truncate text-[13px] text-muted-foreground">
+                        {formatAuditDetailText(log.details, emergencyNumber)}
                       </p>
                     </div>
-                    <time className="shrink-0 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+                    <time className="shrink-0 text-[13px] whitespace-nowrap text-muted-foreground tabular-nums">
                       {formatShortTimestamp(log.created_at)}
                     </time>
                   </div>
                 )
               })}
               {filteredAudits.length === 0 && (
-                <p className="py-5 text-center text-xs text-muted-foreground">
-                  No audit events recorded for this branch yet.
+                <p className="py-5 text-center text-[13px] text-muted-foreground">
+                  No activity recorded for this branch yet.
                 </p>
               )}
             </div>
           </div>
 
-          <div className="flex min-w-0 flex-col border-t border-divider xl:col-span-5 xl:border-t-0">
-            <div className="flex items-center justify-between gap-2 border-b border-divider px-4 py-2.5 sm:px-5">
-              <h2 className="text-[14.5px] font-semibold text-foreground">
-                Pharmacy &amp; fulfillment queue
-              </h2>
-              <span className="text-xs text-muted-foreground tabular-nums">
-                {pendingCount} open
-              </span>
-            </div>
-            <div className="divide-y divide-divider px-4 sm:px-5">
-              {(() => {
-                const openRxs = filteredRx.filter((r) => r.status !== "DISPENSED")
-                if (openRxs.length === 0) {
-                  return (
-                    <div className="space-y-1 py-6 text-center text-[13px]">
-                      <p className="font-medium text-foreground">
-                        All prescriptions dispensed
-                      </p>
-                      <p className="text-muted-foreground">
-                        {dispensedCount} completed across scoped branches.
-                      </p>
-                    </div>
+          <div className="flex min-w-0 flex-col justify-between border-t border-divider xl:col-span-5 xl:border-t-0">
+            <div>
+              <div className="flex items-center justify-between gap-2 border-b border-divider px-4 py-2.5 sm:px-5">
+                <h2 className="text-[14.5px] font-semibold text-foreground">
+                  Pharmacy &amp; video coverage
+                </h2>
+                <span className="text-[13px] text-muted-foreground tabular-nums">
+                  {pendingCount} pending Rx
+                </span>
+              </div>
+              <div className="divide-y divide-divider px-4 sm:px-5">
+                {(() => {
+                  const openRxs = filteredRx.filter(
+                    (r) => r.status !== "DISPENSED"
                   )
-                }
-                return openRxs.slice(0, 4).map((rx) => {
-                  const hold = heldPrescriptions[rx.prescription_id]
-                  return (
-                    <div
-                      key={rx.prescription_id}
-                      className="flex items-center justify-between gap-3 py-2.5 text-[13px]"
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate font-medium text-foreground">
-                          <span className="clinical-code">{rx.rx_code}</span> ·{" "}
-                          {rx.items.length}{" "}
-                          {rx.items.length === 1 ? "item" : "items"}
-                        </p>
-                        <p className="truncate text-xs text-muted-foreground">
-                          <span className="clinical-code">
-                            {getBranchCode(rx.branch_id)}
-                          </span>{" "}
-                          · {rx.doctor_name}
-                          {hold ? ` · Hold: ${hold.reason}` : ""}
-                        </p>
-                      </div>
-                      <span
-                        className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium ${
-                          hold
-                            ? "bg-clinical-danger-soft text-clinical-danger"
-                            : "bg-clinical-amber-soft text-clinical-amber"
-                        }`}
+                  if (openRxs.length === 0) {
+                    return (
+                      <p className="py-4 text-[13px] text-muted-foreground">
+                        All {dispensedCount} prescriptions dispensed.
+                      </p>
+                    )
+                  }
+                  return openRxs.slice(0, 3).map((rx) => {
+                    const hold = heldPrescriptions[rx.prescription_id]
+                    return (
+                      <div
+                        key={rx.prescription_id}
+                        className="flex items-center justify-between gap-3 py-2.5 text-[13px]"
                       >
-                        {hold ? "On hold" : "Pending"}
-                      </span>
-                    </div>
-                  )
-                })
-              })()}
+                        <div className="min-w-0">
+                          <p className="truncate font-medium text-foreground">
+                            <span className="clinical-code">{rx.rx_code}</span>{" "}
+                            · {rx.items.length}{" "}
+                            {rx.items.length === 1 ? "item" : "items"}
+                          </p>
+                          <p className="truncate text-[13px] text-muted-foreground">
+                            <span className="clinical-code text-xs">
+                              {getBranchCode(rx.branch_id)}
+                            </span>{" "}
+                            · {rx.doctor_name}
+                            {hold ? ` · Hold: ${hold.reason}` : ""}
+                          </p>
+                        </div>
+                        <span
+                          className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium ${
+                            hold
+                              ? "bg-clinical-danger-soft text-clinical-danger"
+                              : "bg-clinical-amber-soft text-clinical-amber"
+                          }`}
+                        >
+                          {hold ? "On hold" : "Pending"}
+                        </span>
+                      </div>
+                    )
+                  })
+                })()}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 border-t border-divider bg-surface-subtle/45 px-4 py-2.5 text-[13px] text-muted-foreground sm:px-5">
+              <span className="tabular-nums">
+                {filteredDoctors.filter((d) => d.teleconsult_enabled).length}/
+                {filteredDoctors.length} doctors open for video
+              </span>
+              <button
+                type="button"
+                onClick={() => setAdminTab("schedules")}
+                className="inline-flex min-h-11 cursor-pointer items-center rounded font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-7"
+              >
+                Manage schedules
+              </button>
             </div>
           </div>
         </div>
@@ -1183,7 +1227,7 @@ export function AdminDashboardView() {
                     </span>
                   </div>
                   <p className="text-[13px] leading-snug text-muted-foreground">
-                    {formatAuditDetailText(log.details)}
+                    {formatAuditDetailText(log.details, emergencyNumber)}
                   </p>
                 </div>
               )
@@ -1191,23 +1235,24 @@ export function AdminDashboardView() {
           )}
         </div>
 
-        {/* Desktop 6-Column Audit Ledger (>= xl, Zero Page Scroll on 1280x800) */}
-        <div className="hidden xl:block xl:max-h-[calc(100dvh-20.5rem)] xl:min-h-[240px] xl:overflow-y-auto">
-          <Table>
+        {/* Desktop 5-Column Audit Ledger (>= xl — Single-Line Rows, Zero 1280px Inner Overflow) */}
+        <div
+          className={`hidden xl:block ${showAllAudits ? "xl:max-h-[calc(100dvh-20.5rem)] xl:overflow-y-auto" : ""}`}
+        >
+          <Table className="table-fixed">
             <TableHeader>
               <TableRow>
-                <TableHead className="h-8.5">Time</TableHead>
-                <TableHead className="h-8.5">Actor</TableHead>
-                <TableHead className="h-8.5">Role</TableHead>
-                <TableHead className="h-8.5">Branch</TableHead>
-                <TableHead className="h-8.5">Action</TableHead>
-                <TableHead className="h-8.5">Details</TableHead>
+                <TableHead className="h-8.5 w-[136px]">Time</TableHead>
+                <TableHead className="h-8.5 w-[256px]">Actor</TableHead>
+                <TableHead className="h-8.5 w-[78px]">Branch</TableHead>
+                <TableHead className="h-8.5 w-[144px]">Action</TableHead>
+                <TableHead className="h-8.5">Summary</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {renderedAudits.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="py-7 text-center">
+                  <TableCell colSpan={5} className="py-7 text-center">
                     <div className="flex flex-col items-center gap-2">
                       <p className="text-sm text-muted-foreground">
                         No audit events match your current filters.
@@ -1230,23 +1275,27 @@ export function AdminDashboardView() {
               ) : (
                 renderedAudits.map((log) => {
                   const roleMeta = ROLE_DISPLAY[log.actor_role]
+                  const summaryText = formatAuditDetailText(
+                    log.details,
+                    emergencyNumber
+                  )
                   return (
                     <TableRow key={log.audit_id}>
-                      <TableCell className="py-2 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+                      <TableCell className="py-2 text-[13px] whitespace-nowrap text-muted-foreground tabular-nums">
                         {formatShortTimestamp(log.created_at)}
                       </TableCell>
-                      <TableCell className="py-2 font-medium whitespace-nowrap text-foreground">
-                        {log.actor_name}
-                      </TableCell>
-                      <TableCell className="py-2">
-                        <span className="inline-flex items-center gap-1.5 text-[13px] font-medium whitespace-nowrap text-foreground">
+                      <TableCell className="truncate py-2">
+                        <span className="inline-flex max-w-full items-center gap-1.5 text-[13px] font-medium text-foreground">
                           <span
-                            className={`size-2 rounded-full ${roleMeta.dot}`}
+                            className={`size-1.5 shrink-0 rounded-full ${roleMeta.dot}`}
                           />
-                          {roleMeta.label}
+                          <span className="truncate">{log.actor_name}</span>
+                          <span className="shrink-0 font-normal text-muted-foreground">
+                            · {roleMeta.label}
+                          </span>
                         </span>
                       </TableCell>
-                      <TableCell className="clinical-code py-2 text-xs font-medium text-muted-foreground">
+                      <TableCell className="clinical-code py-2 text-[13px] text-muted-foreground">
                         {getBranchCode(log.branch_id)}
                       </TableCell>
                       <TableCell className="py-2">
@@ -1254,8 +1303,11 @@ export function AdminDashboardView() {
                           {AUDIT_ACTION_LABELS[log.action] ?? log.action}
                         </span>
                       </TableCell>
-                      <TableCell className="max-w-md py-2 text-[13px] leading-snug text-muted-foreground">
-                        {formatAuditDetailText(log.details)}
+                      <TableCell
+                        title={summaryText}
+                        className="truncate py-2 pr-5 text-[13px] text-muted-foreground"
+                      >
+                        {summaryText}
                       </TableCell>
                     </TableRow>
                   )
@@ -1265,9 +1317,9 @@ export function AdminDashboardView() {
           </Table>
         </div>
 
-        {visibleAuditRows.length > 12 && (
-          <div className="flex items-center justify-between border-t border-divider bg-surface-subtle px-5 py-2.5 text-xs text-muted-foreground">
-            <span>
+        {visibleAuditRows.length > 8 && (
+          <div className="flex items-center justify-between border-t border-divider bg-surface-subtle px-5 py-2.5 text-[13px] text-muted-foreground">
+            <span className="tabular-nums">
               Showing {renderedAudits.length} of {visibleAuditRows.length} events
             </span>
             <Button
@@ -1277,7 +1329,7 @@ export function AdminDashboardView() {
               onClick={() => setShowAllAudits((v) => !v)}
             >
               {showAllAudits
-                ? "Show latest 12"
+                ? "Show latest 8"
                 : `Show all ${visibleAuditRows.length}`}
             </Button>
           </div>

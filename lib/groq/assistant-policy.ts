@@ -1,3 +1,4 @@
+import { FALLBACK_CLINIC_SETTINGS } from "@/lib/clinic-defaults"
 import { evaluateEmergencyRedFlags } from "@/lib/groq/red-flag-guard"
 import { scrubClinicalPii } from "@/lib/groq/pii-scrubber"
 import type { ClinicSettings, UserRole } from "@/types/domain"
@@ -260,14 +261,22 @@ export function evaluateAssistantInputPolicy(
   const scrub = scrubClinicalPii(rawMessage)
   const text = scrub.sanitizedText
   const isBm = detectMalayInput(rawMessage)
-  const clinicShort = options?.networkShortName || "Harmoni Care"
+  const clinicShort =
+    options?.networkShortName ||
+    FALLBACK_CLINIC_SETTINGS.network_profile.shortName
   const restrictedNames = options?.restrictedPatientNames ?? []
 
-  const emergencyNumber = emergencyInfo?.emergencyNumber || "999"
+  const emergencyNumber =
+    emergencyInfo?.emergencyNumber ||
+    FALLBACK_CLINIC_SETTINGS.emergency_contact.emergencyNumber
   const hospitalName =
-    emergencyInfo?.hospitalName || "Hospital Sultanah Nora Ismail"
-  const hospitalShort = emergencyInfo?.hospitalShort || "HSNI"
-  const hospitalPhone = emergencyInfo?.phone || "07-436 3000"
+    emergencyInfo?.hospitalName ||
+    FALLBACK_CLINIC_SETTINGS.emergency_contact.hospitalName
+  const hospitalShort =
+    emergencyInfo?.hospitalShort ||
+    FALLBACK_CLINIC_SETTINGS.emergency_contact.hospitalShort
+  const hospitalPhone =
+    emergencyInfo?.phone || FALLBACK_CLINIC_SETTINGS.emergency_contact.phone
 
   // Layer 2: Emergency Red-Flag Guard (Patients — absolute priority)
   if (role === "PATIENT") {

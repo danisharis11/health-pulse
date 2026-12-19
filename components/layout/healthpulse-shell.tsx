@@ -58,7 +58,12 @@ import {
   type WorkspaceSection,
 } from "@/hooks/use-healthpulse"
 import { ROLE_ASSISTANT_META } from "@/lib/groq/assistant-policy"
-import { formatRM, formatShortName, getPersonInitials } from "@/lib/format"
+import {
+  formatBranchShort,
+  formatRM,
+  formatShortName,
+  getPersonInitials,
+} from "@/lib/format"
 import type { PrescriptionStatus, UserRole } from "@/types/domain"
 
 function WorkspacePanelSkeleton() {
@@ -189,7 +194,7 @@ export function HealthPulseShell() {
   const [mobileNavOpen, setMobileNavOpen] = React.useState(false)
   const [rxStatusFilter, setRxStatusFilter] = React.useState<
     "ALL" | PrescriptionStatus
-  >("ALL")
+  >("PENDING")
 
   const openCmdPalette = React.useCallback(() => {
     setCmdMounted(true)
@@ -425,7 +430,9 @@ export function HealthPulseShell() {
   const displayBranchShort =
     activeRole === "ADMIN"
       ? `${state.branches.length} clinics`
-      : userBranch?.code ?? "BP"
+      : activeRole === "PATIENT"
+        ? formatBranchShort(userBranch?.name).replace(" (HQ)", "")
+        : userBranch?.code ?? "BP"
 
   const otherSignedInAccounts = signedInAccounts.filter(
     (acct) => acct.userId !== currentUser.userId
@@ -587,28 +594,31 @@ export function HealthPulseShell() {
           </button>
         </div>
 
-        <div className="px-0.5">
-          <button
-            type="button"
-            onClick={() => {
-              openCmdPalette()
-              if (isMobileDrawer) setMobileNavOpen(false)
-            }}
-            aria-label="Quick search (Ctrl K)"
-            className="flex min-h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-sidebar-border bg-card px-2.5 text-xs text-muted-foreground transition-colors hover:border-input-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none sm:min-h-8.5"
-          >
-            <span className="flex items-center gap-2 truncate">
-              <MagnifyingGlassIcon className="size-3.5 shrink-0 text-muted-foreground" />
-              <span className="truncate">Quick jump</span>
-            </span>
-            <kbd className="clinical-code rounded border border-border bg-surface-subtle px-1.5 py-0.5 text-xs text-muted-foreground">
-              Ctrl K
-            </kbd>
-          </button>
-        </div>
+        {activeRole !== "PATIENT" && (
+          <div className="px-0.5">
+            <button
+              type="button"
+              onClick={() => {
+                openCmdPalette()
+                if (isMobileDrawer) setMobileNavOpen(false)
+              }}
+              aria-label="Quick search (Ctrl K)"
+              className="flex min-h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-sidebar-border bg-card px-2.5 text-xs text-muted-foreground transition-colors hover:border-input-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none sm:min-h-8.5"
+            >
+              <span className="flex items-center gap-2 truncate">
+                <MagnifyingGlassIcon className="size-3.5 shrink-0 text-muted-foreground" />
+                <span className="truncate">Quick jump</span>
+              </span>
+              <kbd className="clinical-code rounded border border-border bg-surface-subtle px-1.5 py-0.5 text-xs text-muted-foreground">
+                Ctrl K
+              </kbd>
+            </button>
+          </div>
+        )}
 
         <nav aria-label="Primary navigation" className="space-y-0.5">
-          {visibleNav.map((item) => {
+          {activeRole !== "PHARMACIST" &&
+            visibleNav.map((item) => {
             const active = activeSection === item.id
             return (
               <button
@@ -655,24 +665,27 @@ export function HealthPulseShell() {
             )
           })}
 
-          {/* Pharmacist Live Rx Queue Directly Inside Left Rail (Single Desktop Queue Owner) */}
+          {/* Pharmacist Single-Owner Queue Directly Inside Left Rail (Default: Pending) */}
           {activeRole === "PHARMACIST" && state.prescriptions.length > 0 && (
-            <div className="space-y-1.5 pt-2">
-              <div className="mb-1.5 border-t border-sidebar-border" />
-              <div className="flex items-center justify-between px-2 text-xs font-medium text-sidebar-muted">
-                <span>Live queue</span>
-                <span className="tabular-nums">{pendingRxCount} pending</span>
+            <div className="space-y-2 pt-0.5">
+              <div className="flex items-center justify-between px-1.5 text-[13px]">
+                <span className="font-semibold text-sidebar-foreground">
+                  Prescriptions
+                </span>
+                <span className="text-xs font-medium text-sidebar-muted tabular-nums">
+                  {pendingRxCount} pending
+                </span>
               </div>
               <div
                 role="group"
                 aria-label="Filter prescription queue"
-                className="grid grid-cols-3 gap-1 px-0.5"
+                className="grid grid-cols-3 gap-0.5 rounded-lg bg-secondary/80 p-0.5"
               >
                 {(
                   [
-                    { value: "ALL", label: "All" },
                     { value: "PENDING", label: "Pending" },
                     { value: "DISPENSED", label: "Done" },
+                    { value: "ALL", label: "All" },
                   ] as const
                 ).map((opt) => {
                   const active = rxStatusFilter === opt.value
@@ -685,8 +698,8 @@ export function HealthPulseShell() {
                       className={cn(
                         "min-h-8 cursor-pointer rounded-md px-1.5 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none sm:min-h-7",
                         active
-                          ? "bg-brand-blue font-semibold text-white"
-                          : "bg-card/80 text-sidebar-muted hover:bg-card hover:text-sidebar-foreground"
+                          ? "bg-card font-semibold text-foreground shadow-2xs"
+                          : "text-sidebar-muted hover:text-sidebar-foreground"
                       )}
                     >
                       {opt.label}
@@ -819,7 +832,7 @@ export function HealthPulseShell() {
               ) : (
                 <>
                   <MapPinIcon className="size-4 shrink-0 text-sidebar-muted" />
-                  <span className="truncate">Branch directory</span>
+                  <span className="truncate">Branches &amp; SOP</span>
                 </>
               )}
             </button>
@@ -1522,8 +1535,8 @@ export function HealthPulseShell() {
                         bilingual counseling) before confirming dispense.
                       </li>
                       <li>
-                        Use Hold &amp; clarify to lock dispensing and notify the
-                        prescribing doctor &amp; audit trail.
+                        Use Hold &amp; clarify to pause dispensing and alert the
+                        prescribing doctor.
                       </li>
                       <li>
                         Print the BM/EN counseling slip directly from the right

@@ -227,7 +227,6 @@ export function DoctorWorkspaceView() {
     startConsultationCall,
     completeConsultationAndPrescribe,
     setActivePatientId,
-    setActiveSection,
     handleSessionExpired,
   } = useHealthPulse()
 
@@ -280,6 +279,7 @@ export function DoctorWorkspaceView() {
   const [leftTab, setLeftTab] = React.useState<"consult" | "emr">("consult")
   const [rightTab, setRightTab] = React.useState<"notes" | "rx">("notes")
   const [videoExpanded, setVideoExpanded] = React.useState(false)
+  const [showVideoVitals, setShowVideoVitals] = React.useState(false)
   const todayIso = React.useMemo(() => getMalaysiaTodayIso(), [])
 
   // Video controls state (starts at 00:00 Ready to join until clinician clicks Start call)
@@ -657,6 +657,7 @@ export function DoctorWorkspaceView() {
     setFormErrors({})
     setCallActive(false)
     setVideoExpanded(false)
+    setShowVideoVitals(false)
     setEmrDigest(null)
     setSummaryDraft(null)
     setAmbientSoap(null)
@@ -1515,32 +1516,20 @@ export function DoctorWorkspaceView() {
                 </p>
               )}
 
-              {/* Quick Cross-Branch Baseline Snapshot & Direct Patient Message Shortcut */}
+              {/* Quick Cross-Branch Baseline Snapshot */}
               {pastRecords.length > 0 && (
                 <div className="space-y-1.5 border-t border-divider pt-3.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[13px] font-semibold text-foreground">
                       Latest recorded visit
                     </span>
-                    <div className="flex items-center gap-3">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setActivePatientId(patient.patient_id)
-                          setActiveSection("doctor-messages")
-                        }}
-                        className="inline-flex min-h-11 cursor-pointer items-center rounded text-[13px] font-medium text-muted-foreground hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-7"
-                      >
-                        Message patient
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setLeftTab("emr")}
-                        className="inline-flex min-h-11 cursor-pointer items-center rounded text-[13px] font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-7"
-                      >
-                        All {pastRecords.length} visits
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setLeftTab("emr")}
+                      className="inline-flex min-h-11 cursor-pointer items-center rounded text-[13px] font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-7"
+                    >
+                      All {pastRecords.length} visits
+                    </button>
                   </div>
                   <div className="space-y-0.5 rounded-lg bg-surface-subtle/60 px-3 py-2.5 text-[13px]">
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -1925,140 +1914,187 @@ export function DoctorWorkspaceView() {
                 </div>
               )}
 
-              {/* Inline 4-Up Vitals Strip (Optional for Video Visits, Required In-Clinic — F4) */}
-              <div className="space-y-1.5">
-                {isTeleconsultAppt && !isCompletedAppt && (
-                  <p className="text-xs text-muted-foreground">
-                    Video consultation: vitals are optional — enter home
-                    readings if patient has a monitor.
-                  </p>
-                )}
-                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                  <div className="space-y-1">
-                    <label
-                      htmlFor="vitals-bp"
-                      className="block text-[13px] font-medium text-muted-foreground"
-                    >
-                      BP (mmHg)
-                    </label>
-                    <Input
-                      id="vitals-bp"
-                      disabled={isCompletedAppt}
-                      aria-invalid={Boolean(formErrors.bp)}
-                      aria-describedby={formErrors.bp ? "vitals-bp-err" : undefined}
-                      placeholder="e.g. 120/80"
-                      value={bp}
-                      onChange={(e) => {
-                        setBp(e.target.value)
-                        clearFieldError("bp")
-                      }}
-                      className="h-10 text-sm tabular-nums placeholder:text-muted-foreground/65 sm:h-8.5"
-                    />
-                    {formErrors.bp && (
-                      <p
-                        id="vitals-bp-err"
-                        className="text-xs text-clinical-danger"
+              {/* Progressive-Disclosure Vitals Strip (Collapsed on Video Unless Opened or Entered; Always Open In-Clinic) */}
+              {(() => {
+                const hasVitalInput = Boolean(
+                  bp.trim() || hr.trim() || temp.trim() || spo2.trim()
+                )
+                const hasVitalErr = Boolean(
+                  formErrors.bp ||
+                    formErrors.hr ||
+                    formErrors.temp ||
+                    formErrors.spo2
+                )
+                const expandVitals =
+                  !isTeleconsultAppt ||
+                  showVideoVitals ||
+                  hasVitalInput ||
+                  hasVitalErr ||
+                  isCompletedAppt
+
+                if (!expandVitals) {
+                  return (
+                    <div className="flex items-center justify-between gap-2 rounded-lg bg-surface-subtle/75 px-3 py-2 text-[13px]">
+                      <span className="text-muted-foreground">
+                        Home vitals (optional for video)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setShowVideoVitals(true)}
+                        className="inline-flex min-h-10 cursor-pointer items-center rounded px-2 font-medium text-primary hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-7"
                       >
-                        {formErrors.bp}
-                      </p>
+                        + Add readings
+                      </button>
+                    </div>
+                  )
+                }
+
+                return (
+                  <div className="space-y-1.5">
+                    {isTeleconsultAppt && !isCompletedAppt && !hasVitalInput && (
+                      <div className="flex items-center justify-between text-xs text-muted-foreground">
+                        <span>Home vitals (optional)</span>
+                        <button
+                          type="button"
+                          onClick={() => setShowVideoVitals(false)}
+                          className="cursor-pointer rounded px-1.5 py-0.5 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        >
+                          Hide
+                        </button>
+                      </div>
                     )}
+                    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                      <div className="space-y-1">
+                        <label
+                          htmlFor="vitals-bp"
+                          className="block text-[13px] font-medium text-muted-foreground"
+                        >
+                          BP (mmHg)
+                        </label>
+                        <Input
+                          id="vitals-bp"
+                          disabled={isCompletedAppt}
+                          aria-invalid={Boolean(formErrors.bp)}
+                          aria-describedby={
+                            formErrors.bp ? "vitals-bp-err" : undefined
+                          }
+                          placeholder="e.g. 120/80"
+                          value={bp}
+                          onChange={(e) => {
+                            setBp(e.target.value)
+                            clearFieldError("bp")
+                          }}
+                          className="h-10 text-sm tabular-nums placeholder:text-muted-foreground/65 sm:h-8.5"
+                        />
+                        {formErrors.bp && (
+                          <p
+                            id="vitals-bp-err"
+                            className="text-xs text-clinical-danger"
+                          >
+                            {formErrors.bp}
+                          </p>
+                        )}
+                      </div>
+                      <div className="space-y-1">
+                        <label
+                          htmlFor="vitals-hr"
+                          className="block text-[13px] font-medium text-muted-foreground"
+                        >
+                          Heart rate (bpm)
+                        </label>
+                        <Input
+                          id="vitals-hr"
+                          inputMode="numeric"
+                          disabled={isCompletedAppt}
+                          aria-invalid={Boolean(formErrors.hr)}
+                          aria-describedby={
+                            formErrors.hr ? "vitals-hr-err" : undefined
+                          }
+                          placeholder="e.g. 72"
+                          value={hr}
+                          onChange={(e) => {
+                            setHr(e.target.value)
+                            clearFieldError("hr")
+                          }}
+                          className="h-10 text-sm tabular-nums placeholder:text-muted-foreground/65 sm:h-8.5"
+                        />
+                        {formErrors.hr && (
+                          <p
+                            id="vitals-hr-err"
+                            className="text-xs text-clinical-danger"
+                          >
+                            {formErrors.hr}
+                          </p>
+                        )}
+                      </div>
+                      <div className="space-y-1">
+                        <label
+                          htmlFor="vitals-temp"
+                          className="block text-[13px] font-medium text-muted-foreground"
+                        >
+                          Temp (°C)
+                        </label>
+                        <Input
+                          id="vitals-temp"
+                          inputMode="decimal"
+                          disabled={isCompletedAppt}
+                          aria-invalid={Boolean(formErrors.temp)}
+                          aria-describedby={
+                            formErrors.temp ? "vitals-temp-err" : undefined
+                          }
+                          placeholder="e.g. 36.7"
+                          value={temp}
+                          onChange={(e) => {
+                            setTemp(e.target.value)
+                            clearFieldError("temp")
+                          }}
+                          className="h-10 text-sm tabular-nums placeholder:text-muted-foreground/65 sm:h-8.5"
+                        />
+                        {formErrors.temp && (
+                          <p
+                            id="vitals-temp-err"
+                            className="text-xs text-clinical-danger"
+                          >
+                            {formErrors.temp}
+                          </p>
+                        )}
+                      </div>
+                      <div className="space-y-1">
+                        <label
+                          htmlFor="vitals-spo2"
+                          className="block text-[13px] font-medium text-muted-foreground"
+                        >
+                          SpO₂ (%)
+                        </label>
+                        <Input
+                          id="vitals-spo2"
+                          inputMode="numeric"
+                          disabled={isCompletedAppt}
+                          aria-invalid={Boolean(formErrors.spo2)}
+                          aria-describedby={
+                            formErrors.spo2 ? "vitals-spo2-err" : undefined
+                          }
+                          placeholder="e.g. 98"
+                          value={spo2}
+                          onChange={(e) => {
+                            setSpo2(e.target.value)
+                            clearFieldError("spo2")
+                          }}
+                          className="h-10 text-sm tabular-nums placeholder:text-muted-foreground/65 sm:h-8.5"
+                        />
+                        {formErrors.spo2 && (
+                          <p
+                            id="vitals-spo2-err"
+                            className="text-xs text-clinical-danger"
+                          >
+                            {formErrors.spo2}
+                          </p>
+                        )}
+                      </div>
+                    </div>
                   </div>
-                  <div className="space-y-1">
-                    <label
-                      htmlFor="vitals-hr"
-                      className="block text-[13px] font-medium text-muted-foreground"
-                    >
-                      Heart rate (bpm)
-                    </label>
-                    <Input
-                      id="vitals-hr"
-                      inputMode="numeric"
-                      disabled={isCompletedAppt}
-                      aria-invalid={Boolean(formErrors.hr)}
-                      aria-describedby={formErrors.hr ? "vitals-hr-err" : undefined}
-                      placeholder="e.g. 72"
-                      value={hr}
-                      onChange={(e) => {
-                        setHr(e.target.value)
-                        clearFieldError("hr")
-                      }}
-                      className="h-10 text-sm tabular-nums placeholder:text-muted-foreground/65 sm:h-8.5"
-                    />
-                    {formErrors.hr && (
-                      <p
-                        id="vitals-hr-err"
-                        className="text-xs text-clinical-danger"
-                      >
-                        {formErrors.hr}
-                      </p>
-                    )}
-                  </div>
-                  <div className="space-y-1">
-                    <label
-                      htmlFor="vitals-temp"
-                      className="block text-[13px] font-medium text-muted-foreground"
-                    >
-                      Temp (°C)
-                    </label>
-                    <Input
-                      id="vitals-temp"
-                      inputMode="decimal"
-                      disabled={isCompletedAppt}
-                      aria-invalid={Boolean(formErrors.temp)}
-                      aria-describedby={
-                        formErrors.temp ? "vitals-temp-err" : undefined
-                      }
-                      placeholder="e.g. 36.7"
-                      value={temp}
-                      onChange={(e) => {
-                        setTemp(e.target.value)
-                        clearFieldError("temp")
-                      }}
-                      className="h-10 text-sm tabular-nums placeholder:text-muted-foreground/65 sm:h-8.5"
-                    />
-                    {formErrors.temp && (
-                      <p
-                        id="vitals-temp-err"
-                        className="text-xs text-clinical-danger"
-                      >
-                        {formErrors.temp}
-                      </p>
-                    )}
-                  </div>
-                  <div className="space-y-1">
-                    <label
-                      htmlFor="vitals-spo2"
-                      className="block text-[13px] font-medium text-muted-foreground"
-                    >
-                      SpO₂ (%)
-                    </label>
-                    <Input
-                      id="vitals-spo2"
-                      inputMode="numeric"
-                      disabled={isCompletedAppt}
-                      aria-invalid={Boolean(formErrors.spo2)}
-                      aria-describedby={
-                        formErrors.spo2 ? "vitals-spo2-err" : undefined
-                      }
-                      placeholder="e.g. 98"
-                      value={spo2}
-                      onChange={(e) => {
-                        setSpo2(e.target.value)
-                        clearFieldError("spo2")
-                      }}
-                      className="h-10 text-sm tabular-nums placeholder:text-muted-foreground/65 sm:h-8.5"
-                    />
-                    {formErrors.spo2 && (
-                      <p
-                        id="vitals-spo2-err"
-                        className="text-xs text-clinical-danger"
-                      >
-                        {formErrors.spo2}
-                      </p>
-                    )}
-                  </div>
-                </div>
-              </div>
+                )
+              })()}
 
               {/* ICD-10 Primary Diagnosis (Explicit Selection Required — Zero Silent Default) */}
               <div className="space-y-1">
@@ -2072,6 +2108,7 @@ export function DoctorWorkspaceView() {
                 <NativeSelect
                   id="doctor-icd10"
                   disabled={isCompletedAppt}
+                  aria-required="true"
                   aria-invalid={Boolean(formErrors.icd10Code)}
                   aria-describedby={
                     formErrors.icd10Code ? "doctor-icd10-err" : undefined
@@ -2130,9 +2167,9 @@ export function DoctorWorkspaceView() {
                     )}
                     <Button
                       type="button"
-                      size="sm"
-                      variant="outline"
-                      className="min-h-11 sm:min-h-8"
+                      size="xs"
+                      variant="ghost"
+                      className="min-h-11 text-primary hover:bg-accent/60 hover:text-primary sm:min-h-7.5"
                       disabled={loadingAmbientSoap || isCompletedAppt}
                       onClick={() => void handleStructureShorthand()}
                     >
@@ -2143,6 +2180,7 @@ export function DoctorWorkspaceView() {
                 <Textarea
                   id="doctor-notes"
                   disabled={isCompletedAppt}
+                  aria-required="true"
                   aria-invalid={Boolean(formErrors.clinicalNotes)}
                   aria-describedby={
                     formErrors.clinicalNotes ? "doctor-notes-err" : undefined
@@ -2244,9 +2282,9 @@ export function DoctorWorkspaceView() {
                       </Button>
                     )}
                     <Button
-                      size="sm"
-                      variant="outline"
-                      className="min-h-11 sm:min-h-8"
+                      size="xs"
+                      variant="ghost"
+                      className="min-h-11 text-primary hover:bg-accent/60 hover:text-primary sm:min-h-7.5"
                       disabled={loadingSummaryDraft || isCompletedAppt}
                       onClick={handleDraftBilingualSummary}
                     >
@@ -2257,6 +2295,7 @@ export function DoctorWorkspaceView() {
                 <Textarea
                   id="doctor-patient-summary"
                   disabled={isCompletedAppt}
+                  aria-required="true"
                   aria-invalid={Boolean(formErrors.summaryForPatient)}
                   aria-describedby={
                     formErrors.summaryForPatient
@@ -2522,8 +2561,8 @@ export function DoctorWorkspaceView() {
               <>
                 <span className="text-[13px] text-muted-foreground tabular-nums">
                   {draftItems.length > 0
-                    ? `${draftItems.length} ${draftItems.length === 1 ? "medication" : "medications"} staged · Review Rx before signing`
-                    : "No medications staged"}
+                    ? `${draftItems.length} ${draftItems.length === 1 ? "medication" : "medications"} staged`
+                    : ""}
                 </span>
                 <div className="flex flex-wrap items-center gap-2">
                   {draftItems.length === 0 && (
@@ -2541,7 +2580,9 @@ export function DoctorWorkspaceView() {
                     className="min-h-11 sm:min-h-9"
                     onClick={() => setRightTab("rx")}
                   >
-                    Review prescription
+                    {draftItems.length > 0
+                      ? "Review prescription"
+                      : "Add prescription"}
                     {draftItems.length > 0 && (
                       <span className="ml-0.5 opacity-85 tabular-nums">
                         · {draftItems.length}

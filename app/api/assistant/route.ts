@@ -136,7 +136,7 @@ export async function POST(req: Request) {
         filterCategory: policy.filterCategory,
         matchedFlags: policy.matchedFlags,
         safetyNotice: meta.safetyNotice,
-        contextUsed: "999 Emergency Red-Flag Guard",
+        contextUsed: `${clinicSettings.emergency_contact.emergencyNumber} Emergency Red-Flag Guard`,
         suggestedFollowUps: policy.suggestedFollowUps,
         piiScrubbedCount: policy.piiScrubbedCount,
         inferenceMode: "RED_FLAG_GUARD",

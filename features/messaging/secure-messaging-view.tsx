@@ -447,9 +447,6 @@ export function SecureMessagingView({
 
           <div className="relative">
             <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 pr-6 sm:pr-0">
-              <span className="shrink-0 text-[13px] font-medium text-muted-foreground">
-                Quick replies:
-              </span>
               {quickReplies.map((preset) => (
                 <button
                   key={preset.label}
@@ -487,7 +484,7 @@ export function SecureMessagingView({
               onChange={(e) => updateDraft(e.target.value)}
               placeholder={
                 perspective === "PATIENT"
-                  ? `Message ${formatShortName(otherName)}...`
+                  ? `Message ${formatShortName(otherName)} (non-urgent)...`
                   : "Send post-consultation care guidance..."
               }
               className="h-11 flex-1 sm:h-10"
@@ -503,15 +500,12 @@ export function SecureMessagingView({
             </Button>
           </form>
 
-          {perspective === "PATIENT" ? (
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-xs text-muted-foreground sm:text-[13px]">
-              <span>
-                Routine follow-up only. For emergencies, call{" "}
-                {clinicSettings.emergency_contact.emergencyNumber}.
-              </span>
+          {perspective === "PATIENT" && (
+            <div className="flex items-center justify-between gap-2 pt-0.5 text-xs text-muted-foreground sm:hidden">
+              <span>Routine follow-up only.</span>
               <a
                 href={`tel:${clinicSettings.emergency_contact.emergencyNumber}`}
-                className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-clinical-danger-border bg-clinical-danger-soft px-3 text-xs font-semibold text-clinical-danger transition-colors hover:bg-clinical-danger-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:hidden"
+                className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-clinical-danger-border bg-clinical-danger-soft px-3 text-xs font-semibold text-clinical-danger transition-colors hover:bg-clinical-danger-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none"
               >
                 <PhoneCallIcon className="size-3.5 shrink-0" weight="fill" />
                 <span>
@@ -519,10 +513,6 @@ export function SecureMessagingView({
                 </span>
               </a>
             </div>
-          ) : (
-            <p className="pt-0.5 text-xs text-muted-foreground">
-              Saved to patient care record.
-            </p>
           )}
         </div>
       </Card>

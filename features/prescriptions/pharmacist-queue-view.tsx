@@ -73,15 +73,15 @@ function buildInstantCounselingDraft(
     (item) =>
       `${item.medication_name} (${item.dosage}, ${formatFrequencyBm(item.frequency)} selama ${item.duration_days} hari): ${translateMedicationInstructionBm(item.medication_name, item.instructions, item.duration_days)}`
   )
-  const precautions: string[] = [
-    "Verify patient identity (full name & masked NRIC) and explain dosage timing before\u00A0handover.",
-    patient.allergies.length > 0
-      ? `Recorded drug allergies: ${patient.allergies.map((a) => a.allergen).join(", ")}. Confirm zero\u00A0cross-sensitivity.`
-      : "No known drug allergies recorded. Advise patient to report any new rash or swelling\u00A0promptly.",
-  ]
+  const precautions: string[] = []
   if (rx.allergy_override_reason) {
-    precautions.unshift(
-      `Doctor allergy override documented: "${rx.allergy_override_reason}". Confirm patient monitoring plan before release.`
+    precautions.push(
+      `Allergy override logged: "${rx.allergy_override_reason}". Confirm monitoring before release.`
+    )
+  }
+  if (patient.allergies.length > 0) {
+    precautions.push(
+      `Recorded allergies: ${patient.allergies.map((a) => a.allergen).join(", ")}. Confirm no cross-sensitivity.`
     )
   }
   return {
@@ -89,9 +89,9 @@ function buildInstantCounselingDraft(
     summaryBm: bmLines.join(" "),
     keyPrecautions: precautions,
     missedDoseEn:
-      "If you miss a dose, take it as soon as you remember. Skip if the next dose is nearly due and never double the dose.",
+      "Take when remembered. Skip if your next dose is near and never double.",
     missedDoseBm:
-      "Jika terlupa satu dos, ambil segera sebaik teringat. Langkau jika hampir waktu dos seterusnya dan jangan gandakan dos.",
+      "Ambil segera jika teringat. Langkau jika hampir waktu dos seterusnya dan jangan gandakan.",
   }
 }
 
@@ -99,9 +99,9 @@ const FILTER_OPTIONS: Array<{
   value: "ALL" | PrescriptionStatus
   label: string
 }> = [
-  { value: "ALL", label: "All" },
   { value: "PENDING", label: "Pending" },
   { value: "DISPENSED", label: "Dispensed" },
+  { value: "ALL", label: "All" },
 ]
 
 /**
@@ -132,7 +132,8 @@ export function PharmacistQueueView({
 
   const [internalStatusFilter, setInternalStatusFilter] = React.useState<
     "ALL" | PrescriptionStatus
-  >("ALL")
+  >("PENDING")
+  const [slipLang, setSlipLang] = React.useState<"en" | "bm">("en")
   const statusFilter = controlledStatusFilter ?? internalStatusFilter
   const setStatusFilter = onStatusFilterChange ?? setInternalStatusFilter
 
@@ -757,7 +758,7 @@ export function PharmacistQueueView({
                           Safety verification
                         </span>
                         <span className="text-[13px] whitespace-nowrap text-muted-foreground tabular-nums">
-                          {completedChecksCount}/3 verified
+                          {completedChecksCount}/3
                         </span>
                       </div>
                       <Button
@@ -837,8 +838,8 @@ export function PharmacistQueueView({
                           checked: checkAllergy,
                           setChecked: setCheckAllergy,
                           text: selectedRx.allergy_override_reason
-                            ? "Reviewed doctor's allergy override justification and confirmed patient safety."
-                            : "Cross-checked medications against recorded patient allergies.",
+                            ? "Allergy override verified"
+                            : "Allergies checked",
                           hint: selectedRx.allergy_override_reason
                             ? "Override logged"
                             : null,
@@ -847,14 +848,14 @@ export function PharmacistQueueView({
                           id: "chk-dosage",
                           checked: checkDosage,
                           setChecked: setCheckDosage,
-                          text: "Confirmed dosage, frequency, and quantity match guidelines.",
+                          text: "Dose, frequency & qty verified",
                           hint: null as string | null,
                         },
                         {
                           id: "chk-counseling",
                           checked: checkCounseling,
                           setChecked: setCheckCounseling,
-                          text: "Prepared and reviewed BM/EN dosage handover slip.",
+                          text: "Counseling slip reviewed",
                           hint: checkCounseling
                             ? "Reviewed"
                             : activeCounselingData
@@ -922,10 +923,10 @@ export function PharmacistQueueView({
                 <div className="no-print mt-auto flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-t border-divider bg-surface-subtle px-4 py-2.5 sm:px-5">
                   <span className="text-[13px] text-muted-foreground">
                     {activeHold
-                      ? "Prescription on hold — clarify with doctor first."
+                      ? "On hold — awaiting doctor clarification."
                       : allChecksPassed
-                        ? "3 of 3 checks completed — ready to dispense."
-                        : `${completedChecksCount} of 3 checks completed.`}
+                        ? "Ready to dispense."
+                        : ""}
                   </span>
                   <div className="flex flex-wrap items-center gap-2">
                     <Button
@@ -1011,51 +1012,62 @@ export function PharmacistQueueView({
               )}
             </div>
 
-            {/* RIGHT (col-span-5): Scrollable Bilingual Counseling Pane */}
+            {/* RIGHT (col-span-5): Calm Model-2 Per-Drug Counseling Preview (EN | BM Toggle, Auto-Prints Both) */}
             <div
               className={`print-slip-card min-h-0 min-w-0 flex-col border-t border-divider bg-surface-subtle/50 xl:col-span-5 xl:flex xl:overflow-y-auto xl:border-t-0 print:col-span-1 print:flex print:overflow-visible print:bg-white ${
                 mobilePane === "counseling" ? "flex border-t-0" : "hidden"
               }`}
             >
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-divider px-4 py-3 sm:flex-nowrap sm:px-5">
-                <div className="min-w-0">
+                <div className="flex min-w-0 items-center gap-2.5">
                   <h2 className="truncate text-[15px] font-semibold text-foreground">
                     Counseling slip
                   </h2>
-                  <p className="no-print truncate text-xs text-muted-foreground">
-                    {selectedRx.status === "DISPENSED"
-                      ? "Finalized slip"
-                      : counselingGuide
-                        ? "Refined slip ready"
-                        : "Draft · Review before printing"}
-                  </p>
-                  <p className="hidden text-[13px] text-muted-foreground print:block">
-                    Patient medication guide (BM / EN)
-                  </p>
+                  <div
+                    role="group"
+                    aria-label="Counseling slip language"
+                    className="no-print inline-flex shrink-0 items-center rounded-md bg-secondary p-0.5"
+                  >
+                    {(
+                      [
+                        { id: "en", label: "EN" },
+                        { id: "bm", label: "BM" },
+                      ] as const
+                    ).map((lang) => (
+                      <button
+                        key={lang.id}
+                        type="button"
+                        aria-pressed={slipLang === lang.id}
+                        onClick={() => setSlipLang(lang.id)}
+                        className={`min-h-8 cursor-pointer rounded px-2 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-6.5 ${
+                          slipLang === lang.id
+                            ? "bg-card font-semibold text-foreground shadow-2xs"
+                            : "text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        {lang.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
                 {activeCounselingData && (
                   <div className="no-print flex shrink-0 items-center gap-1.5">
-                    {selectedRx.status === "PENDING" && (
-                      <Button
-                        size="xs"
-                        variant="outline"
-                        className="min-h-11 sm:min-h-8"
-                        disabled={loadingGuide}
-                        onClick={handleGenerateCounselingGuide}
-                      >
-                        {loadingGuide ? "Refining..." : "Refine"}
-                      </Button>
-                    )}
                     <Button
                       size="xs"
                       variant="outline"
-                      className="min-h-11 sm:min-h-8"
+                      aria-label="Copy EN and BM counseling slip"
+                      title="Copy EN & BM slip"
+                      className="min-h-11 px-2.5 sm:min-h-8 sm:px-2"
                       onClick={() => {
                         const txt = [
                           `[EN] ${activeCounselingData.summaryEn}`,
                           `[BM] ${activeCounselingData.summaryBm}`,
-                          `Precautions: ${activeCounselingData.keyPrecautions.join(" ; ")}`,
+                          ...(activeCounselingData.keyPrecautions.length > 0
+                            ? [
+                                `Precautions: ${activeCounselingData.keyPrecautions.join(" ; ")}`,
+                              ]
+                            : []),
                           `Missed Dose (EN): ${activeCounselingData.missedDoseEn}`,
                           `Dos Terlepas (BM): ${activeCounselingData.missedDoseBm}`,
                         ].join("\n")
@@ -1065,33 +1077,33 @@ export function PharmacistQueueView({
                         }
                         toast.success(
                           selectedRx.status === "PENDING"
-                            ? "Bilingual counseling label copied & Step 3 checked."
-                            : "Bilingual counseling label copied."
+                            ? "EN/BM counseling slip copied & Step 3 checked."
+                            : "EN/BM counseling slip copied."
                         )
                       }}
                     >
                       <CopyIcon className="size-3.5" />
-                      Copy
+                      <span className="sr-only">Copy</span>
                     </Button>
-                    {selectedRx.status === "PENDING" && (
-                      <Button
-                        size="xs"
-                        variant="outline"
-                        className="min-h-11 sm:min-h-8"
-                        onClick={() => {
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      className="min-h-11 sm:min-h-8"
+                      onClick={() => {
+                        if (selectedRx.status === "PENDING") {
                           setCheckCounseling(true)
-                          window.print()
-                        }}
-                      >
-                        <PrinterIcon className="size-3.5 text-primary" />
-                        Print
-                      </Button>
-                    )}
+                        }
+                        window.print()
+                      }}
+                    >
+                      <PrinterIcon className="size-3.5 text-primary" />
+                      Print
+                    </Button>
                   </div>
                 )}
               </div>
 
-              <div className="flex flex-1 flex-col gap-3 p-4">
+              <div className="flex flex-1 flex-col justify-between gap-4 p-4 sm:p-5">
                 {loadingGuide ? (
                   <div className="space-y-3">
                     <div className="space-y-1.5 rounded-md bg-background p-3">
@@ -1102,69 +1114,151 @@ export function PharmacistQueueView({
                     <div className="space-y-1.5 rounded-md bg-accent p-3">
                       <Skeleton className="h-3.5 w-36" />
                       <Skeleton className="h-4 w-full" />
-                      <Skeleton className="h-4 w-4/5" />
                     </div>
                   </div>
                 ) : (
                   activeCounselingData && (
-                    <div className="divide-y divide-divider">
-                      <div className="space-y-1 pb-3">
-                        <p className="text-[13px] font-semibold text-foreground">
-                          Key safety &amp; interaction precautions
-                        </p>
-                        <ul className="list-disc space-y-1 pl-4 text-[13px] leading-snug text-pretty text-muted-foreground">
-                          {activeCounselingData.keyPrecautions.map(
-                            (tip, idx) => (
-                              <li key={idx}>
-                                {tip.replace(/(\S+)\s+(\S+)$/, "$1\u00A0$2")}
-                              </li>
-                            )
+                    <>
+                      <div className="space-y-4">
+                        {/* Precautions Shown ONLY When Allergies / Override / Tailored Alerts Exist */}
+                        {activeCounselingData.keyPrecautions.length > 0 && (
+                          <div className="space-y-1.5 rounded-lg border border-clinical-amber-border/70 bg-clinical-amber-soft/50 px-3 py-2.5">
+                            <p className="text-[13px] font-semibold text-foreground">
+                              Precautions
+                            </p>
+                            <ul className="list-disc space-y-1 pl-4 text-[13px] leading-snug text-foreground/90">
+                              {activeCounselingData.keyPrecautions.map(
+                                (tip, idx) => (
+                                  <li key={idx}>{tip}</li>
+                                )
+                              )}
+                            </ul>
+                          </div>
+                        )}
+
+                        {/* ENGLISH LABEL BLOCK (Visible on EN tab & Always Printed) */}
+                        <div
+                          className={
+                            slipLang === "en"
+                              ? "space-y-3"
+                              : "hidden space-y-3 print:block"
+                          }
+                        >
+                          <p className="hidden text-[13px] font-semibold text-foreground print:block">
+                            English medication guide
+                          </p>
+                          {counselingGuide ? (
+                            <p className="text-sm leading-relaxed text-pretty text-foreground/90">
+                              {counselingGuide.data.summaryEn}
+                            </p>
+                          ) : (
+                            <ul className="divide-y divide-divider">
+                              {selectedRx.items.map((item) => (
+                                <li
+                                  key={`en-${item.item_id}`}
+                                  className="space-y-0.5 py-2.5 first:pt-0 last:pb-0"
+                                >
+                                  <div className="flex items-baseline justify-between gap-2">
+                                    <span className="text-sm font-medium text-foreground">
+                                      {item.medication_name}
+                                    </span>
+                                    <span className="shrink-0 text-[13px] text-muted-foreground tabular-nums">
+                                      {item.duration_days}{" "}
+                                      {item.duration_days === 1
+                                        ? "day"
+                                        : "days"}
+                                    </span>
+                                  </div>
+                                  <p className="text-[13px] leading-snug text-muted-foreground">
+                                    {item.instructions}
+                                  </p>
+                                </li>
+                              ))}
+                            </ul>
                           )}
-                        </ul>
+                          <p className="border-t border-divider pt-3 text-[13px] leading-snug text-muted-foreground">
+                            <strong className="font-medium text-foreground">
+                              Missed dose:
+                            </strong>{" "}
+                            {activeCounselingData.missedDoseEn}
+                          </p>
+                        </div>
+
+                        {/* BAHASA MELAYU LABEL BLOCK (Visible on BM tab & Always Printed) */}
+                        <div
+                          className={
+                            slipLang === "bm"
+                              ? "space-y-3"
+                              : "hidden space-y-3 print:block print:border-t print:border-divider print:pt-3"
+                          }
+                        >
+                          <p className="hidden text-[13px] font-semibold text-primary print:block">
+                            Panduan Bahasa Melayu
+                          </p>
+                          {counselingGuide ? (
+                            <p className="text-sm leading-relaxed text-pretty text-foreground/90">
+                              {counselingGuide.data.summaryBm}
+                            </p>
+                          ) : (
+                            <ul className="divide-y divide-divider">
+                              {selectedRx.items.map((item) => (
+                                <li
+                                  key={`bm-${item.item_id}`}
+                                  className="space-y-0.5 py-2.5 first:pt-0 last:pb-0"
+                                >
+                                  <div className="flex items-baseline justify-between gap-2">
+                                    <span className="text-sm font-medium text-foreground">
+                                      {item.medication_name}
+                                    </span>
+                                    <span className="shrink-0 text-[13px] text-muted-foreground tabular-nums">
+                                      {item.duration_days} hari
+                                    </span>
+                                  </div>
+                                  <p className="text-[13px] leading-snug text-muted-foreground">
+                                    {translateMedicationInstructionBm(
+                                      item.medication_name,
+                                      item.instructions,
+                                      item.duration_days
+                                    )}
+                                  </p>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                          <p className="border-t border-divider pt-3 text-[13px] leading-snug text-muted-foreground">
+                            <strong className="font-medium text-foreground">
+                              Terlupa dos:
+                            </strong>{" "}
+                            {activeCounselingData.missedDoseBm}
+                          </p>
+                        </div>
                       </div>
 
-                      <div className="space-y-1 py-3">
-                        <p className="text-[13px] font-semibold text-foreground">
-                          English patient guidance
-                        </p>
-                        <p className="max-w-[54ch] text-sm leading-relaxed text-pretty text-foreground/90">
-                          {activeCounselingData.summaryEn.replace(
-                            /(\S+)\s+(\S+)$/,
-                            "$1\u00A0$2"
-                          )}
-                        </p>
-                        <p className="max-w-[54ch] pt-0.5 text-[13px] text-pretty text-muted-foreground">
-                          <strong className="font-medium text-foreground">
-                            Missed dose:
-                          </strong>{" "}
-                          {activeCounselingData.missedDoseEn.replace(
-                            /(\S+)\s+(\S+)$/,
-                            "$1\u00A0$2"
-                          )}
-                        </p>
-                      </div>
-
-                      <div className="space-y-1 pt-3">
-                        <p className="text-[13px] font-semibold text-primary">
-                          Panduan Bahasa Melayu
-                        </p>
-                        <p className="max-w-[54ch] text-sm leading-relaxed text-pretty text-foreground/90">
-                          {activeCounselingData.summaryBm.replace(
-                            /(\S+)\s+(\S+)$/,
-                            "$1\u00A0$2"
-                          )}
-                        </p>
-                        <p className="max-w-[54ch] pt-0.5 text-[13px] text-pretty text-muted-foreground">
-                          <strong className="font-medium text-foreground">
-                            Jika terlupa dos:
-                          </strong>{" "}
-                          {activeCounselingData.missedDoseBm.replace(
-                            /(\S+)\s+(\S+)$/,
-                            "$1\u00A0$2"
-                          )}
-                        </p>
-                      </div>
-                    </div>
+                      {selectedRx.status === "PENDING" && (
+                        <div className="no-print flex items-center justify-between gap-2 border-t border-divider pt-3 text-xs text-muted-foreground">
+                          <span>Prints in both EN &amp; BM</span>
+                          <div className="flex items-center gap-3">
+                            {counselingGuide && (
+                              <button
+                                type="button"
+                                onClick={() => setCounselingGuide(null)}
+                                className="inline-flex min-h-11 cursor-pointer items-center rounded font-medium text-muted-foreground hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-7"
+                              >
+                                Reset
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              disabled={loadingGuide}
+                              onClick={handleGenerateCounselingGuide}
+                              className="inline-flex min-h-11 cursor-pointer items-center rounded font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60 sm:min-h-7"
+                            >
+                              {loadingGuide ? "Tailoring..." : "Tailor wording"}
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </>
                   )
                 )}
               </div>

@@ -188,8 +188,8 @@ function runAssistantFallback(params: {
 
     return {
       reply: isBm
-        ? `Ringkasan operasi semasa ${branchCount} cawangan ${clinicShort}:\n- **${metrics.registeredPatientsCount ?? 0} pesakit berdaftar** dan **${metrics.activeVisits ?? 0} lawatan aktif** (**${metrics.teleconsultPct ?? 0}%** telekonsultasi, sasaran **${targetPct}%**).\n- Farmasi: **${metrics.pendingRx ?? 0} pending**, **${metrics.dispensedRx ?? 0} didispens**.\n- Tadbir urus: **${metrics.auditCount ?? 0} rekod audit PDPA** append-only.`
-        : `Live ${branchCount}-branch ${clinicShort} snapshot:\n- **${metrics.registeredPatientsCount ?? 0} registered patients** and **${metrics.activeVisits ?? 0} active visits** (**${metrics.teleconsultPct ?? 0}%** telemedicine vs **${targetPct}%** target).\n- Pharmacy: **${metrics.pendingRx ?? 0} pending**, **${metrics.dispensedRx ?? 0} dispensed**.\n- Governance: **${metrics.auditCount ?? 0} append-only PDPA audit events**.`,
+        ? `Ringkasan operasi semasa ${branchCount} cawangan ${clinicShort}:\n- **${metrics.registeredPatientsCount ?? 0} pesakit berdaftar** dan **${metrics.activeVisits ?? 0} lawatan aktif** (**${metrics.teleconsultPct ?? 0}%** telekonsultasi, sasaran **${targetPct}%**).\n- Farmasi: **${metrics.pendingRx ?? 0} pending**, **${metrics.dispensedRx ?? 0} didispens**.\n- Tadbir urus: **${metrics.auditCount ?? 0} rekod audit klinik**.`
+        : `Live ${branchCount}-branch ${clinicShort} snapshot:\n- **${metrics.registeredPatientsCount ?? 0} registered patients** and **${metrics.activeVisits ?? 0} active visits** (**${metrics.teleconsultPct ?? 0}%** telemedicine vs **${targetPct}%** target).\n- Pharmacy: **${metrics.pendingRx ?? 0} pending**, **${metrics.dispensedRx ?? 0} dispensed**.\n- Governance: **${metrics.auditCount ?? 0} clinic audit events**.`,
       highlights: [
         { label: "Teleconsult", value: `${metrics.teleconsultPct ?? 0}%` },
         { label: "Pending Rx", value: String(metrics.pendingRx ?? 0) },

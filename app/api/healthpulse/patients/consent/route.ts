@@ -49,6 +49,24 @@ export async function PATCH(req: Request) {
     const now = new Date().toISOString()
     const { consentTriageAi, consentSmsReminders } = parsed.data
 
+    const { data: currentRow } = await sb
+      .from("patients")
+      .select("consent_triage_ai, consent_sms_reminders, pdpa_consent_at")
+      .eq("patient_id", session.patientId)
+      .maybeSingle()
+
+    if (
+      currentRow &&
+      Boolean(currentRow.consent_triage_ai) === consentTriageAi &&
+      Boolean(currentRow.consent_sms_reminders) === consentSmsReminders
+    ) {
+      return NextResponse.json({
+        ok: true,
+        unchanged: true,
+        pdpaConsentAt: currentRow.pdpa_consent_at ?? now,
+      })
+    }
+
     const { error } = await sb
       .from("patients")
       .update({
@@ -73,7 +91,7 @@ export async function PATCH(req: Request) {
       action: "UPDATE_PDPA_CONSENT",
       target_entity: "PATIENTS",
       target_id: session.patientId,
-      details: `PDPA 2010 consent updated (Pre-Triage: ${consentTriageAi ? "Opt-In" : "Declined"}, Reminders: ${consentSmsReminders ? "Opt-In" : "Declined"}).`,
+      details: `Privacy preferences updated (Pre-triage: ${consentTriageAi ? "On" : "Off"}, Reminders: ${consentSmsReminders ? "On" : "Off"}).`,
       created_at: now,
     })
 

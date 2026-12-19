@@ -130,7 +130,7 @@ export function PatientRecordsView() {
                 {network.name} ({network.regionShort})
               </p>
               <p className="mt-0.5 text-base font-semibold text-foreground">
-                Unified patient health summary &amp; e-prescription record
+                Patient health summary &amp; e-prescription record
               </p>
               <p className="text-xs text-muted-foreground">
                 {state.branches.map((b) => formatBranchShort(b.name)).join(" · ")}
@@ -314,14 +314,13 @@ export function PatientRecordsView() {
             mobilePane === "visits" ? "block" : "hidden"
           }`}
         >
-          <div className="hidden border-b border-divider pb-2.5 lg:block print:block">
+          <div className="hidden items-baseline justify-between gap-2 border-b border-divider pb-2.5 lg:flex print:flex">
             <h2 className="text-[15px] font-semibold text-foreground">
               Visit history
             </h2>
-            <p className="text-[13px] text-muted-foreground tabular-nums">
-              {records.length} recorded visits across {network.shortName}{" "}
-              clinics.
-            </p>
+            <span className="text-xs font-medium text-muted-foreground tabular-nums">
+              {records.length}
+            </span>
           </div>
 
           {records.length === 0 ? (
@@ -412,7 +411,7 @@ export function PatientRecordsView() {
                           type="button"
                           disabled={explainingId === rec.record_id}
                           onClick={() => void handleExplainRecord(rec.record_id)}
-                          className="no-print inline-flex min-h-11 cursor-pointer items-center rounded-md border border-border bg-surface-subtle px-3 py-1.5 text-[13px] font-medium text-primary transition-colors hover:border-primary/40 hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-wait disabled:opacity-65 sm:min-h-8.5 sm:px-2.5 sm:py-1"
+                          className="no-print inline-flex min-h-11 cursor-pointer items-center rounded px-1 text-[13px] font-medium text-primary transition-colors hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-wait disabled:opacity-65 sm:min-h-7"
                         >
                           {explainingId === rec.record_id
                             ? "Preparing EN / BM guide..."
@@ -490,15 +489,13 @@ export function PatientRecordsView() {
             mobilePane === "prescriptions" ? "block border-t-0" : "hidden"
           }`}
         >
-          <div className="hidden border-b border-divider pb-2.5 lg:block print:block">
+          <div className="hidden items-baseline justify-between gap-2 border-b border-divider pb-2.5 lg:flex print:flex">
             <h2 className="text-[15px] font-semibold text-foreground">
               Prescriptions
             </h2>
-            <p className="text-[13px] text-muted-foreground tabular-nums">
-              {prescriptions.length}{" "}
-              {prescriptions.length === 1 ? "prescription" : "prescriptions"} ·{" "}
-              {network.pharmacyName}
-            </p>
+            <span className="text-xs font-medium text-muted-foreground tabular-nums">
+              {prescriptions.length}
+            </span>
           </div>
 
           {prescriptions.length === 0 ? (
@@ -573,10 +570,10 @@ export function PatientRecordsView() {
                       }`}
                     >
                       {(rx.status === "DISPENSED"
-                        ? `Dispensed at ${getBranchName(rx.branch_id)} Pharmacy.`
+                        ? `Picked up · ${formatBranchShort(getBranchName(rx.branch_id))}`
                         : isHeld
-                          ? `On hold — pharmacy is confirming a clinical detail with ${rx.doctor_name} before counter pickup.`
-                          : `Being verified at ${getBranchName(rx.branch_id)} Pharmacy for counter pickup.`
+                          ? `On hold · confirming with ${rx.doctor_name}`
+                          : `Verifying · ${formatBranchShort(getBranchName(rx.branch_id))}`
                       ).replace(/(\S+)\s+(\S+)$/, "$1\u00A0$2")}
                     </p>
                     <div className="no-print flex items-center gap-1">
