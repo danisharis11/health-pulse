@@ -15,7 +15,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useHealthPulse } from "@/hooks/use-healthpulse"
-import { formatFrequencyPlain, formatShortTimestamp } from "@/lib/format"
+import { formatFrequencyPatient, formatShortTimestamp } from "@/lib/format"
 
 export function PatientRecordsView() {
   const {
@@ -122,11 +122,11 @@ export function PatientRecordsView() {
               <span className="clinical-code">{activePatient.ic_masked}</span>
             </p>
             <p>
-              <strong>Demographics:</strong> {activePatient.age}y ·{" "}
+              <strong>Patient details:</strong> {activePatient.age}y ·{" "}
               {activePatient.gender} · Blood {activePatient.blood_type}
             </p>
             <p>
-              <strong>Primary Branch:</strong>{" "}
+              <strong>Primary branch:</strong>{" "}
               {getBranchName(activePatient.primary_branch_id)}
             </p>
           </div>
@@ -138,12 +138,12 @@ export function PatientRecordsView() {
                 : "border-clinical-emerald-border bg-clinical-emerald-soft text-clinical-emerald"
             }`}
           >
-            <strong>Recorded Drug Allergies: </strong>
+            <strong>Recorded drug allergies: </strong>
             {activePatient.allergies.length > 0
               ? activePatient.allergies
                   .map((a) => `${a.allergen} (${a.reaction} - ${a.severity})`)
                   .join("; ")
-              : "NKA (No Known Drug Allergies Recorded)"}
+              : "No known drug allergies recorded"}
           </div>
         </div>
       )}
@@ -154,7 +154,7 @@ export function PatientRecordsView() {
           <h1 className="text-[19px] leading-tight font-semibold tracking-tight text-balance text-foreground">
             Health records
           </h1>
-          <p className="text-xs text-pretty text-muted-foreground">
+          <p className="text-[13px] text-pretty text-muted-foreground">
             Synced across all {state.branches.length} Harmoni Care Batu
             Pahat&nbsp;clinics.
           </p>
@@ -219,7 +219,7 @@ export function PatientRecordsView() {
       )}
 
       {/* Viewport-Locked Split-Pane Record Sheet (Zero Page Scroll on 1280x800) */}
-      <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-border bg-card shadow-2xs lg:h-[calc(100dvh-13rem)] lg:min-h-[480px] lg:grid-cols-12 lg:divide-x lg:divide-divider print:h-auto print:min-h-0 print:grid-cols-1 print:divide-x-0 print:overflow-visible">
+      <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-border bg-card shadow-2xs lg:h-[calc(100dvh-13.75rem)] lg:min-h-[460px] lg:grid-cols-12 lg:divide-x lg:divide-divider print:h-auto print:min-h-0 print:grid-cols-1 print:divide-x-0 print:overflow-visible print:bg-white">
         {/* Visit History */}
         <section className="min-w-0 p-4 sm:p-5 lg:col-span-7 lg:overflow-y-auto print:col-span-1 print:overflow-visible">
           <div className="border-b border-divider pb-2.5">
@@ -326,7 +326,7 @@ export function PatientRecordsView() {
                             : "Explain in plain EN / BM"}
                         </button>
                       ) : (
-                        <div className="mt-1.5 space-y-2 border-l-2 border-primary bg-surface-subtle/75 py-2.5 pr-3 pl-3.5 text-[13px] leading-relaxed print:bg-white">
+                        <div className="mt-1.5 space-y-2 rounded-lg border border-accent-border bg-surface-subtle/75 p-3 text-[13px] leading-relaxed print:border-border print:bg-white">
                           <div className="flex items-center justify-between gap-2">
                             <span className="font-semibold text-foreground">
                               Plain-language visit guide (EN / BM)
@@ -447,8 +447,9 @@ export function PatientRecordsView() {
                           </span>
                         </div>
                         <p className="text-[13px] text-muted-foreground tabular-nums">
-                          {item.dosage} · {formatFrequencyPlain(item.frequency)}{" "}
-                          · {item.duration_days} days
+                          {item.dosage} ·{" "}
+                          {formatFrequencyPatient(item.frequency)} ·{" "}
+                          {item.duration_days} days
                         </p>
                         <p className="text-[13px] text-muted-foreground">
                           {item.instructions}
@@ -464,11 +465,11 @@ export function PatientRecordsView() {
                         : `Being verified at ${getBranchName(rx.branch_id)} Pharmacy for counter pickup.`
                       ).replace(/(\S+)\s+(\S+)$/, "$1\u00A0$2")}
                     </p>
-                    <div className="no-print flex items-center gap-2">
+                    <div className="no-print flex items-center gap-1">
                       <button
                         type="button"
                         onClick={() => setActiveSection("patient-booking")}
-                        className="cursor-pointer rounded text-[13px] font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        className="inline-flex min-h-11 cursor-pointer items-center rounded px-1.5 text-[13px] font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-8"
                       >
                         Book refill
                       </button>
@@ -478,7 +479,7 @@ export function PatientRecordsView() {
                       <button
                         type="button"
                         onClick={() => setActiveSection("patient-messages")}
-                        className="cursor-pointer rounded text-[13px] font-medium text-muted-foreground hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        className="inline-flex min-h-11 cursor-pointer items-center rounded px-1.5 text-[13px] font-medium text-muted-foreground hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-8"
                       >
                         Ask doctor
                       </button>

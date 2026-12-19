@@ -11,10 +11,10 @@ import {
   CalendarCheckIcon,
   CaretDownIcon,
   ChatCircleTextIcon,
-  ChatTeardropTextIcon,
   CheckIcon,
   FileTextIcon,
   HeartbeatIcon,
+  LifebuoyIcon,
   ListIcon,
   MagnifyingGlassIcon,
   MapPinIcon,
@@ -31,8 +31,11 @@ import {
 } from "@phosphor-icons/react"
 import { cn } from "cn"
 
+import { AddAccountDialog } from "@/components/auth/add-account-dialog"
 import { AuthLandingView } from "@/components/auth/auth-landing-view"
+import { QuickCommandDialog } from "@/components/layout/quick-command-dialog"
 import { MotionReveal } from "@/components/shared/motion-reveal"
+import { PdpaConsentDialog } from "@/components/shared/pdpa-consent-dialog"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -56,7 +59,7 @@ import {
 } from "@/hooks/use-healthpulse"
 import { ROLE_ASSISTANT_META } from "@/lib/groq/assistant-policy"
 import { formatRM, formatShortName, getPersonInitials } from "@/lib/format"
-import type { UserRole } from "@/types/domain"
+import type { PrescriptionStatus, UserRole } from "@/types/domain"
 
 function WorkspacePanelSkeleton() {
   return (
@@ -77,27 +80,6 @@ function WorkspacePanelSkeleton() {
   )
 }
 
-const QuickCommandDialog = dynamic(
-  () =>
-    import("@/components/layout/quick-command-dialog").then(
-      (mod) => mod.QuickCommandDialog
-    ),
-  { ssr: false }
-)
-const PdpaConsentDialog = dynamic(
-  () =>
-    import("@/components/shared/pdpa-consent-dialog").then(
-      (mod) => mod.PdpaConsentDialog
-    ),
-  { ssr: false }
-)
-const AddAccountDialog = dynamic(
-  () =>
-    import("@/components/auth/add-account-dialog").then(
-      (mod) => mod.AddAccountDialog
-    ),
-  { ssr: false }
-)
 const RoleAssistantDrawer = dynamic(
   () =>
     import("@/components/shared/role-assistant-drawer").then(
@@ -176,23 +158,21 @@ export function HealthPulseShell() {
   } = useHealthPulse()
 
   const [cmdOpen, setCmdOpen] = React.useState(false)
-  const [cmdMounted, setCmdMounted] = React.useState(false)
   const [pdpaOpen, setPdpaOpen] = React.useState(false)
   const [addAccountOpen, setAddAccountOpen] = React.useState(false)
-  const [addAccountMounted, setAddAccountMounted] = React.useState(false)
   const [helpOpen, setHelpOpen] = React.useState(false)
   const [assistantOpen, setAssistantOpen] = React.useState(false)
-  const [pdpaMounted, setPdpaMounted] = React.useState(false)
   const [assistantMounted, setAssistantMounted] = React.useState(false)
   const [mobileNavOpen, setMobileNavOpen] = React.useState(false)
+  const [rxStatusFilter, setRxStatusFilter] = React.useState<
+    "ALL" | PrescriptionStatus
+  >("ALL")
 
   const openCmdPalette = React.useCallback(() => {
-    setCmdMounted(true)
     setCmdOpen(true)
   }, [])
 
   const openAddAccountDialog = React.useCallback(() => {
-    setAddAccountMounted(true)
     setAddAccountOpen(true)
   }, [])
 
@@ -209,7 +189,6 @@ export function HealthPulseShell() {
   }, [state.doctors])
 
   const openPdpaDialog = React.useCallback(() => {
-    setPdpaMounted(true)
     setPdpaOpen(true)
   }, [])
 
@@ -223,7 +202,6 @@ export function HealthPulseShell() {
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault()
-        setCmdMounted(true)
         setCmdOpen((open) => !open)
       }
     }
@@ -377,14 +355,18 @@ export function HealthPulseShell() {
   // Pharmacist live sorted queue for sidebar workbench (allergy-override pending first)
   const sidebarPrescriptions =
     activeRole === "PHARMACIST"
-      ? [...state.prescriptions].sort((a, b) => {
-          const rank = (rx: (typeof state.prescriptions)[number]) => {
-            if (rx.status === "PENDING" && rx.allergy_override_reason) return 0
-            if (rx.status === "PENDING") return 1
-            return 2
-          }
-          return rank(a) - rank(b)
-        })
+      ? [...state.prescriptions]
+          .filter((rx) =>
+            rxStatusFilter === "ALL" ? true : rx.status === rxStatusFilter
+          )
+          .sort((a, b) => {
+            const rank = (rx: (typeof state.prescriptions)[number]) => {
+              if (rx.status === "PENDING" && rx.allergy_override_reason) return 0
+              if (rx.status === "PENDING") return 1
+              return 2
+            }
+            return rank(a) - rank(b)
+          })
       : []
 
   const findBranch = (branchId?: string) =>
@@ -634,67 +616,104 @@ export function HealthPulseShell() {
             )
           })}
 
-          {/* Pharmacist Live Rx Queue Directly Inside Left Rail (Eliminates Wasted Single-Link Rail) */}
-          {activeRole === "PHARMACIST" && sidebarPrescriptions.length > 0 && (
-            <div className="space-y-1 pt-2">
+          {/* Pharmacist Live Rx Queue Directly Inside Left Rail (Single Desktop Queue Owner) */}
+          {activeRole === "PHARMACIST" && state.prescriptions.length > 0 && (
+            <div className="space-y-1.5 pt-2">
               <div className="mb-1.5 border-t border-sidebar-border" />
               <div className="flex items-center justify-between px-2 text-xs font-medium text-sidebar-muted">
                 <span>Live queue</span>
                 <span className="tabular-nums">{pendingRxCount} pending</span>
               </div>
-              <div className="space-y-1">
-                {sidebarPrescriptions.map((rx) => {
-                  const isSelected = rx.prescription_id === activePrescriptionId
-                  const isHeld = Boolean(heldPrescriptions[rx.prescription_id])
-                  const hasOverride = Boolean(rx.allergy_override_reason)
+              <div
+                role="group"
+                aria-label="Filter prescription queue"
+                className="grid grid-cols-3 gap-1 px-0.5"
+              >
+                {(
+                  [
+                    { value: "ALL", label: "All" },
+                    { value: "PENDING", label: "Pending" },
+                    { value: "DISPENSED", label: "Done" },
+                  ] as const
+                ).map((opt) => {
+                  const active = rxStatusFilter === opt.value
                   return (
                     <button
-                      key={rx.prescription_id}
+                      key={opt.value}
                       type="button"
-                      aria-pressed={isSelected}
-                      onClick={() => {
-                        setActivePrescriptionId(rx.prescription_id)
-                        setActiveSection("pharmacist-queue")
-                        if (isMobileDrawer) setMobileNavOpen(false)
-                      }}
+                      aria-pressed={active}
+                      onClick={() => setRxStatusFilter(opt.value)}
                       className={cn(
-                        "flex min-h-11 w-full cursor-pointer flex-col gap-0.5 rounded-lg border px-2.5 py-1.5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none sm:min-h-10",
-                        isSelected
-                          ? "border-primary/45 bg-sidebar-accent text-sidebar-accent-foreground"
-                          : "border-transparent bg-card/70 text-sidebar-foreground hover:border-sidebar-border hover:bg-card"
+                        "min-h-8 cursor-pointer rounded-md px-1.5 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none sm:min-h-7",
+                        active
+                          ? "bg-brand-blue font-semibold text-white"
+                          : "bg-card/80 text-sidebar-muted hover:bg-card hover:text-sidebar-foreground"
                       )}
                     >
-                      <div className="flex items-center justify-between gap-1.5">
-                        <span className="clinical-code truncate text-xs font-semibold">
-                          {rx.rx_code}
-                        </span>
-                        <span
-                          className={cn(
-                            "shrink-0 rounded px-1.5 py-0.5 text-xs font-semibold",
-                            rx.status === "DISPENSED"
-                              ? "bg-clinical-emerald-soft text-clinical-emerald"
-                              : isHeld
-                                ? "bg-clinical-amber-soft text-clinical-amber"
-                                : hasOverride
-                                  ? "bg-clinical-danger-soft text-clinical-danger"
-                                  : "bg-clinical-amber-soft text-clinical-amber"
-                          )}
-                        >
-                          {rx.status === "DISPENSED"
-                            ? "Dispensed"
-                            : isHeld
-                              ? "On hold"
-                              : hasOverride
-                                ? "Override"
-                                : "Pending"}
-                        </span>
-                      </div>
-                      <span className="truncate text-xs text-sidebar-muted">
-                        {formatShortName(rx.patient_name)}
-                      </span>
+                      {opt.label}
                     </button>
                   )
                 })}
+              </div>
+              <div className="space-y-1">
+                {sidebarPrescriptions.length === 0 ? (
+                  <p className="px-2 py-2 text-xs text-sidebar-muted">
+                    No prescriptions match this filter.
+                  </p>
+                ) : (
+                  sidebarPrescriptions.map((rx) => {
+                    const isSelected = rx.prescription_id === activePrescriptionId
+                    const isHeld = Boolean(heldPrescriptions[rx.prescription_id])
+                    const hasOverride = Boolean(rx.allergy_override_reason)
+                    return (
+                      <button
+                        key={rx.prescription_id}
+                        type="button"
+                        aria-pressed={isSelected}
+                        onClick={() => {
+                          setActivePrescriptionId(rx.prescription_id)
+                          setActiveSection("pharmacist-queue")
+                          if (isMobileDrawer) setMobileNavOpen(false)
+                        }}
+                        className={cn(
+                          "flex min-h-11 w-full cursor-pointer flex-col gap-0.5 rounded-lg border px-2.5 py-1.5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none sm:min-h-10",
+                          isSelected
+                            ? "border-primary/45 bg-sidebar-accent text-sidebar-accent-foreground"
+                            : "border-transparent bg-card/70 text-sidebar-foreground hover:border-sidebar-border hover:bg-card"
+                        )}
+                      >
+                        <div className="flex items-center justify-between gap-1.5">
+                          <span className="clinical-code truncate text-xs font-semibold">
+                            {rx.rx_code}
+                          </span>
+                          <span
+                            className={cn(
+                              "shrink-0 rounded px-1.5 py-0.5 text-xs font-semibold",
+                              rx.status === "DISPENSED"
+                                ? "bg-clinical-emerald-soft text-clinical-emerald"
+                                : isHeld
+                                  ? "bg-clinical-amber-soft text-clinical-amber"
+                                  : hasOverride
+                                    ? "bg-clinical-danger-soft text-clinical-danger"
+                                    : "bg-clinical-amber-soft text-clinical-amber"
+                            )}
+                          >
+                            {rx.status === "DISPENSED"
+                              ? "Dispensed"
+                              : isHeld
+                                ? "On hold"
+                                : hasOverride
+                                  ? "Override"
+                                  : "Pending"}
+                          </span>
+                        </div>
+                        <span className="truncate text-xs text-sidebar-muted">
+                          {formatShortName(rx.patient_name)}
+                        </span>
+                      </button>
+                    )
+                  })
+                )}
               </div>
             </div>
           )}
@@ -710,7 +729,7 @@ export function HealthPulseShell() {
                 }}
                 className="flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] font-medium text-primary transition-colors hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none"
               >
-                <ChatTeardropTextIcon className="size-4 shrink-0" weight="bold" />
+                <LifebuoyIcon className="size-4 shrink-0" weight="bold" />
                 <span className="truncate">{assistantMeta.name}</span>
               </button>
             )}
@@ -801,24 +820,26 @@ export function HealthPulseShell() {
         )}
 
         <div className="space-y-1">
-          <button
-            type="button"
-            onClick={() => {
-              if (isMobileDrawer) setMobileNavOpen(false)
-              openAddAccountDialog()
-            }}
-            className="flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs font-medium text-primary transition-colors hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none sm:min-h-8"
-          >
-            <UserPlusIcon className="size-3.5 shrink-0" />
-            <span className="truncate">Add account</span>
-          </button>
+          {activeRole !== "PATIENT" && (
+            <button
+              type="button"
+              onClick={() => {
+                if (isMobileDrawer) setMobileNavOpen(false)
+                openAddAccountDialog()
+              }}
+              className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs font-medium text-primary transition-colors hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none sm:min-h-8"
+            >
+              <UserPlusIcon className="size-3.5 shrink-0" />
+              <span className="truncate">Add account</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {
               if (isMobileDrawer) setMobileNavOpen(false)
               void signOut("current")
             }}
-            className="flex min-h-9.5 w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-sidebar-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-secondary focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none sm:min-h-8.5"
+            className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-sidebar-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-secondary focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none sm:min-h-8.5"
           >
             <SignOutIcon className="size-3.5 shrink-0 text-muted-foreground" />
             <span className="truncate">
@@ -903,8 +924,8 @@ export function HealthPulseShell() {
                   className={cn(
                     "hidden min-h-11 max-w-[200px] cursor-pointer items-center gap-1 rounded-full border px-2.5 text-xs font-medium whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:inline-flex",
                     hasSevereAllergy
-                      ? "border-clinical-danger-border bg-clinical-danger-soft text-clinical-danger"
-                      : "border-clinical-amber-border bg-clinical-amber-soft text-clinical-amber"
+                      ? "border-clinical-danger-border bg-card text-clinical-danger hover:bg-clinical-danger-soft"
+                      : "border-clinical-amber-border bg-card text-clinical-amber hover:bg-clinical-amber-soft"
                   )}
                 >
                   <ShieldWarningIcon
@@ -939,9 +960,10 @@ export function HealthPulseShell() {
               type="button"
               aria-label={`Open ${assistantMeta.name}`}
               onClick={openAssistantDrawer}
-              className="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-2.5 text-xs font-medium text-primary hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              className="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-1 rounded-lg border border-border bg-card px-2 text-xs font-medium text-primary hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:gap-1.5 sm:px-2.5"
             >
-              <ChatTeardropTextIcon className="size-4 shrink-0" weight="bold" />
+              <LifebuoyIcon className="size-4 shrink-0" weight="bold" />
+              <span className="sm:hidden">Guide</span>
               <span className="hidden sm:inline">
                 {assistantMeta.shortLabel}
               </span>
@@ -1069,8 +1091,8 @@ export function HealthPulseShell() {
                   className={cn(
                     "inline-flex h-7.5 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-xs font-semibold whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none",
                     hasSevereAllergy
-                      ? "border-clinical-danger-border bg-clinical-danger-soft text-clinical-danger hover:bg-clinical-danger-hover"
-                      : "border-clinical-amber-border bg-clinical-amber-soft text-clinical-amber"
+                      ? "border-clinical-danger-border bg-card text-clinical-danger hover:bg-clinical-danger-soft"
+                      : "border-clinical-amber-border bg-card text-clinical-amber hover:bg-clinical-amber-soft"
                   )}
                 >
                   <ShieldWarningIcon
@@ -1092,7 +1114,7 @@ export function HealthPulseShell() {
               onClick={openAssistantDrawer}
               className="inline-flex h-7.5 cursor-pointer items-center gap-1.5 rounded-full border border-border bg-card px-2.5 text-xs font-medium text-foreground transition-colors hover:border-primary/45 hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none"
             >
-              <ChatTeardropTextIcon
+              <LifebuoyIcon
                 className="size-3.5 shrink-0 text-primary"
                 weight="bold"
               />
@@ -1157,8 +1179,7 @@ export function HealthPulseShell() {
                       Symptom check
                     </h1>
                     <p className="text-[13px] text-muted-foreground">
-                      Private symptom check · Your NRIC and phone are hidden
-                      automatically
+                      Non-diagnostic care guide · Harmoni Care Batu Pahat
                     </p>
                   </div>
 
@@ -1184,7 +1205,12 @@ export function HealthPulseShell() {
               <SecureMessagingView perspective="DOCTOR" />
             )}
             {activeRole === "PHARMACIST" &&
-              activeSection === "pharmacist-queue" && <PharmacistQueueView />}
+              activeSection === "pharmacist-queue" && (
+                <PharmacistQueueView
+                  statusFilter={rxStatusFilter}
+                  onStatusFilterChange={setRxStatusFilter}
+                />
+              )}
             {activeRole === "ADMIN" &&
               (activeSection === "admin-analytics" ||
                 activeSection === "admin-schedules" ||
@@ -1238,32 +1264,34 @@ export function HealthPulseShell() {
         )}
       </div>
 
-      {/* ROLE-SCOPED LAZY KEYBOARD COMMAND PALETTE (Ctrl+K — All 4 Roles) */}
-      {cmdMounted && (
-        <QuickCommandDialog
-          open={cmdOpen}
-          onOpenChange={setCmdOpen}
-          roleName={roleName}
-          activeRole={activeRole}
-          assistantName={assistantMeta.name}
-          navItems={visibleNav.map((item) => ({
-            id: item.id,
-            label: item.label,
-            icon: item.icon,
-          }))}
-          otherSignedInAccounts={otherSignedInAccounts}
-          onSelectSection={setActiveSection}
-          onSwitchAccount={(userId) => void switchAccount(userId)}
-          onOpenAddAccount={openAddAccountDialog}
-          onOpenAssistant={openAssistantDrawer}
-          onOpenPdpa={openPdpaDialog}
-          onOpenHelp={() => setHelpOpen(true)}
-          onSignOut={() => void signOut()}
-        />
-      )}
+      {/* ROLE-SCOPED KEYBOARD COMMAND PALETTE (Ctrl+K — Statically Imported for Instant Solid Render) */}
+      <QuickCommandDialog
+        open={cmdOpen}
+        onOpenChange={setCmdOpen}
+        roleName={roleName}
+        activeRole={activeRole}
+        assistantName={assistantMeta.name}
+        navItems={visibleNav.map((item) => ({
+          id: item.id,
+          label: item.label,
+          icon: item.icon,
+        }))}
+        otherSignedInAccounts={otherSignedInAccounts}
+        onSelectSection={setActiveSection}
+        onSwitchAccount={(userId) => void switchAccount(userId)}
+        onOpenAddAccount={openAddAccountDialog}
+        onOpenAssistant={openAssistantDrawer}
+        onOpenPdpa={openPdpaDialog}
+        onOpenHelp={() => setHelpOpen(true)}
+        onToggleTheme={() =>
+          setTheme(resolvedTheme === "dark" ? "light" : "dark")
+        }
+        isDark={resolvedTheme === "dark"}
+        onSignOut={() => void signOut()}
+      />
 
       {/* PATIENT-ONLY PDPA CONSENT DIALOG */}
-      {pdpaMounted && activeRole === "PATIENT" && activePatient && (
+      {activeRole === "PATIENT" && activePatient && (
         <PdpaConsentDialog
           key={activePatient.patient_id}
           open={pdpaOpen}
@@ -1273,12 +1301,10 @@ export function HealthPulseShell() {
       )}
 
       {/* ADD ANOTHER ACCOUNT DIALOG (REAL AUTH + STAFF 2FA) */}
-      {addAccountMounted && (
-        <AddAccountDialog
-          open={addAccountOpen}
-          onOpenChange={setAddAccountOpen}
-        />
-      )}
+      <AddAccountDialog
+        open={addAccountOpen}
+        onOpenChange={setAddAccountOpen}
+      />
 
       {/* ROLE-AWARE CLINICAL ASSISTANT DRAWER */}
       {assistantMounted && (
@@ -1294,8 +1320,7 @@ export function HealthPulseShell() {
       <Dialog open={helpOpen} onOpenChange={setHelpOpen}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 pr-8">
-              <MapPinIcon className="size-4.5 text-primary" weight="bold" />
+            <DialogTitle className="pr-8">
               {activeRole === "PATIENT"
                 ? "Harmoni Care Batu Pahat clinics"
                 : "Harmoni Care branch directory"}

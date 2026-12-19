@@ -150,7 +150,22 @@ export function roundPercentagesTo100(counts: number[]): number[] {
 }
 
 /**
- * Expand shorthand clinical dosage frequencies into plain language for patients & handover review.
+ * Plain-English dosage frequency for patient-facing screens (NHS Content Style Guide — zero Latin shorthand).
+ */
+export function formatFrequencyPatient(frequency: string): string {
+  const upper = frequency.trim().toUpperCase()
+  if (upper.startsWith("TDS PRN")) return "Up to 3 times a day when needed"
+  if (upper.startsWith("OD")) return "Once a day"
+  if (upper.startsWith("BD")) return "Twice a day"
+  if (upper.startsWith("TDS")) return "3 times a day"
+  if (upper.startsWith("QID")) return "4 times a day"
+  if (upper.startsWith("ON")) return "Once at night"
+  if (upper.startsWith("PRN")) return "When needed"
+  return frequency.trim()
+}
+
+/**
+ * Expand shorthand clinical dosage frequencies into plain language for clinician & pharmacy review.
  */
 export function formatFrequencyPlain(frequency: string): string {
   const trimmed = frequency.trim()

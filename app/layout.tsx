@@ -52,6 +52,7 @@ export default function RootLayout({
           <Toaster
             position="bottom-right"
             offset={20}
+            mobileOffset={{ bottom: 72, left: 12, right: 12 }}
             duration={3000}
             visibleToasts={2}
             closeButton

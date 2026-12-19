@@ -76,7 +76,7 @@ function buildInstantCounselingDraft(
     "Verify patient identity (full name & masked NRIC) and explain dosage timing before\u00A0handover.",
     patient.allergies.length > 0
       ? `Recorded drug allergies: ${patient.allergies.map((a) => a.allergen).join(", ")}. Confirm zero\u00A0cross-sensitivity.`
-      : "No known drug allergies recorded (NKA). Advise patient to report any new rash or swelling\u00A0promptly.",
+      : "No known drug allergies recorded. Advise patient to report any new rash or swelling\u00A0promptly.",
   ]
   if (rx.allergy_override_reason) {
     precautions.unshift(
@@ -110,7 +110,13 @@ const FILTER_OPTIONS: Array<{
  * - Left (col-span-7): Medication verification table + 3-Point Safety Checklist + Flush Confirm Dispense
  * - Right (col-span-5): Always-visible BM/EN Counseling Label Card with 1-click Step 3 verification
  */
-export function PharmacistQueueView() {
+export function PharmacistQueueView({
+  statusFilter: controlledStatusFilter,
+  onStatusFilterChange,
+}: {
+  statusFilter?: "ALL" | PrescriptionStatus
+  onStatusFilterChange?: (next: "ALL" | PrescriptionStatus) => void
+} = {}) {
   const {
     state,
     activePrescriptionId,
@@ -121,9 +127,11 @@ export function PharmacistQueueView() {
     handleSessionExpired,
   } = useHealthPulse()
 
-  const [statusFilter, setStatusFilter] = React.useState<
+  const [internalStatusFilter, setInternalStatusFilter] = React.useState<
     "ALL" | PrescriptionStatus
   >("ALL")
+  const statusFilter = controlledStatusFilter ?? internalStatusFilter
+  const setStatusFilter = onStatusFilterChange ?? setInternalStatusFilter
 
   // Mandatory 3-Point Pharmacist Verification Checklist
   const [checkAllergy, setCheckAllergy] = React.useState(false)
@@ -290,9 +298,7 @@ export function PharmacistQueueView() {
         telemetry: ClinicalAssistTelemetry
       }
       setCounselingGuide(json)
-      toast.success(
-        `BM/EN patient counseling label ready (${json.telemetry.latencyMs} ms).`
-      )
+      toast.success("BM/EN patient counseling label ready.")
     } catch {
       toast.error("Unable to generate counseling label right now.")
     } finally {
@@ -317,14 +323,32 @@ export function PharmacistQueueView() {
       ? buildInstantCounselingDraft(selectedRx, patient)
       : null
 
+  const conflictingDispenseItems =
+    selectedRx && patient
+      ? selectedRx.items.filter((item) =>
+          Boolean(
+            checkAllergyConflict(
+              item.medication_name,
+              item.generic_class,
+              patient.allergies
+            )
+          )
+        )
+      : []
+  const hasSafetyEscalation = Boolean(
+    selectedRx?.allergy_override_reason ||
+      activeHold ||
+      conflictingDispenseItems.length > 0
+  )
+
   return (
     <div className="space-y-2.5">
       <h1 className="sr-only">
         Pharmacist Prescription Verification and Dispensing Queue
       </h1>
 
-      {/* 1. TOP HORIZONTAL RX QUEUE BAR (With Mobile Scroll Fade Cue) */}
-      <div className="no-print flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+      {/* 1. MOBILE / TABLET HORIZONTAL RX QUEUE BAR (Hidden on Desktop where Left Sidebar Owns Live Queue) */}
+      <div className="no-print flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center lg:hidden">
         <div
           role="group"
           aria-label="Filter prescription queue"
@@ -445,7 +469,7 @@ export function PharmacistQueueView() {
           />
 
           {/* 3. VIEWPORT-LOCKED SPLIT-PANE VERIFICATION + COUNSELING SHEET (Zero Page Scroll on 1280x800) */}
-          <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-border bg-card shadow-2xs xl:h-[calc(100dvh-11.75rem)] xl:min-h-[490px] xl:grid-cols-12 xl:divide-x xl:divide-divider print:h-auto print:min-h-0 print:grid-cols-1 print:divide-x-0 print:overflow-visible">
+          <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-border bg-card shadow-2xs xl:h-[calc(100dvh-9rem)] xl:min-h-[490px] xl:grid-cols-12 xl:divide-x xl:divide-divider print:h-auto print:min-h-0 print:grid-cols-1 print:divide-x-0 print:overflow-visible print:bg-white">
             {/* LEFT (col-span-7): Verification Items + Hairline Safety Checklist + Pinned Confirm Footer */}
             <div className="flex min-h-0 min-w-0 flex-col xl:col-span-7 print:col-span-1">
               <div className="flex shrink-0 items-start justify-between gap-3 border-b border-divider px-4 py-2.5 sm:px-5">
@@ -468,7 +492,9 @@ export function PharmacistQueueView() {
                   variant={
                     selectedRx.status === "DISPENSED" ? "dispensed" : "pending"
                   }
-                  className="shrink-0 whitespace-nowrap"
+                  className={`shrink-0 whitespace-nowrap ${
+                    selectedRx.status === "PENDING" ? "no-print" : ""
+                  }`}
                 >
                   {selectedRx.status === "DISPENSED" ? "Dispensed" : "Pending"}
                 </Badge>
@@ -706,12 +732,12 @@ export function PharmacistQueueView() {
 
                     {interactionCheck && (
                       <div
-                        className={`space-y-2 border-l-2 py-2.5 pr-3 pl-3.5 text-[13px] ${
+                        className={`space-y-2 rounded-lg border p-3 text-[13px] ${
                           interactionCheck.overallRisk === "ALERT"
-                            ? "border-destructive bg-clinical-danger-soft/75 text-foreground"
+                            ? "border-clinical-danger-border bg-clinical-danger-soft/75 text-foreground"
                             : interactionCheck.overallRisk === "CAUTION"
-                              ? "border-clinical-amber bg-clinical-amber-soft/75 text-foreground"
-                              : "border-clinical-emerald bg-clinical-emerald-soft/75 text-foreground"
+                              ? "border-clinical-amber-border bg-clinical-amber-soft/75 text-foreground"
+                              : "border-clinical-emerald-border bg-clinical-emerald-soft/75 text-foreground"
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
@@ -785,7 +811,11 @@ export function PharmacistQueueView() {
                           checked: checkCounseling,
                           setChecked: setCheckCounseling,
                           text: "Prepared and reviewed BM/EN dosage handover slip.",
-                          hint: activeCounselingData ? "BM/EN ready" : null,
+                          hint: checkCounseling
+                            ? "Reviewed"
+                            : activeCounselingData
+                              ? "See right pane"
+                              : null,
                         },
                       ].map((row) => (
                         <label
@@ -816,7 +846,9 @@ export function PharmacistQueueView() {
                               className={`shrink-0 whitespace-nowrap text-xs font-medium ${
                                 row.hint === "Override logged"
                                   ? "text-clinical-danger"
-                                  : "text-clinical-emerald"
+                                  : row.hint === "Reviewed"
+                                    ? "text-clinical-emerald"
+                                    : "text-muted-foreground"
                               }`}
                             >
                               {row.hint}
@@ -843,7 +875,9 @@ export function PharmacistQueueView() {
                   <div className="flex flex-wrap items-center gap-2">
                     <Button
                       type="button"
-                      variant="danger-outline"
+                      variant={
+                        hasSafetyEscalation ? "danger-outline" : "outline"
+                      }
                       className="min-h-11 sm:min-h-9"
                       onClick={() => {
                         setHoldReason(activeHold?.reason ?? "")
@@ -929,10 +963,13 @@ export function PharmacistQueueView() {
                   <h2 className="text-[15.5px] font-semibold text-foreground">
                     Counseling slip (BM / EN)
                   </h2>
-                  <p className="text-[13px] text-muted-foreground">
+                  <p className="no-print text-[13px] text-muted-foreground">
                     {counselingGuide
-                      ? `Refined bilingual slip · ${counselingGuide.telemetry.latencyMs} ms`
-                      : "Ready-to-handover bilingual draft"}
+                      ? "Refined bilingual slip ready for handover"
+                      : "Draft — review before printing"}
+                  </p>
+                  <p className="hidden text-[13px] text-muted-foreground print:block">
+                    Patient medication guide (BM / EN)
                   </p>
                 </div>
 
@@ -1008,6 +1045,21 @@ export function PharmacistQueueView() {
                     <div className="divide-y divide-divider">
                       <div className="space-y-1 pb-3">
                         <p className="text-[13px] font-semibold text-foreground">
+                          Key safety &amp; interaction precautions
+                        </p>
+                        <ul className="list-disc space-y-1 pl-4 text-[13px] leading-snug text-pretty text-muted-foreground">
+                          {activeCounselingData.keyPrecautions.map(
+                            (tip, idx) => (
+                              <li key={idx}>
+                                {tip.replace(/(\S+)\s+(\S+)$/, "$1\u00A0$2")}
+                              </li>
+                            )
+                          )}
+                        </ul>
+                      </div>
+
+                      <div className="space-y-1 py-3">
+                        <p className="text-[13px] font-semibold text-foreground">
                           English patient guidance
                         </p>
                         <p className="max-w-[54ch] text-sm leading-relaxed text-pretty text-foreground/90">
@@ -1027,7 +1079,7 @@ export function PharmacistQueueView() {
                         </p>
                       </div>
 
-                      <div className="space-y-1 py-3">
+                      <div className="space-y-1 pt-3">
                         <p className="text-[13px] font-semibold text-primary">
                           Panduan Bahasa Melayu
                         </p>
@@ -1046,21 +1098,6 @@ export function PharmacistQueueView() {
                             "$1\u00A0$2"
                           )}
                         </p>
-                      </div>
-
-                      <div className="space-y-1 pt-3">
-                        <p className="text-[13px] font-semibold text-foreground">
-                          Key safety &amp; interaction precautions
-                        </p>
-                        <ul className="list-disc space-y-1 pl-4 text-[13px] leading-snug text-pretty text-muted-foreground">
-                          {activeCounselingData.keyPrecautions.map(
-                            (tip, idx) => (
-                              <li key={idx}>
-                                {tip.replace(/(\S+)\s+(\S+)$/, "$1\u00A0$2")}
-                              </li>
-                            )
-                          )}
-                        </ul>
                       </div>
                     </div>
                   )
@@ -1185,7 +1222,7 @@ export function PharmacistQueueView() {
         </DialogContent>
       </Dialog>
 
-      {/* P0 F3: FINAL DISPENSE CONFIRMATION DIALOG */}
+      {/* P0 F4: FINAL DISPENSE CONFIRMATION DIALOG (Mirrors Doctor Allergy Override Warning) */}
       <AlertDialog
         open={dispenseConfirmOpen}
         onOpenChange={(open) => {
@@ -1206,13 +1243,50 @@ export function PharmacistQueueView() {
               <strong className="text-foreground">
                 {selectedRx?.patient_name}
               </strong>{" "}
-              and writes an immutable PDPA 2010 pharmacy log.
+              and writes a permanent Harmoni Care dispensing log.
             </AlertDialogDescription>
           </AlertDialogHeader>
+
+          {(selectedRx?.allergy_override_reason ||
+            conflictingDispenseItems.length > 0) && (
+            <div
+              role="alert"
+              className="space-y-1.5 rounded-lg border border-clinical-danger-border bg-clinical-danger-soft px-3.5 py-2.5 text-[13px] text-clinical-danger"
+            >
+              <p className="flex items-center gap-1.5 font-semibold">
+                <ShieldWarningIcon className="size-4 shrink-0" weight="fill" />
+                <span>Allergy override verification required</span>
+              </p>
+              {conflictingDispenseItems.length > 0 && (
+                <p className="text-foreground">
+                  Conflicting medication:{" "}
+                  <strong>
+                    {conflictingDispenseItems
+                      .map((i) => i.medication_name)
+                      .join(", ")}
+                  </strong>
+                </p>
+              )}
+              {selectedRx?.allergy_override_reason && (
+                <p className="text-foreground">
+                  Doctor justification:{" "}
+                  <span className="font-medium">
+                    &ldquo;{selectedRx.allergy_override_reason}&rdquo;
+                  </span>
+                </p>
+              )}
+            </div>
+          )}
+
           <AlertDialogFooter>
             <AlertDialogCancel disabled={dispensing}>Cancel</AlertDialogCancel>
             <AlertDialogAction
-              variant="clinical"
+              variant={
+                selectedRx?.allergy_override_reason ||
+                conflictingDispenseItems.length > 0
+                  ? "destructive"
+                  : "clinical"
+              }
               disabled={dispensing}
               onClick={() => void handleConfirmDispense()}
             >

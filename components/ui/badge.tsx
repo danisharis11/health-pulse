@@ -17,7 +17,7 @@ const badgeVariants = cva(
           "border-clinical-emerald-border bg-clinical-emerald-soft text-clinical-emerald",
         moderate:
           "border-clinical-amber-border bg-clinical-amber-soft text-clinical-amber",
-        high: "border-clinical-danger-border bg-clinical-danger-soft text-clinical-danger",
+        high: "border-clinical-high-border bg-clinical-high-soft text-clinical-high",
         emergency: "border-clinical-danger bg-destructive text-white",
         dispensed:
           "border-clinical-emerald-border bg-clinical-emerald-soft text-clinical-emerald",

@@ -46,6 +46,8 @@ import { useLocalMedia } from "@/hooks/use-local-media"
 import {
   buildUpcomingMalaysiaDates,
   formatRM,
+  formatShortName,
+  getMalaysiaTodayIso,
   getPersonInitials,
 } from "@/lib/format"
 import type { Appointment, ConsultationMode, Doctor } from "@/types/domain"
@@ -59,6 +61,35 @@ function getDoctorLanguagesLabel(doctor: Doctor): string {
     return "BM · EN · Tamil"
   }
   return "BM · EN"
+}
+
+function formatBranchShort(name?: string): string {
+  if (!name) return ""
+  return name
+    .replace(" Main Polyclinic (HQ)", " (HQ)")
+    .replace(" Town Centre Clinic", " Town Centre")
+    .replace(" Community Clinic", "")
+}
+
+function parseSlotMinutes(slot: string): number | null {
+  const m = /^(\d{1,2}):(\d{2})\s*(AM|PM)$/i.exec(slot.trim())
+  if (!m) return null
+  let hour = Number(m[1]) % 12
+  const min = Number(m[2])
+  if (m[3].toUpperCase() === "PM") hour += 12
+  return hour * 60 + min
+}
+
+function getMalaysiaNowMinutes(): number {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Kuala_Lumpur",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(new Date())
+  const h = Number(parts.find((p) => p.type === "hour")?.value ?? 0)
+  const m = Number(parts.find((p) => p.type === "minute")?.value ?? 0)
+  return h * 60 + m
 }
 
 function formatFullBookingDate(iso: string): string {
@@ -95,9 +126,30 @@ export function PatientAppointmentsView() {
     []
   )
 
-  const [selectedDate, setSelectedDate] = React.useState<string>(
-    () => bookingDates[0]?.iso ?? ""
+  const todayIso = bookingDates[0]?.iso ?? getMalaysiaTodayIso()
+  const nowMinutesMyt = React.useMemo(() => getMalaysiaNowMinutes(), [])
+
+  const isSlotElapsed = React.useCallback(
+    (slot: string, dateIso: string): boolean => {
+      if (dateIso !== todayIso) return false
+      const slotMin = parseSlotMinutes(slot)
+      if (slotMin === null) return false
+      return slotMin <= nowMinutesMyt + 15
+    },
+    [todayIso, nowMinutesMyt]
   )
+
+  const [selectedDate, setSelectedDate] = React.useState<string>(() => {
+    const anyFutureToday = state.doctors.some((doc) =>
+      doc.available_slots.some((slot) => {
+        const slotMin = parseSlotMinutes(slot)
+        return slotMin !== null && slotMin > getMalaysiaNowMinutes() + 15
+      })
+    )
+    return anyFutureToday
+      ? (bookingDates[0]?.iso ?? todayIso)
+      : (bookingDates[1]?.iso ?? bookingDates[0]?.iso ?? todayIso)
+  })
   const [apptViewTab, setApptViewTab] = React.useState<"book" | "visits">(
     "book"
   )
@@ -205,7 +257,9 @@ export function PatientAppointmentsView() {
 
   const getOpenSlotsForDoctor = (doc: Doctor, dateIso = selectedDate) => {
     const bookedTimes = getBookedTimesForDoctor(doc, dateIso)
-    return doc.available_slots.filter((slot) => !bookedTimes.has(slot))
+    return doc.available_slots.filter(
+      (slot) => !bookedTimes.has(slot) && !isSlotElapsed(slot, dateIso)
+    )
   }
 
   const getDateMeta = (iso: string) =>
@@ -238,7 +292,11 @@ export function PatientAppointmentsView() {
     setSlotConflict(null)
     setBookingDoctor(doctor)
     setSelectedSlot(slot)
-    setSelectedMode(doctor.teleconsult_enabled ? "TELEMEDICINE" : "IN_CLINIC")
+    setSelectedMode(
+      modeFilter === "IN_CLINIC" || !doctor.teleconsult_enabled
+        ? "IN_CLINIC"
+        : "TELEMEDICINE"
+    )
     setBookingReason(
       latestTriage && !latestTriage.red_flag_triggered
         ? `${latestTriage.symptom_chips.join(", ") || "Symptom review"} (${latestTriage.urgency_level.charAt(0) + latestTriage.urgency_level.slice(1).toLowerCase()} priority check)`
@@ -284,7 +342,17 @@ export function PatientAppointmentsView() {
   const getDoctorName = (id: string) =>
     state.doctors.find((d) => d.doctor_id === id)?.full_name || id
 
-  const nextUpcoming = activeAppointments[0] ?? null
+  const upcomingAppointments = activeAppointments.filter(
+    (a) => a.scheduled_date >= todayIso
+  )
+  const pastBookedAppointments = activeAppointments.filter(
+    (a) => a.scheduled_date < todayIso
+  )
+  const nextUpcoming =
+    upcomingAppointments[0] ?? pastBookedAppointments[0] ?? null
+  const isNextUpcomingPast = Boolean(
+    nextUpcoming && nextUpcoming.scheduled_date < todayIso
+  )
 
   return (
     <Tabs
@@ -364,7 +432,9 @@ export function PatientAppointmentsView() {
       {apptViewTab === "book" && nextUpcoming && (
         <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-border bg-card px-3.5 py-2.5 shadow-2xs">
           <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px]">
-            <Badge variant="verified">Next visit</Badge>
+            <Badge variant={isNextUpcomingPast ? "pending" : "verified"}>
+              {isNextUpcomingPast ? "Past visit · Reschedule" : "Next visit"}
+            </Badge>
             <span className="font-semibold text-foreground">
               {getDoctorName(nextUpcoming.doctor_id)}
             </span>
@@ -373,7 +443,7 @@ export function PatientAppointmentsView() {
               {nextUpcoming.scheduled_time}
             </span>
             <span className="hidden text-muted-foreground sm:inline">
-              {getBranchName(nextUpcoming.branch_id)} ·{" "}
+              {formatBranchShort(getBranchName(nextUpcoming.branch_id))} ·{" "}
               <span className="clinical-code font-medium text-foreground">
                 {formatRM(nextUpcoming.fee_rm)}
               </span>
@@ -389,7 +459,7 @@ export function PatientAppointmentsView() {
             )}
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            {nextUpcoming.mode === "TELEMEDICINE" && (
+            {!isNextUpcomingPast && nextUpcoming.mode === "TELEMEDICINE" && (
               <Button
                 size="xs"
                 variant="clinical"
@@ -436,71 +506,76 @@ export function PatientAppointmentsView() {
               </div>
             ) : (
               <div className="divide-y divide-divider">
-                {activeAppointments.map((appt) => (
-                  <div
-                    key={appt.appointment_id}
-                    className="flex flex-col gap-2.5 px-4 py-3 md:flex-row md:items-center md:justify-between"
-                  >
-                    <div className="min-w-0 space-y-0.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-[13px] font-semibold text-foreground tabular-nums">
-                          {getDateMeta(appt.scheduled_date).fullLabel} ·{" "}
-                          {appt.scheduled_time}
-                        </span>
-                        <span className="text-border" aria-hidden="true">
-                          ·
-                        </span>
-                        <span className="text-[13px] font-medium text-muted-foreground">
-                          {appt.mode === "TELEMEDICINE"
-                            ? "Telemedicine video"
-                            : "In-clinic visit"}
-                        </span>
-                        <Badge variant="verified">Confirmed</Badge>
+                {activeAppointments.map((appt) => {
+                  const isPastBooked = appt.scheduled_date < todayIso
+                  return (
+                    <div
+                      key={appt.appointment_id}
+                      className="flex flex-col gap-2.5 px-4 py-3 md:flex-row md:items-center md:justify-between"
+                    >
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-[13px] font-semibold text-foreground tabular-nums">
+                            {getDateMeta(appt.scheduled_date).fullLabel} ·{" "}
+                            {appt.scheduled_time}
+                          </span>
+                          <span className="text-border" aria-hidden="true">
+                            ·
+                          </span>
+                          <span className="text-[13px] font-medium text-muted-foreground">
+                            {appt.mode === "TELEMEDICINE"
+                              ? "Telemedicine video"
+                              : "In-clinic visit"}
+                          </span>
+                          <Badge variant={isPastBooked ? "pending" : "verified"}>
+                            {isPastBooked ? "Past date · Reschedule" : "Confirmed"}
+                          </Badge>
+                        </div>
+                        <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 text-[13.5px]">
+                          <span className="font-semibold text-foreground">
+                            {getDoctorName(appt.doctor_id)}
+                          </span>
+                          <span className="text-[13px] text-muted-foreground">
+                            {formatBranchShort(getBranchName(appt.branch_id))}
+                          </span>
+                          <span className="clinical-code text-[13px] font-semibold text-foreground">
+                            {formatRM(appt.fee_rm)}
+                          </span>
+                        </div>
+                        <p className="text-[13px] text-muted-foreground">
+                          {appt.reason}
+                        </p>
                       </div>
-                      <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 text-[13.5px]">
-                        <span className="font-semibold text-foreground">
-                          {getDoctorName(appt.doctor_id)}
-                        </span>
-                        <span className="text-[13px] text-muted-foreground">
-                          {getBranchName(appt.branch_id)}
-                        </span>
-                        <span className="clinical-code text-[13px] font-semibold text-foreground">
-                          {formatRM(appt.fee_rm)}
-                        </span>
-                      </div>
-                      <p className="text-[13px] text-muted-foreground">
-                        {appt.reason}
-                      </p>
-                    </div>
 
-                    <div className="flex shrink-0 flex-wrap items-center gap-2">
-                      {appt.mode === "TELEMEDICINE" && (
+                      <div className="flex shrink-0 flex-wrap items-center gap-2">
+                        {!isPastBooked && appt.mode === "TELEMEDICINE" && (
+                          <Button
+                            size="sm"
+                            variant="clinical"
+                            className="min-h-11 sm:min-h-8.5"
+                            onClick={() => {
+                              setPatientMicOn(true)
+                              setPatientCamOn(true)
+                              setAudioCheckPassed(false)
+                              setVideoRoomAppt(appt)
+                            }}
+                          >
+                            <VideoCameraIcon className="size-4" />
+                            Join video
+                          </Button>
+                        )}
                         <Button
                           size="sm"
-                          variant="clinical"
-                          className="min-h-10 sm:min-h-8.5"
-                          onClick={() => {
-                            setPatientMicOn(true)
-                            setPatientCamOn(true)
-                            setAudioCheckPassed(false)
-                            setVideoRoomAppt(appt)
-                          }}
+                          variant="danger-outline"
+                          className="min-h-11 sm:min-h-8.5"
+                          onClick={() => setCancelTarget(appt)}
                         >
-                          <VideoCameraIcon className="size-4" />
-                          Join video
+                          Cancel visit
                         </Button>
-                      )}
-                      <Button
-                        size="sm"
-                        variant="danger-outline"
-                        className="min-h-10 sm:min-h-8.5"
-                        onClick={() => setCancelTarget(appt)}
-                      >
-                        Cancel visit
-                      </Button>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  )
+                })}
               </div>
             )}
 
@@ -537,8 +612,9 @@ export function PatientAppointmentsView() {
                           <span className="font-semibold text-foreground">
                             {getDoctorName(appt.doctor_id)}
                           </span>
-                          <span className="clinical-code">
-                            {appt.scheduled_date} · {appt.scheduled_time}
+                          <span className="tabular-nums">
+                            {getDateMeta(appt.scheduled_date).fullLabel} ·{" "}
+                            {appt.scheduled_time}
                           </span>
                           <span>{getBranchName(appt.branch_id)}</span>
                         </div>
@@ -624,7 +700,7 @@ export function PatientAppointmentsView() {
                     type="button"
                     aria-pressed={active}
                     onClick={() => setModeFilter(opt.value)}
-                    className={`min-h-10 flex-1 cursor-pointer rounded-md border px-2.5 text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-7.5 sm:flex-none ${
+                    className={`min-h-11 flex-1 cursor-pointer rounded-md border px-2.5 text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-7.5 sm:flex-none ${
                       active
                         ? "border-surface-elevated-border bg-surface-elevated font-semibold text-foreground shadow-2xs"
                         : "border-transparent text-muted-foreground hover:text-foreground"
@@ -657,7 +733,7 @@ export function PatientAppointmentsView() {
 
         {/* Contextual Triage Specialty Filter Banner */}
         {recommendedSpecialtyFilter && (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-l-2 border-primary bg-surface-subtle/80 py-2 pr-3 pl-3.5 text-[13px]">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-accent-border bg-accent/60 px-3.5 py-2 text-[13px]">
             <span className="text-foreground">
               Filtered from your symptom check:{" "}
               <strong className="font-semibold text-primary">
@@ -762,31 +838,47 @@ export function PatientAppointmentsView() {
                   className="justify-between"
                 >
                   <CardContent className="flex flex-1 flex-col justify-between gap-2.5">
-                    <div className="space-y-1">
-                      <div className="flex items-baseline justify-between gap-2">
-                        <p className="truncate text-[14.5px] font-semibold text-foreground">
-                          {doc.full_name}
-                        </p>
+                    <div className="space-y-1.5">
+                      <div className="flex items-start justify-between gap-2.5">
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <span
+                            aria-hidden="true"
+                            className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-semibold text-accent-foreground"
+                          >
+                            {getPersonInitials(doc.full_name)}
+                          </span>
+                          <div className="min-w-0">
+                            <p
+                              title={doc.full_name}
+                              className="truncate text-[14.5px] font-semibold text-foreground"
+                            >
+                              {formatShortName(doc.full_name)}
+                            </p>
+                            <p className="truncate text-[13px] font-medium text-primary">
+                              {doc.specialty}
+                            </p>
+                          </div>
+                        </div>
                         <span className="clinical-code shrink-0 text-sm font-semibold text-foreground">
                           {formatRM(doc.consult_fee_rm)}
                         </span>
                       </div>
-                      <div className="flex flex-wrap items-center justify-between gap-1.5 text-[13px]">
-                        <span className="font-medium text-primary">
-                          {doc.specialty}
-                        </span>
-                        <span className="text-xs text-muted-foreground">
-                          {getDoctorLanguagesLabel(doc)}
-                        </span>
-                      </div>
+
                       <div className="flex items-center justify-between gap-2 pt-0.5 text-[13px] text-muted-foreground">
                         <span className="flex min-w-0 items-center gap-1 truncate">
                           <BuildingsIcon className="size-3.5 shrink-0" />
-                          <span className="truncate">{branch?.name}</span>
+                          <span className="truncate">
+                            {formatBranchShort(branch?.name)}
+                          </span>
                         </span>
                         <span className="shrink-0 rounded bg-secondary px-1.5 py-0.5 text-xs font-medium whitespace-nowrap text-foreground">
                           {doc.teleconsult_enabled ? "Video & Clinic" : "Clinic"}
                         </span>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                        <span>{getDoctorLanguagesLabel(doc)}</span>
+                        <span className="clinical-code">{doc.mmc_reg_no}</span>
                       </div>
                     </div>
 
@@ -796,31 +888,38 @@ export function PatientAppointmentsView() {
                           <ClockIcon className="size-3.5 shrink-0 text-primary" />
                           Next:{" "}
                           <strong className="font-semibold text-foreground tabular-nums">
-                            {openSlots[0] || "Full"}
+                            {openSlots[0] || "None left"}
                           </strong>
                         </span>
-                        <span className="text-xs">
-                          {dateMeta.shortLabel} ·{" "}
-                          <span className="clinical-code">{doc.mmc_reg_no}</span>
-                        </span>
+                        <span className="text-xs">{dateMeta.shortLabel}</span>
                       </div>
                       <div className="grid grid-cols-2 gap-1.5">
                         {doc.available_slots.map((slot) => {
                           const taken = bookedTimes.has(slot)
+                          const elapsed = !taken && isSlotElapsed(slot, selectedDate)
+                          const unavailable = taken || elapsed
                           return (
                             <button
                               key={slot}
                               type="button"
-                              disabled={taken}
+                              disabled={unavailable}
                               aria-label={
                                 taken
                                   ? `${slot} unavailable (booked)`
-                                  : `Book ${slot} with ${doc.full_name}`
+                                  : elapsed
+                                    ? `${slot} has already passed today`
+                                    : `Book ${slot} with ${doc.full_name}`
                               }
-                              title={taken ? "Slot already booked" : undefined}
+                              title={
+                                taken
+                                  ? "Slot already booked"
+                                  : elapsed
+                                    ? "Time has passed today"
+                                    : undefined
+                              }
                               onClick={() => openBookingModal(doc, slot)}
                               className={`min-h-11 rounded-md border px-2 text-center text-[13px] font-medium whitespace-nowrap tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:min-h-8.5 ${
-                                taken
+                                unavailable
                                   ? "cursor-not-allowed border-dashed border-border bg-surface-subtle text-muted-foreground line-through opacity-75"
                                   : "cursor-pointer border-input bg-background text-foreground hover:border-primary hover:bg-accent hover:text-accent-foreground"
                               }`}
@@ -837,6 +936,36 @@ export function PatientAppointmentsView() {
             })}
           </div>
         )}
+
+        {/* Clinic Operating Hours & Transparent Pricing Guarantee Strip */}
+        <div className="grid grid-cols-1 gap-2 rounded-xl border border-border bg-surface-subtle/60 px-4 py-3 text-[13px] sm:grid-cols-3 sm:gap-4">
+          <div className="space-y-0.5">
+            <p className="font-semibold text-foreground">
+              Open daily · 8:00 AM – 10:00 PM
+            </p>
+            <p className="text-xs text-muted-foreground">
+              Parit Raja HQ, Batu Pahat Town Centre &amp; Sri Gading
+            </p>
+          </div>
+          <div className="space-y-0.5">
+            <p className="font-semibold text-foreground">
+              Zero hidden booking fees
+            </p>
+            <p className="text-xs text-muted-foreground">
+              Pay only the listed doctor fee. RM 0.00 platform &amp; cancellation
+              charges.
+            </p>
+          </div>
+          <div className="space-y-0.5">
+            <p className="font-semibold text-foreground">
+              Unified Harmoni Care record
+            </p>
+            <p className="text-xs text-muted-foreground">
+              Visit notes and prescriptions sync securely across all{" "}
+              {state.branches.length} branches.
+            </p>
+          </div>
+        </div>
       </TabsContent>
 
       {/* Patient Video Consultation Room Dialog (100% Authentic Patient Controls) */}
@@ -909,7 +1038,7 @@ export function PatientAppointmentsView() {
                     {patientMicOn ? (
                       <MicrophoneIcon className="size-4" />
                     ) : (
-                      <MicrophoneSlashIcon className="size-4 text-destructive" />
+                      <MicrophoneSlashIcon className="size-4 text-clinical-danger" />
                     )}
                     {patientMicOn ? "Mic on" : "Muted"}
                   </Button>
@@ -926,7 +1055,7 @@ export function PatientAppointmentsView() {
                     {patientCamOn ? (
                       <VideoCameraIcon className="size-4" />
                     ) : (
-                      <VideoCameraSlashIcon className="size-4 text-destructive" />
+                      <VideoCameraSlashIcon className="size-4 text-clinical-danger" />
                     )}
                     {patientCamOn ? "Camera on" : "Camera off"}
                   </Button>
@@ -1088,6 +1217,7 @@ export function PatientAppointmentsView() {
                   id="booking-reason"
                   value={bookingReason}
                   onChange={(e) => setBookingReason(e.target.value)}
+                  className="h-11 sm:h-10"
                 />
               </div>
 
@@ -1147,7 +1277,7 @@ export function PatientAppointmentsView() {
             <AlertDialogTitle>Cancel this appointment?</AlertDialogTitle>
             <AlertDialogDescription>
               Your{" "}
-              <strong className="clinical-code text-foreground">
+              <strong className="font-semibold text-foreground tabular-nums">
                 {cancelTarget?.scheduled_time}
               </strong>{" "}
               slot with{" "}

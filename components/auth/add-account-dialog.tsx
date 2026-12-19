@@ -4,10 +4,6 @@ import * as React from "react"
 import {
   EyeIcon,
   EyeSlashIcon,
-  LockKeyIcon,
-  ShieldCheckIcon,
-  SignInIcon,
-  UserPlusIcon,
   WarningCircleIcon,
 } from "@phosphor-icons/react"
 import { toast } from "sonner"
@@ -154,18 +150,8 @@ export function AddAccountDialog({
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 pr-8">
-            {pendingMfa ? (
-              <>
-                <LockKeyIcon className="size-4.5 text-primary" weight="bold" />
-                Two-factor verification
-              </>
-            ) : (
-              <>
-                <UserPlusIcon className="size-4.5 text-primary" weight="bold" />
-                Sign in another account
-              </>
-            )}
+          <DialogTitle className="pr-8">
+            {pendingMfa ? "Two-factor verification" : "Sign in another account"}
           </DialogTitle>
           <DialogDescription>
             {pendingMfa
@@ -176,15 +162,17 @@ export function AddAccountDialog({
 
         {pendingMfa ? (
           <form onSubmit={handleVerifyMfa} className="space-y-4">
-            <div className="space-y-2 rounded-lg border border-border bg-surface-subtle p-3.5 text-xs">
-              <p className="font-semibold text-foreground">
-                Staff verification required ({pendingMfa.label})
-              </p>
-              <p className="leading-relaxed text-muted-foreground">
-                Delivered via {pendingMfa.deliveryChannel}. Valid for 5 minutes.
-              </p>
+            <div className="divide-y divide-divider rounded-lg border border-border bg-surface-subtle text-[13px]">
+              <div className="space-y-1 px-3.5 py-3">
+                <p className="font-semibold text-foreground">
+                  Staff verification required ({pendingMfa.label})
+                </p>
+                <p className="leading-relaxed text-muted-foreground">
+                  Delivered via {pendingMfa.deliveryChannel}. Valid for 5 minutes.
+                </p>
+              </div>
               {pendingMfa.authenticatorCode && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-card px-3 py-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5">
                   <span className="text-muted-foreground">
                     One-time code:{" "}
                     <strong className="clinical-code text-sm tracking-wider text-primary">
@@ -192,7 +180,7 @@ export function AddAccountDialog({
                     </strong>
                   </span>
                   <div className="flex items-center gap-2">
-                    <span className="text-muted-foreground">
+                    <span className="text-xs text-muted-foreground">
                       Single-use · 5 min
                     </span>
                     <button
@@ -201,7 +189,7 @@ export function AddAccountDialog({
                         setMfaCode(pendingMfa.authenticatorCode ?? "")
                         setMfaError(null)
                       }}
-                      className="inline-flex min-h-11 cursor-pointer items-center rounded border border-border bg-surface-subtle px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-7 sm:px-2"
+                      className="inline-flex min-h-11 cursor-pointer items-center rounded border border-border bg-card px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-7 sm:px-2"
                     >
                       Fill code
                     </button>
@@ -213,7 +201,7 @@ export function AddAccountDialog({
             <div className="space-y-1.5">
               <label
                 htmlFor="add-acct-mfa"
-                className="block text-xs font-medium text-foreground"
+                className="block text-[13.5px] font-medium text-foreground"
               >
                 6-digit verification code
               </label>
@@ -269,7 +257,6 @@ export function AddAccountDialog({
                 className="min-h-11 sm:min-h-9"
                 disabled={submitting}
               >
-                <ShieldCheckIcon className="size-4" />
                 {submitting ? "Verifying..." : "Verify & switch"}
               </Button>
             </DialogFooter>
@@ -279,7 +266,7 @@ export function AddAccountDialog({
             <div className="space-y-1.5">
               <label
                 htmlFor="add-acct-email"
-                className="block text-xs font-medium text-foreground"
+                className="block text-[13.5px] font-medium text-foreground"
               >
                 Email address
               </label>
@@ -302,7 +289,7 @@ export function AddAccountDialog({
             <div className="space-y-1.5">
               <label
                 htmlFor="add-acct-password"
-                className="block text-xs font-medium text-foreground"
+                className="block text-[13.5px] font-medium text-foreground"
               >
                 Password
               </label>
@@ -366,7 +353,6 @@ export function AddAccountDialog({
                 className="min-h-11 sm:min-h-9"
                 disabled={submitting}
               >
-                <SignInIcon className="size-4" />
                 {submitting ? "Signing in..." : "Sign in & switch"}
               </Button>
             </DialogFooter>

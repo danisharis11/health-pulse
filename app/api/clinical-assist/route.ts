@@ -661,6 +661,8 @@ export async function POST(request: NextRequest) {
 
     let savedAudit: AuditLog | undefined
     if (pendingEmrAudit) {
+      const recWord =
+        pendingEmrAudit.recordCount === 1 ? "clinical record" : "clinical records"
       savedAudit = await insertAuditLog(sb, {
         actor_user_id: session.userId,
         actor_name: session.fullName,
@@ -669,7 +671,7 @@ export async function POST(request: NextRequest) {
         action: "VIEW_EMR",
         target_entity: "MEDICAL_RECORDS",
         target_id: pendingEmrAudit.patientId,
-        details: `Generated cross-branch EMR digest for ${pendingEmrAudit.patientMrn} (${pendingEmrAudit.recordCount} clinical record(s) reviewed via ${result.telemetry.inferenceMode}).`,
+        details: `Generated cross-branch EMR digest for ${pendingEmrAudit.patientMrn} (${pendingEmrAudit.recordCount} ${recWord} reviewed).`,
       })
     }
 

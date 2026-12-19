@@ -3,11 +3,13 @@
 import * as React from "react"
 import {
   ArrowsLeftRightIcon,
-  ChatTeardropTextIcon,
+  LifebuoyIcon,
   MapPinIcon,
+  MoonIcon,
   QuestionIcon,
   ShieldCheckIcon,
   SignOutIcon,
+  SunIcon,
   UserPlusIcon,
 } from "@phosphor-icons/react"
 
@@ -51,6 +53,8 @@ export function QuickCommandDialog({
   onOpenAssistant,
   onOpenPdpa,
   onOpenHelp,
+  onToggleTheme,
+  isDark,
   onSignOut,
 }: {
   open: boolean
@@ -66,6 +70,8 @@ export function QuickCommandDialog({
   onOpenAssistant: () => void
   onOpenPdpa: () => void
   onOpenHelp: () => void
+  onToggleTheme: () => void
+  isDark: boolean
   onSignOut: () => void
 }) {
   return (
@@ -117,8 +123,23 @@ export function QuickCommandDialog({
                 onOpenChange(false)
               }}
             >
-              <ChatTeardropTextIcon className="size-4 text-primary" />
+              <LifebuoyIcon className="size-4 text-primary" />
               <span>Open {assistantName}</span>
+            </CommandItem>
+            <CommandItem
+              onSelect={() => {
+                onToggleTheme()
+                onOpenChange(false)
+              }}
+            >
+              {isDark ? (
+                <SunIcon className="size-4 text-muted-foreground" />
+              ) : (
+                <MoonIcon className="size-4 text-muted-foreground" />
+              )}
+              <span>
+                {isDark ? "Switch to light mode" : "Switch to dark mode"}
+              </span>
             </CommandItem>
             <CommandItem
               onSelect={() => {

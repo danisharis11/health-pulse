@@ -3,9 +3,10 @@
 import * as React from "react"
 import {
   ArrowCounterClockwiseIcon,
-  ChatTeardropTextIcon,
+  ArrowUpRightIcon,
   CheckIcon,
   CopyIcon,
+  LifebuoyIcon,
   PaperPlaneRightIcon,
   PhoneCallIcon,
   ShieldCheckIcon,
@@ -151,7 +152,7 @@ function FormattedAssistantBody({ content }: { content: string }) {
               key={`oli-${startIdx}-${j}`}
               className="flex items-start gap-2 text-[13.5px] leading-relaxed text-foreground/95"
             >
-              <span className="clinical-code mt-0.5 shrink-0 text-xs font-semibold text-primary">
+              <span className="mt-0.5 shrink-0 text-xs font-semibold text-primary tabular-nums">
                 {j + 1}.
               </span>
               <span className="min-w-0 flex-1">
@@ -340,7 +341,7 @@ export function RoleAssistantDrawer({
         <SheetHeader className="border-b border-border bg-card px-4 py-3.5 pr-12 text-left sm:px-5">
           <div className="flex items-center justify-between gap-2">
             <SheetTitle className="flex min-w-0 items-center gap-2 text-[15.5px] font-semibold tracking-[-0.015em] text-foreground">
-              <ChatTeardropTextIcon
+              <LifebuoyIcon
                 className="size-4.5 shrink-0 text-primary"
                 weight="bold"
               />
@@ -367,7 +368,7 @@ export function RoleAssistantDrawer({
           </SheetDescription>
           {activeRole === "DOCTOR" && activePatient && (
             <div className="mt-1.5 flex flex-wrap items-center gap-1.5 rounded-md border border-border bg-surface-subtle px-2.5 py-1 text-xs text-muted-foreground">
-              <span>Grounded on:</span>
+              <span>Active patient:</span>
               <strong className="font-semibold text-foreground">
                 {activePatient.full_name}
               </strong>
@@ -381,7 +382,7 @@ export function RoleAssistantDrawer({
           )}
           {activeRole === "PHARMACIST" && activePrescription && (
             <div className="mt-1.5 flex flex-wrap items-center gap-1.5 rounded-md border border-border bg-surface-subtle px-2.5 py-1 text-xs text-muted-foreground">
-              <span>Grounded on:</span>
+              <span>Active prescription:</span>
               <strong className="clinical-code font-semibold text-foreground">
                 {activePrescription.rx_code}
               </strong>
@@ -412,8 +413,8 @@ export function RoleAssistantDrawer({
                   </p>
                   <p className="text-[13px] leading-relaxed text-muted-foreground">
                     Under Malaysia PDPA 2010, Care Guide is opt-in only. Turn on
-                    AI pre-triage &amp; guidance consent in Privacy &amp;
-                    consent anytime, or continue booking doctors directly.
+                    symptom guidance screening in Privacy &amp; consent anytime,
+                    or continue booking doctors directly.
                   </p>
                 </div>
               </div>
@@ -438,8 +439,8 @@ export function RoleAssistantDrawer({
                   Ask naturally in Bahasa Melayu or English
                 </p>
                 <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                  Grounded in live Harmoni Care records for your role, with
-                  automatic PDPA privacy and safety guardrails.
+                  Answers use your live Harmoni Care records with automatic
+                  privacy protection.
                 </p>
               </div>
 
@@ -454,9 +455,13 @@ export function RoleAssistantDrawer({
                       type="button"
                       disabled={loading}
                       onClick={() => void sendMessage(prompt)}
-                      className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-border bg-card px-3.5 py-2.5 text-left text-[13px] leading-snug text-foreground transition-colors hover:border-primary/40 hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-10"
+                      className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2.5 rounded-lg border border-border bg-card px-3.5 py-2.5 text-left text-[13px] leading-snug text-foreground transition-colors hover:border-primary/40 hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-10"
                     >
                       <span>{prompt}</span>
+                      <ArrowUpRightIcon
+                        className="size-3.5 shrink-0 text-muted-foreground"
+                        aria-hidden="true"
+                      />
                     </button>
                   ))}
                 </div>
@@ -491,7 +496,7 @@ export function RoleAssistantDrawer({
                             className="size-4 shrink-0"
                             weight="fill"
                           />
-                          <span>999 Emergency Red-Flag Override</span>
+                          <span>Emergency care notice — Call 999</span>
                         </div>
                       )}
                       {entry.status === "FILTERED" && (
@@ -500,7 +505,7 @@ export function RoleAssistantDrawer({
                             className="size-4 shrink-0"
                             weight="fill"
                           />
-                          <span>Role content policy applied</span>
+                          <span>Outside workspace scope</span>
                         </div>
                       )}
 
@@ -540,7 +545,7 @@ export function RoleAssistantDrawer({
                           </a>
                           <a
                             href={`tel:${emergency.phone.replace(/[^0-9+]/g, "")}`}
-                            className="clinical-code inline-flex min-h-11 items-center rounded-lg border border-clinical-danger-border bg-card px-3 text-xs font-medium text-clinical-danger hover:bg-surface-subtle focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-9.5"
+                            className="inline-flex min-h-11 items-center rounded-lg border border-clinical-danger-border bg-card px-3 text-xs font-medium text-clinical-danger tabular-nums hover:bg-surface-subtle focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-9.5"
                           >
                             {emergency.hospitalShort}: {emergency.phone}
                           </a>

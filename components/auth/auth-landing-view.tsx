@@ -336,6 +336,13 @@ export function AuthLandingView() {
 
   return (
     <div className="flex min-h-dvh flex-col bg-background text-foreground">
+      <a
+        href="#auth-main"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-brand-blue focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-white focus:ring-2 focus:ring-ring focus:outline-none"
+      >
+        Skip to main content
+      </a>
+
       {/* Quiet Top Bar */}
       <header className="sticky top-0 z-40 border-b border-divider bg-background/95 backdrop-blur-xs">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 px-4 sm:h-13 sm:gap-3 sm:px-6 lg:px-8">
@@ -383,7 +390,11 @@ export function AuthLandingView() {
       </header>
 
       {/* Asymmetric Editorial Split (7/5 Desktop — Borderless Left, Single Elevated Card Right) */}
-      <main className="mx-auto my-auto grid w-full max-w-6xl grid-cols-1 gap-6 px-4 py-5 sm:px-6 lg:grid-cols-12 lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-14 lg:gap-y-5 lg:px-8 lg:py-6">
+      <main
+        id="auth-main"
+        tabIndex={-1}
+        className="mx-auto my-auto grid w-full max-w-6xl grid-cols-1 gap-6 px-4 py-5 focus:outline-none sm:px-6 lg:grid-cols-12 lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-14 lg:gap-y-5 lg:px-8 lg:py-6"
+      >
         {/* 1. Editorial Headline & Live Operating Status (First in DOM & Mobile Visual Order) */}
         <MotionReveal className="lg:col-span-7 lg:col-start-1 lg:row-start-1 lg:pt-1">
           <div className="space-y-2.5">
@@ -427,7 +438,7 @@ export function AuthLandingView() {
                 {pendingMfa
                   ? "Two-factor verification"
                   : tab === "login"
-                    ? "Sign in"
+                    ? "Welcome back"
                     : "Create patient account"}
               </h2>
               <p className="text-[13.5px] text-muted-foreground">
@@ -614,7 +625,7 @@ export function AuthLandingView() {
                         <button
                           type="button"
                           onClick={() => setForgotOpen(true)}
-                          className="cursor-pointer rounded text-[13px] font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                          className="inline-flex min-h-9 cursor-pointer items-center rounded text-[13px] font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-0"
                         >
                           Forgot password?
                         </button>
@@ -686,7 +697,7 @@ export function AuthLandingView() {
                           setRegStep(1)
                           setLoginError(null)
                         }}
-                        className="cursor-pointer rounded font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        className="inline-flex min-h-9 cursor-pointer items-center rounded font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-0"
                       >
                         Register here
                       </button>
@@ -771,17 +782,23 @@ export function AuthLandingView() {
                         )}
                       </div>
 
-                      {/* NHS Digital 3-Field Birth Date (Zero US mm/dd/yyyy Confusion) */}
+                      {/* NHS Digital 3-Field Birth Date (Visible Labels + Standard Autocomplete) */}
                       <fieldset className="space-y-1">
                         <legend className="text-[13.5px] font-medium text-foreground">
                           Date of birth{" "}
                           <span className="text-clinical-danger">*</span>
                         </legend>
                         <div className="grid grid-cols-12 gap-2">
-                          <div className="col-span-3">
+                          <div className="col-span-3 space-y-0.5">
+                            <label
+                              htmlFor="landing-reg-dob-day"
+                              className="block text-xs text-muted-foreground"
+                            >
+                              Day
+                            </label>
                             <Input
                               id="landing-reg-dob-day"
-                              aria-label="Birth day (DD)"
+                              autoComplete="bday-day"
                               inputMode="numeric"
                               maxLength={2}
                               placeholder="DD"
@@ -798,13 +815,19 @@ export function AuthLandingView() {
                                 )
                                 clearRegFieldError("regDob")
                               }}
-                              className="h-11 text-center tabular-nums sm:h-10"
+                              className="h-11 text-center tabular-nums sm:h-9.5"
                             />
                           </div>
-                          <div className="col-span-3">
+                          <div className="col-span-3 space-y-0.5">
+                            <label
+                              htmlFor="landing-reg-dob-month"
+                              className="block text-xs text-muted-foreground"
+                            >
+                              Month
+                            </label>
                             <Input
                               id="landing-reg-dob-month"
-                              aria-label="Birth month (MM)"
+                              autoComplete="bday-month"
                               inputMode="numeric"
                               maxLength={2}
                               placeholder="MM"
@@ -821,13 +844,19 @@ export function AuthLandingView() {
                                 )
                                 clearRegFieldError("regDob")
                               }}
-                              className="h-11 text-center tabular-nums sm:h-10"
+                              className="h-11 text-center tabular-nums sm:h-9.5"
                             />
                           </div>
-                          <div className="col-span-6">
+                          <div className="col-span-6 space-y-0.5">
+                            <label
+                              htmlFor="landing-reg-dob-year"
+                              className="block text-xs text-muted-foreground"
+                            >
+                              Year
+                            </label>
                             <Input
                               id="landing-reg-dob-year"
-                              aria-label="Birth year (YYYY)"
+                              autoComplete="bday-year"
                               inputMode="numeric"
                               maxLength={4}
                               placeholder="YYYY"
@@ -844,13 +873,14 @@ export function AuthLandingView() {
                                 )
                                 clearRegFieldError("regDob")
                               }}
-                              className="h-11 tabular-nums sm:h-10"
+                              className="h-11 tabular-nums sm:h-9.5"
                             />
                           </div>
                         </div>
                         {regFieldErrors.regDob && (
                           <p
                             id="landing-reg-dob-err"
+                            role="alert"
                             className="text-[13px] text-clinical-danger"
                           >
                             {regFieldErrors.regDob}
@@ -866,6 +896,11 @@ export function AuthLandingView() {
                         <div
                           role="group"
                           aria-label="Select gender"
+                          aria-describedby={
+                            regFieldErrors.regGender
+                              ? "landing-reg-gender-err"
+                              : undefined
+                          }
                           className="grid grid-cols-2 gap-2"
                         >
                           {(["Female", "Male"] as const).map((option) => {
@@ -884,7 +919,7 @@ export function AuthLandingView() {
                                   setRegGender(option)
                                   clearRegFieldError("regGender")
                                 }}
-                                className={`min-h-11 cursor-pointer rounded-md border text-[13.5px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:min-h-10 ${
+                                className={`min-h-11 cursor-pointer rounded-md border text-[13.5px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:min-h-9.5 ${
                                   active
                                     ? "border-primary bg-accent font-semibold text-accent-foreground"
                                     : regFieldErrors.regGender
@@ -898,7 +933,11 @@ export function AuthLandingView() {
                           })}
                         </div>
                         {regFieldErrors.regGender && (
-                          <p className="text-[13px] text-clinical-danger">
+                          <p
+                            id="landing-reg-gender-err"
+                            role="alert"
+                            className="text-[13px] text-clinical-danger"
+                          >
                             {regFieldErrors.regGender}
                           </p>
                         )}
@@ -1129,6 +1168,11 @@ export function AuthLandingView() {
                               aria-invalid={Boolean(
                                 regFieldErrors.regConsentEmr
                               )}
+                              aria-describedby={
+                                regFieldErrors.regConsentEmr && regError
+                                  ? "landing-reg-error"
+                                  : undefined
+                              }
                               onCheckedChange={(v) => {
                                 setRegConsentEmr(Boolean(v))
                                 clearRegFieldError("regConsentEmr")

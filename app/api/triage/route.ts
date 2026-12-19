@@ -86,6 +86,22 @@ async function persistTriageRecord(params: {
     throw new Error(`Failed to persist triage assessment: ${triageErr.message}`)
   }
 
+  const urgencyAuditLabel: Record<TriageAssessment["urgency_level"], string> = {
+    LOW: "Routine",
+    MODERATE: "Moderate",
+    HIGH: "High priority",
+    EMERGENCY: "Emergency 999",
+  }
+  const modeAuditLabel: Record<TriageAssessment["inference_mode"], string> = {
+    GROQ_LIVE: "automated screening",
+    RED_FLAG_GUARD: "emergency safety guard",
+    LOCAL_FALLBACK: "clinical rules backup",
+  }
+  const redactedText =
+    assessment.pii_fields_scrubbed === 1
+      ? "1 personal detail"
+      : `${assessment.pii_fields_scrubbed} personal details`
+
   const savedAudit = await insertAuditLog(sb, {
     actor_user_id: params.patientRow.user_id,
     actor_name: params.patientRow.full_name,
@@ -94,7 +110,7 @@ async function persistTriageRecord(params: {
     action: "RUN_TRIAGE",
     target_entity: "TRIAGE_ASSESSMENTS",
     target_id: assessment.triage_id,
-    details: `Pre-triage completed (${assessment.urgency_level} via ${assessment.inference_mode}). ${assessment.pii_fields_scrubbed} PII fields redacted before screening.`,
+    details: `Symptom check completed (${urgencyAuditLabel[assessment.urgency_level]} via ${modeAuditLabel[assessment.inference_mode]}). ${redactedText} redacted before screening.`,
     created_at: assessment.created_at,
   })
 

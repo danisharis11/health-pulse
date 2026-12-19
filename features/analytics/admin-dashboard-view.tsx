@@ -66,6 +66,21 @@ const ROLE_DISPLAY: Record<UserRole, { label: string; dot: string }> = {
   PATIENT: { label: "Patient", dot: "bg-muted-foreground" },
 }
 
+function formatAuditDetailText(raw: string): string {
+  return raw
+    .replace(/\bvia GROQ_LIVE\b/g, "via automated screening")
+    .replace(/\bvia LOCAL_FALLBACK\b/g, "via clinical rules backup")
+    .replace(/\bvia RED_FLAG_GUARD\b/g, "via emergency safety guard")
+    .replace(/\b1 PII fields\b/g, "1 personal detail")
+    .replace(/\b(\d+) PII fields\b/g, "$1 personal details")
+    .replace(/\b1 clinical record\(s\)/g, "1 clinical record")
+    .replace(/\b(\d+) clinical record\(s\)/g, "$1 clinical records")
+    .replace(/\bLOW\b/g, "Routine")
+    .replace(/\bMODERATE\b/g, "Moderate")
+    .replace(/\bHIGH\b/g, "High priority")
+    .replace(/\bEMERGENCY\b/g, "Emergency 999")
+}
+
 /**
  * Clinic Admin Single-Glance Operations & Above-Fold Live Audit Dashboard
  * - 100% live PostgreSQL / Supabase operational metrics (zero hardcoded baselines)
@@ -186,7 +201,7 @@ export function AdminDashboardView() {
       count: filteredTriageAssessments.filter(
         (t) => t.urgency_level === "MODERATE"
       ).length,
-      color: "var(--clinical-amber)",
+      color: "var(--clinical-amber-chart)",
     },
     {
       label: "High",
@@ -310,7 +325,7 @@ export function AdminDashboardView() {
     const csv = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n")
     downloadCsvFile("harmoni-care-monthly-analytics.csv", csv)
     recordReportExport(`${branchLabel} (Monthly KPI Report)`)
-    toast.success("Monthly branch KPI report exported (< 1 second).")
+    toast.success("Monthly branch KPI report exported.")
   }
 
   // F11: Dedicated Filtered PDPA Audit CSV inside Audit Logs Tab
@@ -422,9 +437,7 @@ export function AdminDashboardView() {
         telemetry: ClinicalAssistTelemetry
       }
       setExecBrief(json)
-      toast.success(
-        `Branch executive brief generated (${json.telemetry.latencyMs} ms).`
-      )
+      toast.success("Branch executive brief generated.")
     } catch {
       toast.error("Unable to generate executive brief right now.")
     } finally {
@@ -450,8 +463,8 @@ export function AdminDashboardView() {
                 ? "Audit logs"
                 : "Branch operations"}
           </h1>
-          <p className="text-[13px] text-pretty text-muted-foreground">
-            Live snapshot · {state.branches.length} Batu Pahat branches.
+          <p className="truncate text-[13px] text-muted-foreground">
+            {state.branches.length} Batu Pahat branches · Live data · PDPA 2010
           </p>
         </div>
 
@@ -571,14 +584,14 @@ export function AdminDashboardView() {
               {filteredAudits.length}
             </span>
             <span className="shrink-0 text-xs whitespace-nowrap text-clinical-emerald">
-              Append-only
+              Permanent log
             </span>
           </div>
         </div>
       </div>
 
-      {/* 3. EDITORIAL LINE TAB BAR (Synced with Sidebar & Mobile Bottom Bar) */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-divider">
+      {/* 3. MOBILE / TABLET LINE TAB BAR (Hidden on Desktop where Left Sidebar Owns Navigation) */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-divider lg:hidden">
         <TabsList variant="line" className="h-10 gap-5 sm:h-9">
           <TabsTrigger value="overview" className="px-1 text-[13.5px]">
             Overview
@@ -596,17 +609,13 @@ export function AdminDashboardView() {
             </span>
           </TabsTrigger>
         </TabsList>
-
-        <span className="pb-1 text-xs text-muted-foreground">
-          Live PostgreSQL metrics · PDPA 2010
-        </span>
       </div>
 
-      {/* TAB 1: OVERVIEW (Visits by Branch + Triage Priority) */}
-      <TabsContent value="overview" className="mt-0">
+      {/* TAB 1: OVERVIEW (Row 2: Visits + Triage Mix | Row 3: Recent Audit Activity + Branch Coverage) */}
+      <TabsContent value="overview" className="mt-0 space-y-3.5">
         <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-border bg-card shadow-2xs xl:grid-cols-12 xl:divide-x xl:divide-divider">
           <div className="flex min-w-0 flex-col xl:col-span-7">
-            <div className="flex items-center justify-between gap-2 border-b border-divider px-4 py-3 sm:px-5">
+            <div className="flex items-center justify-between gap-2 border-b border-divider px-4 py-2.5 sm:px-5">
               <h2 className="text-[14.5px] font-semibold text-foreground">
                 Visits by branch
               </h2>
@@ -614,7 +623,7 @@ export function AdminDashboardView() {
                 {totalBranchVisits} live · {state.branches.length} branches
               </span>
             </div>
-            <div className="space-y-3.5 px-4 py-4 sm:px-5">
+            <div className="space-y-3 px-4 py-3.5 sm:px-5">
               {branchDistribution.map((row) => {
                 const widthPct =
                   row.dailyConsults > 0
@@ -653,7 +662,7 @@ export function AdminDashboardView() {
           </div>
 
           <div className="flex min-w-0 flex-col border-t border-divider xl:col-span-5 xl:border-t-0">
-            <div className="flex items-center justify-between gap-2 border-b border-divider px-4 py-3 sm:px-5">
+            <div className="flex items-center justify-between gap-2 border-b border-divider px-4 py-2.5 sm:px-5">
               <h2 className="text-[14.5px] font-semibold text-foreground">
                 Triage priority mix
               </h2>
@@ -661,8 +670,8 @@ export function AdminDashboardView() {
                 {totalTriage} screened
               </span>
             </div>
-            <div className="flex flex-1 flex-col justify-between gap-4 px-4 py-4 sm:px-5">
-              <div className="space-y-3">
+            <div className="flex flex-1 flex-col justify-between gap-3 px-4 py-3.5 sm:px-5">
+              <div className="space-y-2.5">
                 <div
                   role="img"
                   aria-label={`Pre-triage urgency distribution: ${triageBreakdown
@@ -686,11 +695,11 @@ export function AdminDashboardView() {
                   })}
                 </div>
 
-                <div className="grid grid-cols-2 gap-x-6 gap-y-1">
+                <div className="grid grid-cols-2 gap-x-6 gap-y-0.5">
                   {triageBreakdown.map((item) => (
                     <div
                       key={item.label}
-                      className="flex items-center justify-between border-b border-divider py-2 text-[13px]"
+                      className="flex items-center justify-between border-b border-divider py-1.5 text-[13px]"
                     >
                       <span className="flex items-center gap-2 text-muted-foreground">
                         <span
@@ -707,7 +716,7 @@ export function AdminDashboardView() {
                 </div>
               </div>
 
-              <div className="flex items-center justify-between border-t border-divider pt-3 text-xs text-muted-foreground">
+              <div className="flex items-center justify-between border-t border-divider pt-2.5 text-xs text-muted-foreground">
                 <span>
                   {filteredDoctors.filter((d) => d.teleconsult_enabled).length}/
                   {filteredDoctors.length} doctors open for video
@@ -720,6 +729,121 @@ export function AdminDashboardView() {
                   Manage schedules
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Row 3: Purposeful Operational Context — Recent PDPA Activity + Branch Video Readiness */}
+        <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-border bg-card shadow-2xs xl:grid-cols-12 xl:divide-x xl:divide-divider">
+          <div className="flex min-w-0 flex-col xl:col-span-7">
+            <div className="flex items-center justify-between gap-2 border-b border-divider px-4 py-2.5 sm:px-5">
+              <h2 className="text-[14.5px] font-semibold text-foreground">
+                Recent PDPA audit activity
+              </h2>
+              <button
+                type="button"
+                onClick={() => setAdminTab("audit")}
+                className="cursor-pointer rounded text-xs font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              >
+                View all {filteredAudits.length} logs
+              </button>
+            </div>
+            <div className="divide-y divide-divider px-4 sm:px-5">
+              {filteredAudits.slice(0, 4).map((log) => {
+                const roleMeta = ROLE_DISPLAY[log.actor_role]
+                return (
+                  <div
+                    key={log.audit_id}
+                    className="flex items-baseline justify-between gap-3 py-2 text-[13px]"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                        <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+                          <span
+                            className={`size-1.5 shrink-0 rounded-full ${roleMeta.dot}`}
+                          />
+                          {log.actor_name}
+                        </span>
+                        <span className="rounded bg-secondary px-1.5 py-0.5 text-xs font-medium text-foreground">
+                          {AUDIT_ACTION_LABELS[log.action] ?? log.action}
+                        </span>
+                        <span className="clinical-code text-xs text-muted-foreground">
+                          {getBranchCode(log.branch_id)}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                        {formatAuditDetailText(log.details)}
+                      </p>
+                    </div>
+                    <time className="clinical-code shrink-0 text-xs whitespace-nowrap text-muted-foreground">
+                      {formatShortTimestamp(log.created_at)}
+                    </time>
+                  </div>
+                )
+              })}
+              {filteredAudits.length === 0 && (
+                <p className="py-5 text-center text-xs text-muted-foreground">
+                  No audit events recorded for this branch yet.
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="flex min-w-0 flex-col border-t border-divider xl:col-span-5 xl:border-t-0">
+            <div className="flex items-center justify-between gap-2 border-b border-divider px-4 py-2.5 sm:px-5">
+              <h2 className="text-[14.5px] font-semibold text-foreground">
+                Branch telemedicine readiness
+              </h2>
+              <span className="text-xs text-muted-foreground tabular-nums">
+                {filteredDoctors.length} on roster
+              </span>
+            </div>
+            <div className="divide-y divide-divider px-4 sm:px-5">
+              {filteredDoctors.map((doc) => {
+                const bookedVideo = state.appointments.filter(
+                  (a) =>
+                    a.doctor_id === doc.doctor_id &&
+                    a.mode === "TELEMEDICINE" &&
+                    (a.status === "BOOKED" || a.status === "IN_PROGRESS")
+                ).length
+                return (
+                  <div
+                    key={doc.doctor_id}
+                    className="flex items-center justify-between gap-3 py-2.5 text-[13px]"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate font-medium text-foreground">
+                        {doc.full_name}
+                      </p>
+                      <p className="truncate text-xs text-muted-foreground">
+                        <span className="clinical-code">
+                          {getBranchCode(doc.branch_id)}
+                        </span>{" "}
+                        · {doc.specialty.split("&")[0]?.trim()} ·{" "}
+                        <span className="tabular-nums">
+                          {bookedVideo} video booked
+                        </span>
+                      </p>
+                    </div>
+                    <span
+                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium ${
+                        doc.teleconsult_enabled
+                          ? "bg-clinical-emerald-soft text-clinical-emerald"
+                          : "bg-secondary text-muted-foreground"
+                      }`}
+                    >
+                      <span
+                        className={`size-1.5 rounded-full ${
+                          doc.teleconsult_enabled
+                            ? "bg-clinical-emerald"
+                            : "bg-muted-foreground"
+                        }`}
+                      />
+                      {doc.teleconsult_enabled ? "Open" : "Paused"}
+                    </span>
+                  </div>
+                )
+              })}
             </div>
           </div>
         </div>
@@ -858,7 +982,7 @@ export function AdminDashboardView() {
               Activity &amp; audit log
             </h2>
             <span className="text-[13px] text-muted-foreground tabular-nums">
-              {visibleAuditRows.length} append-only events
+              {visibleAuditRows.length} locked audit entries
             </span>
           </div>
           <Button
@@ -967,7 +1091,7 @@ export function AdminDashboardView() {
                     </span>
                   </div>
                   <p className="text-[13px] leading-snug text-muted-foreground">
-                    {log.details}
+                    {formatAuditDetailText(log.details)}
                   </p>
                 </div>
               )
@@ -976,7 +1100,7 @@ export function AdminDashboardView() {
         </div>
 
         {/* Desktop 6-Column Audit Ledger (>= xl, Zero Page Scroll on 1280x800) */}
-        <div className="hidden xl:block xl:max-h-[calc(100dvh-28.75rem)] xl:min-h-[200px] xl:overflow-y-auto">
+        <div className="hidden xl:block xl:max-h-[calc(100dvh-26.25rem)] xl:min-h-[200px] xl:overflow-y-auto">
           <Table>
             <TableHeader>
               <TableRow>
@@ -1038,7 +1162,7 @@ export function AdminDashboardView() {
                         </span>
                       </TableCell>
                       <TableCell className="max-w-md py-2 text-[13px] leading-snug text-muted-foreground">
-                        {log.details}
+                        {formatAuditDetailText(log.details)}
                       </TableCell>
                     </TableRow>
                   )
@@ -1119,9 +1243,9 @@ export function AdminDashboardView() {
                   </div>
                 ))}
               </div>
-              <p className="text-xs text-muted-foreground tabular-nums">
-                Aggregated branch KPIs only · No patient names or NRIC ·{" "}
-                {execBrief.telemetry.latencyMs} ms
+              <p className="text-xs text-muted-foreground">
+                Aggregated branch totals only · No patient names or NRIC
+                included.
               </p>
             </div>
           ) : (
@@ -1194,25 +1318,19 @@ export function AdminDashboardView() {
                 {anomalyScan.anomalies.map((item) => (
                   <div
                     key={`${item.area}-${item.observation.slice(0, 16)}`}
-                    className={`my-2 space-y-1 border-l-2 py-1.5 pl-3.5 text-sm first:mt-2 last:mb-2 ${
-                      item.severity === "HIGH"
-                        ? "border-destructive"
-                        : item.severity === "MEDIUM"
-                          ? "border-clinical-amber"
-                          : "border-clinical-emerald"
-                    }`}
+                    className="space-y-1 py-3 text-sm"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[13.5px] font-semibold text-foreground">
                         {item.area}
                       </span>
                       <span
-                        className={`text-xs font-semibold ${
+                        className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
                           item.severity === "HIGH"
-                            ? "text-clinical-danger"
+                            ? "bg-clinical-danger-soft text-clinical-danger"
                             : item.severity === "MEDIUM"
-                              ? "text-clinical-amber"
-                              : "text-clinical-emerald"
+                              ? "bg-clinical-amber-soft text-clinical-amber"
+                              : "bg-clinical-emerald-soft text-clinical-emerald"
                         }`}
                       >
                         {item.severity}

@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { LockKeyIcon, ShieldCheckIcon } from "@phosphor-icons/react"
+import { LockKeyIcon } from "@phosphor-icons/react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -20,14 +20,20 @@ import type { Patient } from "@/types/domain"
 
 function PdpaConsentFormBody({
   patient,
+  triageOptIn,
+  smsOptIn,
+  onTriageChange,
+  onSmsChange,
   onClose,
 }: {
   patient: Patient
+  triageOptIn: boolean
+  smsOptIn: boolean
+  onTriageChange: (next: boolean) => void
+  onSmsChange: (next: boolean) => void
   onClose: () => void
 }) {
   const { state, updatePdpaConsent } = useHealthPulse()
-  const [triageOptIn, setTriageOptIn] = React.useState(patient.consent_triage_ai)
-  const [smsOptIn, setSmsOptIn] = React.useState(patient.consent_sms_reminders)
 
   const handleSave = () => {
     updatePdpaConsent(patient.patient_id, {
@@ -38,8 +44,8 @@ function PdpaConsentFormBody({
   }
 
   const handleTurnOffAllOptional = () => {
-    setTriageOptIn(false)
-    setSmsOptIn(false)
+    onTriageChange(false)
+    onSmsChange(false)
     updatePdpaConsent(patient.patient_id, {
       consentTriageAi: false,
       consentSmsReminders: false,
@@ -50,10 +56,7 @@ function PdpaConsentFormBody({
   return (
     <>
       <DialogHeader>
-        <DialogTitle className="flex items-center gap-2 pr-8">
-          <ShieldCheckIcon className="size-4.5 text-clinical-emerald" weight="bold" />
-          Privacy &amp; consent
-        </DialogTitle>
+        <DialogTitle className="pr-8">Privacy &amp; consent</DialogTitle>
         <DialogDescription>
           Manage your Malaysia PDPA 2010 preferences (
           {patient.pdpa_consent_at
@@ -105,7 +108,7 @@ function PdpaConsentFormBody({
             <Switch
               id="pdpa-switch-triage"
               checked={triageOptIn}
-              onCheckedChange={(checked) => setTriageOptIn(Boolean(checked))}
+              onCheckedChange={(checked) => onTriageChange(Boolean(checked))}
             />
           </div>
         </div>
@@ -116,7 +119,7 @@ function PdpaConsentFormBody({
               htmlFor="pdpa-switch-sms"
               className="cursor-pointer text-sm font-semibold text-foreground"
             >
-              3. Appointment &amp; refill SMS reminders
+              3. Visit &amp; refill SMS reminders
             </label>
             <p className="text-[13.5px] leading-relaxed text-muted-foreground">
               Optional. Sends reminder alerts 24 hours before booked slots. We
@@ -127,7 +130,7 @@ function PdpaConsentFormBody({
             <Switch
               id="pdpa-switch-sms"
               checked={smsOptIn}
-              onCheckedChange={(checked) => setSmsOptIn(Boolean(checked))}
+              onCheckedChange={(checked) => onSmsChange(Boolean(checked))}
             />
           </div>
         </div>
@@ -178,16 +181,26 @@ export function PdpaConsentDialog({
   onOpenChange: (open: boolean) => void
   patient: Patient
 }) {
+  const [draftTriage, setDraftTriage] = React.useState<boolean | null>(null)
+  const [draftSms, setDraftSms] = React.useState<boolean | null>(null)
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    setDraftTriage(null)
+    setDraftSms(null)
+    onOpenChange(nextOpen)
+  }
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-lg">
-        {open && (
-          <PdpaConsentFormBody
-            key={`${patient.patient_id}-${patient.consent_triage_ai}-${patient.consent_sms_reminders}`}
-            patient={patient}
-            onClose={() => onOpenChange(false)}
-          />
-        )}
+        <PdpaConsentFormBody
+          patient={patient}
+          triageOptIn={draftTriage ?? patient.consent_triage_ai}
+          smsOptIn={draftSms ?? patient.consent_sms_reminders}
+          onTriageChange={setDraftTriage}
+          onSmsChange={setDraftSms}
+          onClose={() => handleOpenChange(false)}
+        />
       </DialogContent>
     </Dialog>
   )

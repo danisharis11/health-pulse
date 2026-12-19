@@ -25,13 +25,13 @@ export const ROLE_ASSISTANT_META: Record<UserRole, RoleAssistantMetadata> = {
       "Which doctors are available across Batu Pahat and what are the fees?",
       "How should I prepare for my upcoming video consultation?",
     ],
-    placeholder: "Ask anything in English, BM, or mixed...",
+    placeholder: "Ask in English or BM...",
   },
   DOCTOR: {
     role: "DOCTOR",
     name: "Clinical Copilot",
     shortLabel: "Clinical Copilot",
-    privacyBadge: "Zero-PII Clinical Support · EMR & Formulary",
+    privacyBadge: "De-identified clinical support · EMR & formulary",
     safetyNotice:
       "Decision support only. Confirm diagnoses and prescriptions directly.",
     starterPrompts: [
@@ -45,9 +45,9 @@ export const ROLE_ASSISTANT_META: Record<UserRole, RoleAssistantMetadata> = {
     role: "PHARMACIST",
     name: "Pharmacy Assistant",
     shortLabel: "Pharmacy Assist",
-    privacyBadge: "Zero-PII Dispensing Support · Formulary & Rx",
+    privacyBadge: "De-identified dispensing support · Formulary & Rx",
     safetyNotice:
-      "Dispensing support only. Complete all 3 RPh checks before handover.",
+      "Dispensing support only. Complete all 3 pharmacist safety checks before handover.",
     starterPrompts: [
       "Check the active prescription for allergy conflicts and timing rules",
       "Give meal-timing guidance for Omeprazole and Metformin",
@@ -59,9 +59,9 @@ export const ROLE_ASSISTANT_META: Record<UserRole, RoleAssistantMetadata> = {
     role: "ADMIN",
     name: "Operations Analyst",
     shortLabel: "Ops Analyst",
-    privacyBadge: "Aggregate-only · Zero Patient PHI",
+    privacyBadge: "Clinic totals only · No individual patient records",
     safetyNotice:
-      "PDPA aggregate-only mode: zero individual patient records accessed.",
+      "PDPA clinic-totals mode: no individual patient records are accessed.",
     starterPrompts: [
       "How many active staff and doctors are on duty per branch?",
       "How are we tracking against the 35% telemedicine target?",
@@ -302,8 +302,8 @@ export function evaluateAssistantInputPolicy(
         redactedCategories: scrub.redactedCategories,
         filterCategory: "DOCTOR_SCOPE_BOUNDARY",
         reply: isBm
-          ? "Clinical Copilot dihadkan kepada sokongan rawatan pesakit, EMR lintas cawangan, dan formulari ubat. Log audit pentadbiran dan mesej peribadi doktor lain dilindungi di bawah RBAC."
-          : "Clinical Copilot is scoped to patient care, cross-branch EMR, and formulary safety. Admin audit ledgers and other clinicians' private threads are restricted under RBAC.",
+          ? "Clinical Copilot dihadkan kepada sokongan rawatan pesakit, rekod perubatan lintas cawangan, dan formulari ubat. Log audit pentadbiran dan mesej peribadi doktor lain dihadkan untuk peranan akaun ini."
+          : "Clinical Copilot is scoped to patient care, cross-branch medical records, and formulary safety. Admin audit logs and other doctors' private threads are restricted for this account role.",
         suggestedFollowUps: ROLE_ASSISTANT_META.DOCTOR.starterPrompts.slice(
           0,
           2
@@ -325,8 +325,8 @@ export function evaluateAssistantInputPolicy(
         redactedCategories: scrub.redactedCategories,
         filterCategory: "PHARMACIST_SCOPE_BOUNDARY",
         reply: isBm
-          ? "Pharmacy Assistant hanya menyokong verifikasi preskripsi, interaksi ubat, dan kaunseling pesakit. Suntingan diagnosis EMR doktor dan mesej peribadi pesakit dilindungi di bawah RBAC."
-          : "Pharmacy Assistant is scoped to prescription verification, drug interactions, and patient counseling. Editing doctor EMR diagnoses or viewing private messages is restricted under RBAC.",
+          ? "Pharmacy Assistant hanya menyokong verifikasi preskripsi, interaksi ubat, dan kaunseling pesakit. Suntingan diagnosis doktor dan mesej peribadi pesakit dihadkan untuk peranan akaun ini."
+          : "Pharmacy Assistant is scoped to prescription verification, drug interactions, and patient counseling. Editing doctor diagnoses or viewing private messages is restricted for this account role.",
         suggestedFollowUps: ROLE_ASSISTANT_META.PHARMACIST.starterPrompts.slice(
           0,
           2
@@ -347,8 +347,8 @@ export function evaluateAssistantInputPolicy(
         redactedCategories: scrub.redactedCategories,
         filterCategory: "ADMIN_ZERO_PHI_POLICY",
         reply: isBm
-          ? "Di bawah dasar **PDPA 2010 (Zero-PHI)**, Operations Analyst hanya memproses data agregat operasi dan staf. Saya tidak boleh mengakses nama, NRIC, diagnosis, ubat, atau rekod perubatan individu pesakit."
-          : "Under **Malaysia PDPA 2010 (Zero-PHI)**, Operations Analyst only accesses aggregated clinic operations and staff data. I cannot inspect individual patient identities, diagnoses, prescriptions, or clinical notes.",
+          ? "Di bawah dasar **PDPA 2010 (data agregat sahaja)**, Operations Analyst hanya memproses jumlah operasi dan staf. Saya tidak boleh mengakses nama, NRIC, diagnosis, ubat, atau rekod perubatan individu pesakit."
+          : "Under **Malaysia PDPA 2010 (aggregated data only)**, Operations Analyst only accesses clinic totals and staff data. I cannot inspect individual patient identities, diagnoses, prescriptions, or clinical notes.",
         suggestedFollowUps: ROLE_ASSISTANT_META.ADMIN.starterPrompts.slice(
           0,
           2

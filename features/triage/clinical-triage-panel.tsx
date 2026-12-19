@@ -18,7 +18,7 @@ import { NativeSelect } from "@/components/ui/native-select"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Textarea } from "@/components/ui/textarea"
 import { useHealthPulse } from "@/hooks/use-healthpulse"
-import { formatShortTimestamp } from "@/lib/format"
+import { formatShortName, formatShortTimestamp } from "@/lib/format"
 import { scrubClinicalPii } from "@/lib/groq/pii-scrubber"
 import { evaluateEmergencyRedFlags } from "@/lib/groq/red-flag-guard"
 import type {
@@ -58,15 +58,40 @@ function formatUrgencyLabel(level: TriageAssessment["urgency_level"]): string {
   return "Routine care"
 }
 
+const REDACTION_LABELS: Record<string, string> = {
+  "[REDACTED_NRIC]": "NRIC hidden",
+  "[REDACTED_PHONE]": "Phone hidden",
+  "[REDACTED_EMAIL]": "Email hidden",
+  "[REDACTED_MRN]": "Record ID hidden",
+  "[REDACTED_NAME]": "Name hidden",
+}
+
+function formatRedactionBadge(token: string): string {
+  return REDACTION_LABELS[token] ?? "Personal detail hidden"
+}
+
+const RED_FLAG_PLAIN_LABELS: Record<string, string> = {
+  "Acute Chest Pain or Pressure": "Chest pain or tightness",
+  "Severe Breathing Difficulty": "Severe breathing difficulty",
+  "Suspected Stroke Symptoms": "Sudden weakness or slurred speech",
+  "Uncontrolled Bleeding or Trauma": "Severe or uncontrolled bleeding",
+  "Loss of Consciousness or Seizure": "Fainting, collapse, or seizure",
+  "Suspected Anaphylaxis": "Severe allergic swelling",
+}
+
+function formatRedFlagPlain(flag: string): string {
+  return RED_FLAG_PLAIN_LABELS[flag] ?? flag
+}
+
 function renderHighlightedRedactions(sanitized: string) {
   const parts = sanitized.split(/(\[REDACTED_[A-Z_]+\])/g)
   return parts.map((part, idx) =>
     /^\[REDACTED_[A-Z_]+\]$/.test(part) ? (
       <span
         key={`${part}-${idx}`}
-        className="clinical-code mx-0.5 inline-block rounded bg-clinical-emerald-soft px-1.5 py-0.5 text-xs font-medium text-clinical-emerald"
+        className="mx-0.5 inline-block rounded bg-clinical-emerald-soft px-1.5 py-0.5 text-xs font-medium text-clinical-emerald"
       >
-        {part}
+        {formatRedactionBadge(part)}
       </span>
     ) : (
       <React.Fragment key={idx}>{part}</React.Fragment>
@@ -181,9 +206,11 @@ export function ClinicalTriagePanel({
     const selectedUrgent = selectedChips.filter((c) => urgentChipSet.has(c))
     const textCheck = evaluateEmergencyRedFlags(symptoms, selectedChips)
     if (selectedUrgent.length > 0 || textCheck.triggered) {
-      const reasons = Array.from(
-        new Set([...selectedUrgent, ...textCheck.matchedFlags])
-      )
+      const normalized =
+        textCheck.matchedFlags.length > 0
+          ? textCheck.matchedFlags.map(formatRedFlagPlain)
+          : selectedUrgent
+      const reasons = Array.from(new Set(normalized))
       return { triggered: true, reasons }
     }
     return { triggered: false, reasons: [] as string[] }
@@ -222,7 +249,9 @@ export function ClinicalTriagePanel({
   const isActiveEmergency = isPersistedEmergency || instantRedFlag.triggered
   const emergencyReasons = instantRedFlag.triggered
     ? instantRedFlag.reasons
-    : (latestAssessment?.red_flag_reasons ?? [])
+    : Array.from(
+        new Set((latestAssessment?.red_flag_reasons ?? []).map(formatRedFlagPlain))
+      )
 
   const currentInputKey = buildSnapshotKey(
     selectedChips,
@@ -390,7 +419,7 @@ export function ClinicalTriagePanel({
               <button
                 type="button"
                 onClick={handleClearIntake}
-                className="inline-flex min-h-10 cursor-pointer items-center gap-1 rounded-md px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:min-h-8"
+                className="inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-md px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:min-h-8"
               >
                 <XIcon className="size-3.5" />
                 Clear
@@ -508,7 +537,7 @@ export function ClinicalTriagePanel({
               <button
                 type="button"
                 onClick={() => setAgeOverrideOpen((v) => !v)}
-                className="cursor-pointer rounded text-[13px] font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                className="inline-flex min-h-11 cursor-pointer items-center rounded text-[13px] font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-7"
               >
                 {ageOverrideOpen
                   ? `Hide age · ${ageBand}`
@@ -525,7 +554,7 @@ export function ClinicalTriagePanel({
                 { value: "1-2 days", label: "1–2 days" },
                 { value: "3-5 days", label: "3–5 days" },
                 { value: "Over 1 week", label: "> 1 week" },
-                { value: "Ongoing chronic care", label: "Chronic refill" },
+                { value: "Ongoing chronic care", label: "Ongoing / chronic" },
               ].map((opt) => {
                 const active = durationLabel === opt.value
                 return (
@@ -575,8 +604,8 @@ export function ClinicalTriagePanel({
               <ShieldCheckIcon className="size-4 shrink-0" weight="fill" />
               <span>
                 {livePiiPreview.scrubbedCount > 0
-                  ? `${livePiiPreview.scrubbedCount} personal detail hidden automatically before screening`
-                  : "Personal details like NRIC and phone numbers are removed before screening"}
+                  ? `${livePiiPreview.scrubbedCount} personal ${livePiiPreview.scrubbedCount === 1 ? "detail" : "details"} hidden automatically`
+                  : "NRIC and phone details are hidden automatically"}
               </span>
             </div>
             {livePiiPreview.scrubbedCount > 0 && symptoms.trim() && (
@@ -604,17 +633,25 @@ export function ClinicalTriagePanel({
               </span>
             )}
             <Button
-              variant={bookingOwnsPrimaryCta ? "outline" : "clinical"}
+              variant={
+                isActiveEmergency || bookingOwnsPrimaryCta
+                  ? "outline"
+                  : "clinical"
+              }
               className="min-h-11 sm:min-h-9.5"
               onClick={handleRunScreening}
-              disabled={submitting || !patient.consent_triage_ai}
+              disabled={
+                isActiveEmergency || submitting || !patient.consent_triage_ai
+              }
             >
-              {submitting
-                ? "Checking..."
-                : bookingOwnsPrimaryCta
-                  ? "Re-check symptoms"
-                  : "Check symptoms"}
-              <ArrowRightIcon className="size-4" />
+              {isActiveEmergency
+                ? "Paused during emergency alert"
+                : submitting
+                  ? "Checking..."
+                  : bookingOwnsPrimaryCta
+                    ? "Re-check symptoms"
+                    : "Check symptoms"}
+              {!isActiveEmergency && <ArrowRightIcon className="size-4" />}
             </Button>
           </div>
         </div>
@@ -677,13 +714,13 @@ export function ClinicalTriagePanel({
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
                   <a
                     href={`tel:${clinicSettings.emergency_contact.emergencyNumber}`}
-                    className="clinical-code rounded font-semibold text-clinical-danger underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    className="rounded font-semibold text-clinical-danger tabular-nums underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                   >
                     Emergency: {clinicSettings.emergency_contact.emergencyNumber}
                   </a>
                   <a
                     href={`tel:${clinicSettings.emergency_contact.phone.replace(/[^0-9+]/g, "")}`}
-                    className="clinical-code rounded font-medium text-foreground underline underline-offset-2 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    className="rounded font-medium text-foreground tabular-nums underline underline-offset-2 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                   >
                     Hospital: {clinicSettings.emergency_contact.phone}
                   </a>
@@ -832,7 +869,8 @@ export function ClinicalTriagePanel({
                 {nearestRecommendedDoctor && (
                   <div className="flex items-baseline justify-between gap-4">
                     <dt className="text-muted-foreground">
-                      Upfront fee ({nearestRecommendedDoctor.full_name.split(" ").slice(0, 2).join(" ")})
+                      Upfront fee (
+                      {formatShortName(nearestRecommendedDoctor.full_name)})
                     </dt>
                     <dd className="clinical-code font-medium text-foreground">
                       RM {nearestRecommendedDoctor.consult_fee_rm.toFixed(2)}
@@ -930,13 +968,13 @@ export function ClinicalTriagePanel({
                           {latestAssessment.redacted_spans.map((span, i) => (
                             <span
                               key={`${span.category}-${i}`}
-                              className="clinical-code inline-flex items-center gap-1 rounded bg-clinical-emerald-soft px-2 py-0.5 text-xs text-clinical-emerald"
+                              className="inline-flex items-center gap-1 rounded bg-clinical-emerald-soft px-2 py-0.5 text-xs font-medium text-clinical-emerald"
                             >
                               <span className="line-through opacity-75">
                                 {span.maskedPreview}
                               </span>
-                              <span>→</span>
-                              <span>{span.replacement}</span>
+                              <span aria-hidden="true">→</span>
+                              <span>{formatRedactionBadge(span.replacement)}</span>
                             </span>
                           ))}
                         </div>

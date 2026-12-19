@@ -133,6 +133,7 @@
   --clinical-emerald-soft: #dcfce7;
   --clinical-emerald-border: #bbf7d0;
   --clinical-amber: #92400e;
+  --clinical-amber-chart: #d97706;
   --clinical-amber-soft: #fef3c7;
   --clinical-amber-border: #fde68a;
   --clinical-high: #c2410c;
@@ -150,8 +151,8 @@
   --surface-elevated: #ffffff;
   --surface-elevated-border: #d5dfdd;
   --surface-video: #121717;
-  --switch-off: #829692;
-  --input: #829692;
+  --switch-off: #788c88;
+  --input: #788c88;
   --input-hover: #5e7470;
   --ring: #1e7a6e;
   --radius: 0.625rem;
@@ -211,6 +212,7 @@
   --clinical-emerald-soft: #102b20;
   --clinical-emerald-border: #1d4d38;
   --clinical-amber: #fcd34d;
+  --clinical-amber-chart: #fcd34d;
   --clinical-amber-soft: #2e230d;
   --clinical-amber-border: #614916;
   --clinical-high: #fb923c;
@@ -326,15 +328,16 @@
   html {
     scroll-behavior: auto;
   }
-  .clinical-view-enter,
+  .clinical-view-enter {
+    animation: none !important;
+  }
   [data-slot="dialog-content"],
   [data-slot="alert-dialog-content"],
   [data-slot="dialog-overlay"],
-  [data-slot="alert-dialog-overlay"] {
-    animation: none !important;
-  }
+  [data-slot="alert-dialog-overlay"],
   [data-slot="sheet-content"],
   [data-slot="sheet-overlay"] {
+    animation: none !important;
     transition: none !important;
   }
 }
@@ -344,10 +347,47 @@
     margin: 14mm;
   }
 
+  /* Reset dark-mode CSS variables so printing from Dark Mode always yields high-contrast ink on white paper */
+  :root,
+  .dark {
+    --background: #ffffff;
+    --foreground: #141f1e;
+    --card: #ffffff;
+    --card-foreground: #141f1e;
+    --popover: #ffffff;
+    --popover-foreground: #141f1e;
+    --primary: #1e7a6e;
+    --primary-foreground: #ffffff;
+    --secondary: #eef3f2;
+    --secondary-foreground: #141f1e;
+    --muted: #eef3f2;
+    --muted-foreground: #3f4f4d;
+    --accent: #eaf5f3;
+    --accent-foreground: #176359;
+    --accent-border: #bfdfd9;
+    --surface-subtle: #f7f9f8;
+    --border: #cfd8d6;
+    --divider: #dfe6e4;
+    --clinical-emerald: #15803d;
+    --clinical-emerald-soft: #dcfce7;
+    --clinical-emerald-border: #bbf7d0;
+    --clinical-amber: #92400e;
+    --clinical-amber-soft: #fef3c7;
+    --clinical-amber-border: #fde68a;
+    --clinical-high: #c2410c;
+    --clinical-high-soft: #ffedd5;
+    --clinical-high-border: #fdba74;
+    --clinical-danger: #b91c1c;
+    --clinical-danger-soft: #fee2e2;
+    --clinical-danger-border: #fca5a5;
+  }
+
+  html,
   body {
     background: #ffffff !important;
     background-image: none !important;
     color: #141f1e !important;
+    color-scheme: light !important;
   }
 
   aside,
