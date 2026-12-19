@@ -180,6 +180,7 @@ export function HealthPulseShell() {
   } = useHealthPulse()
 
   const [cmdOpen, setCmdOpen] = React.useState(false)
+  const [cmdMounted, setCmdMounted] = React.useState(false)
   const [pdpaOpen, setPdpaOpen] = React.useState(false)
   const [addAccountOpen, setAddAccountOpen] = React.useState(false)
   const [helpOpen, setHelpOpen] = React.useState(false)
@@ -191,6 +192,7 @@ export function HealthPulseShell() {
   >("ALL")
 
   const openCmdPalette = React.useCallback(() => {
+    setCmdMounted(true)
     setCmdOpen(true)
   }, [])
 
@@ -228,6 +230,7 @@ export function HealthPulseShell() {
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault()
+        setCmdMounted(true)
         setCmdOpen((open) => !open)
       }
     }
@@ -311,7 +314,7 @@ export function HealthPulseShell() {
           ? state.appointments.filter(
               (a) =>
                 a.patient_id === activePatient.patient_id &&
-                a.status === "BOOKED"
+                (a.status === "BOOKED" || a.status === "IN_PROGRESS")
             ).length
           : 0,
       },
@@ -415,12 +418,13 @@ export function HealthPulseShell() {
   )
   const displayUserName =
     activeRole === "PATIENT"
-      ? currentUser.fullName
-      : formatShortName(currentUser.fullName)
+      ? formatShortName(currentUser.fullName)
+      : formatShortName(currentUser.fullName).replace(/,\s*RPh$/i, "")
   const displayInitials = getPersonInitials(currentUser.fullName)
+  const sidebarRoleLabel = activeRole === "ADMIN" ? "Admin" : roleName
   const displayBranchShort =
     activeRole === "ADMIN"
-      ? `${state.branches.length} Branches`
+      ? `${state.branches.length} clinics`
       : userBranch?.code ?? "BP"
 
   const otherSignedInAccounts = signedInAccounts.filter(
@@ -522,7 +526,7 @@ export function HealthPulseShell() {
             className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] text-foreground transition-colors outline-none data-[highlighted]:bg-surface-subtle sm:min-h-8.5"
           >
             <ShieldCheckIcon className="size-3.5 shrink-0 text-clinical-emerald" />
-            <span>Privacy &amp; PDPA consent</span>
+            <span>Privacy</span>
           </Menu.Item>
         )}
       </Menu.Group>
@@ -796,7 +800,7 @@ export function HealthPulseShell() {
                 className="flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] font-normal text-sidebar-muted transition-colors hover:bg-secondary/80 hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none sm:min-h-8.5"
               >
                 <ShieldCheckIcon className="size-4 shrink-0 text-clinical-emerald" />
-                <span className="truncate">Privacy &amp; consent</span>
+                <span className="truncate">Privacy</span>
               </button>
             )}
             <button
@@ -830,11 +834,14 @@ export function HealthPulseShell() {
             {displayInitials}
           </span>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-[13px] font-semibold text-sidebar-foreground">
+            <p
+              title={currentUser.fullName}
+              className="truncate text-[13px] font-semibold text-sidebar-foreground"
+            >
               {displayUserName}
             </p>
             <p className="truncate text-xs text-sidebar-muted">
-              {roleName} · {displayBranchShort}
+              {sidebarRoleLabel} · {displayBranchShort}
             </p>
           </div>
           {!isMobileDrawer && (
@@ -855,6 +862,7 @@ export function HealthPulseShell() {
         </div>
 
         {activeRole === "PATIENT" &&
+          activeSection !== "patient-records" &&
           activePatient &&
           activePatient.allergies.length > 0 && (
             <button
@@ -918,19 +926,6 @@ export function HealthPulseShell() {
         )}
 
         <div className="space-y-1">
-          {activeRole !== "PATIENT" && (
-            <button
-              type="button"
-              onClick={() => {
-                if (isMobileDrawer) setMobileNavOpen(false)
-                openAddAccountDialog()
-              }}
-              className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs font-medium text-primary transition-colors hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none sm:min-h-8"
-            >
-              <UserPlusIcon className="size-3.5 shrink-0" />
-              <span className="truncate">Add account</span>
-            </button>
-          )}
           <button
             type="button"
             onClick={() => {
@@ -1208,15 +1203,9 @@ export function HealthPulseShell() {
               activeSection === "patient-overview" &&
               activePatient && (
                 <div className="space-y-3">
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <h1 className="text-[19px] leading-tight font-semibold tracking-tight text-foreground">
-                      Symptom check
-                    </h1>
-                    <p className="text-[13px] text-muted-foreground">
-                      Non-diagnostic care guide · {network.shortName}{" "}
-                      {network.regionShort}
-                    </p>
-                  </div>
+                  <h1 className="text-[19px] leading-tight font-semibold tracking-tight text-foreground">
+                    Symptom check
+                  </h1>
 
                   <ClinicalTriagePanel
                     key={activePatient.patient_id}
@@ -1299,31 +1288,34 @@ export function HealthPulseShell() {
         )}
       </div>
 
-      {/* ROLE-SCOPED KEYBOARD COMMAND PALETTE (Ctrl+K — Statically Imported for Instant Solid Render) */}
-      <QuickCommandDialog
-        open={cmdOpen}
-        onOpenChange={setCmdOpen}
-        roleName={roleName}
-        activeRole={activeRole}
-        assistantName={assistantMeta.name}
-        navItems={visibleNav.map((item) => ({
-          id: item.id,
-          label: item.label,
-          icon: item.icon,
-        }))}
-        otherSignedInAccounts={otherSignedInAccounts}
-        onSelectSection={setActiveSection}
-        onSwitchAccount={(userId) => void switchAccount(userId)}
-        onOpenAddAccount={openAddAccountDialog}
-        onOpenAssistant={openAssistantDrawer}
-        onOpenPdpa={openPdpaDialog}
-        onOpenHelp={() => setHelpOpen(true)}
-        onToggleTheme={() =>
-          setTheme(resolvedTheme === "dark" ? "light" : "dark")
-        }
-        isDark={resolvedTheme === "dark"}
-        onSignOut={() => void signOut()}
-      />
+      {/* ROLE-SCOPED KEYBOARD COMMAND PALETTE (Ctrl+K — Mounted Lazily on First Trigger) */}
+      {cmdMounted && (
+        <QuickCommandDialog
+          open={cmdOpen}
+          onOpenChange={setCmdOpen}
+          roleName={roleName}
+          activeRole={activeRole}
+          assistantName={assistantMeta.name}
+          networkSummary={`${network.shortName} · ${network.regionShort}`}
+          navItems={visibleNav.map((item) => ({
+            id: item.id,
+            label: item.label,
+            icon: item.icon,
+          }))}
+          otherSignedInAccounts={otherSignedInAccounts}
+          onSelectSection={setActiveSection}
+          onSwitchAccount={(userId) => void switchAccount(userId)}
+          onOpenAddAccount={openAddAccountDialog}
+          onOpenAssistant={openAssistantDrawer}
+          onOpenPdpa={openPdpaDialog}
+          onOpenHelp={() => setHelpOpen(true)}
+          onToggleTheme={() =>
+            setTheme(resolvedTheme === "dark" ? "light" : "dark")
+          }
+          isDark={resolvedTheme === "dark"}
+          onSignOut={() => void signOut()}
+        />
+      )}
 
       {/* PATIENT-ONLY PDPA CONSENT DIALOG */}
       {activeRole === "PATIENT" && activePatient && (
@@ -1362,8 +1354,8 @@ export function HealthPulseShell() {
             </DialogTitle>
             <DialogDescription>
               {activeRole === "PATIENT"
-                ? `All ${state.branches.length} branches share your health records under Malaysia PDPA 2010.`
-                : "Direct branch reception lines, operating hours, and 24/7 hospital escalation for clinic staff."}
+                ? `All ${state.branches.length} clinics share your visit notes and prescriptions.`
+                : "Direct branch reception lines, operating hours, and 24/7 hospital referral."}
             </DialogDescription>
           </DialogHeader>
 
@@ -1463,9 +1455,7 @@ export function HealthPulseShell() {
                 <div className="divide-y divide-divider rounded-lg border border-border bg-card">
                   <details className="group px-3.5 py-2.5 text-[13px]">
                     <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded font-medium text-foreground marker:hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
-                      <span>
-                        How does symptom check protect my privacy (PDPA 2010)?
-                      </span>
+                      <span>How does symptom check protect my privacy?</span>
                       <CaretDownIcon className="size-3.5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180 motion-reduce:transition-none" />
                     </summary>
                     <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
@@ -1554,8 +1544,8 @@ export function HealthPulseShell() {
                         scheduled while halting new video slots.
                       </li>
                       <li>
-                        Audit logs are append-only under PDPA 2010 and can be
-                        scanned for anomalies or exported as CSV.
+                        Audit logs are locked against edits and can be scanned
+                        for anomalies or exported as CSV.
                       </li>
                     </>
                   )}

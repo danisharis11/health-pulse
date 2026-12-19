@@ -64,7 +64,7 @@ const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   BOOK_APPT: "Visit booked",
   CANCEL_APPT: "Visit cancelled",
   RUN_TRIAGE: "Symptom check",
-  UPDATE_PDPA_CONSENT: "PDPA consent updated",
+  UPDATE_PDPA_CONSENT: "Consent updated",
   EXPORT_REPORT: "Report exported",
   TOGGLE_SCHEDULE: "Schedule updated",
 }
@@ -337,11 +337,17 @@ export function AdminDashboardView() {
     URL.revokeObjectURL(url)
   }
 
+  const networkSlug =
+    network.shortName
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "") || "clinic"
+
   // F11: True Monthly Branch Analytics KPI CSV (Matches BIT10103 ROI Target)
   const handleExportMonthlyKpiCsv = () => {
     const branchLabel =
       branchFilter === "ALL"
-        ? `All ${state.branches.length} Batu Pahat Branches`
+        ? `All ${state.branches.length} ${network.regionShort} Branches`
         : state.branches.find((b) => b.branch_id === branchFilter)?.name ||
           branchFilter
 
@@ -385,7 +391,7 @@ export function AdminDashboardView() {
         bVisits.length,
         bTele,
         bShare,
-        35,
+        targetTeleconsultPct,
         bRx.filter((r) => r.status === "DISPENSED").length,
         bRx.filter((r) => r.status === "PENDING").length,
         bHighTriage,
@@ -394,16 +400,16 @@ export function AdminDashboardView() {
     })
 
     const csv = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n")
-    downloadCsvFile("harmoni-care-monthly-analytics.csv", csv)
+    downloadCsvFile(`${networkSlug}-monthly-analytics.csv`, csv)
     recordReportExport(`${branchLabel} (Monthly KPI Report)`)
     toast.success("Monthly branch KPI report exported.")
   }
 
-  // F11: Dedicated Filtered PDPA Audit CSV inside Audit Logs Tab
+  // F11: Dedicated Filtered Audit CSV inside Audit Logs Tab
   const handleExportAuditCsv = () => {
     const branchLabel =
       branchFilter === "ALL"
-        ? `All ${state.branches.length} Batu Pahat Branches`
+        ? `All ${state.branches.length} ${network.regionShort} Branches`
         : state.branches.find((b) => b.branch_id === branchFilter)?.name ||
           branchFilter
     const headers = [
@@ -429,7 +435,7 @@ export function AdminDashboardView() {
       `"${log.details.replace(/"/g, '""')}"`,
     ])
     const csv = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n")
-    downloadCsvFile("harmoni-care-pdpa-audit-log.csv", csv)
+    downloadCsvFile(`${networkSlug}-audit-log.csv`, csv)
     recordReportExport(`${branchLabel} (Filtered Audit Log)`)
     toast.success(
       `Exported ${visibleAuditRows.length} filtered audit ${visibleAuditRows.length === 1 ? "event" : "events"} to CSV.`
@@ -457,7 +463,7 @@ export function AdminDashboardView() {
         data: AdminAnomalyScanOutput
       }
       setAnomalyScan(json.data)
-      toast.success("PDPA & operations anomaly scan complete.")
+      toast.success("Operations anomaly scan complete.")
     } catch {
       toast.error("Unable to run anomaly scan right now.")
     } finally {
@@ -534,8 +540,12 @@ export function AdminDashboardView() {
                 ? "Audit logs"
                 : "Branch operations"}
           </h1>
-          <p className="text-[13px] text-muted-foreground">
-            {state.branches.length} branches · PDPA 2010
+          <p className="text-[13px] text-muted-foreground tabular-nums">
+            {adminTab === "schedules"
+              ? `${filteredDoctors.filter((d) => d.teleconsult_enabled).length}/${filteredDoctors.length} open for video`
+              : adminTab === "audit"
+                ? `${visibleAuditRows.length} ${visibleAuditRows.length === 1 ? "entry" : "entries"}`
+                : `${state.branches.length} clinics`}
           </p>
         </div>
 
@@ -579,6 +589,30 @@ export function AdminDashboardView() {
               >
                 <DownloadSimpleIcon className="size-4" />
                 Export report
+              </Button>
+            </>
+          )}
+
+          {adminTab === "audit" && (
+            <>
+              <Button
+                size="sm"
+                variant="outline"
+                className="min-h-11 sm:min-h-8.5"
+                disabled={loadingAnomaly}
+                onClick={() => void handleRunAnomalyScan()}
+              >
+                {loadingAnomaly ? "Scanning..." : "Scan anomalies"}
+              </Button>
+
+              <Button
+                size="sm"
+                variant="clinical"
+                className="min-h-11 sm:min-h-8.5"
+                onClick={handleExportAuditCsv}
+              >
+                <DownloadSimpleIcon className="size-4" />
+                Export CSV
               </Button>
             </>
           )}
@@ -661,7 +695,8 @@ export function AdminDashboardView() {
                 Visits by branch
               </h2>
               <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground tabular-nums">
-                {totalBranchVisits} live · {state.branches.length} branches
+                {totalBranchVisits}{" "}
+                {totalBranchVisits === 1 ? "visit" : "visits"}
               </span>
             </div>
             <div className="space-y-3 px-4 py-3.5 sm:px-5">
@@ -779,7 +814,7 @@ export function AdminDashboardView() {
           <div className="flex min-w-0 flex-col xl:col-span-7">
             <div className="flex items-center justify-between gap-2 border-b border-divider px-4 py-2.5 sm:px-5">
               <h2 className="text-[14.5px] font-semibold text-foreground">
-                Recent PDPA audit activity
+                Recent activity
               </h2>
               <button
                 type="button"
@@ -896,16 +931,6 @@ export function AdminDashboardView() {
       {/* TAB 2: DOCTOR VIDEO AVAILABILITY SCHEDULES */}
       <TabsContent value="schedules" className="mt-0">
         <div className="overflow-hidden rounded-xl border border-border bg-card shadow-2xs">
-          <div className="flex items-center justify-between gap-2 border-b border-divider px-4 py-3 sm:px-5">
-            <h2 className="text-[14.5px] font-semibold text-foreground">
-              Doctor video availability
-            </h2>
-            <span className="shrink-0 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
-              {filteredDoctors.filter((d) => d.teleconsult_enabled).length}/
-              {filteredDoctors.length} open
-            </span>
-          </div>
-
           {/* Mobile Stacked Doctor Availability List (Zero Table Clipping < sm) */}
           <div className="divide-y divide-divider px-4 sm:hidden">
             {filteredDoctors.map((doc) => {
@@ -1038,40 +1063,9 @@ export function AdminDashboardView() {
         </div>
       </TabsContent>
 
-      {/* TAB 3: LIVE IMMUTABLE CLINICAL & SECURITY AUDIT LOG */}
+      {/* TAB 3: LIVE CLINICAL & SECURITY AUDIT LOG */}
       <TabsContent value="audit" className="mt-0">
       <Card className="gap-0 overflow-hidden p-0">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-divider px-4 py-3 sm:px-5">
-          <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-            <h2 className="text-[15px] font-semibold text-foreground">
-              Activity &amp; audit log
-            </h2>
-            <span className="text-[13px] text-muted-foreground tabular-nums">
-              {visibleAuditRows.length} locked audit entries
-            </span>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              size="sm"
-              variant="outline"
-              className="min-h-11 sm:min-h-8.5"
-              disabled={loadingAnomaly}
-              onClick={() => void handleRunAnomalyScan()}
-            >
-              {loadingAnomaly ? "Scanning..." : "Scan anomalies"}
-            </Button>
-            <Button
-              size="sm"
-              variant="clinical"
-              className="min-h-11 sm:min-h-8.5"
-              onClick={handleExportAuditCsv}
-            >
-              <DownloadSimpleIcon className="size-3.5" />
-              Export audit CSV
-            </Button>
-          </div>
-        </div>
-
         <div className="flex flex-wrap items-center gap-2 border-b border-divider bg-surface-subtle/60 px-4 py-2.5 sm:px-5">
           <div className="relative w-full min-w-0 sm:min-w-[200px] sm:flex-1">
             <MagnifyingGlassIcon className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground" />
@@ -1300,7 +1294,7 @@ export function AdminDashboardView() {
             </DialogTitle>
             <DialogDescription>
               {loadingBrief
-                ? "Compiling aggregated clinic KPIs across Batu Pahat branches..."
+                ? `Compiling aggregated clinic KPIs across ${network.regionShort} branches...`
                 : execBrief
                   ? execBrief.data.executiveHeadline
                   : "Aggregated operational summary · Zero patient identifiers included."}
@@ -1391,14 +1385,14 @@ export function AdminDashboardView() {
         <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle className="pr-8">
-              Operations &amp; PDPA governance scan
+              Operations &amp; governance scan
             </DialogTitle>
             <DialogDescription>
               {loadingAnomaly
-                ? `Scanning live ${state.branches.length}-branch aggregates and audit event patterns...`
+                ? `Scanning ${state.branches.length}-branch aggregates and audit patterns...`
                 : anomalyScan
                   ? anomalyScan.headline
-                  : "Aggregated operational and PDPA governance check across Batu Pahat clinics."}
+                  : `Aggregated operational check across ${network.regionShort} clinics.`}
             </DialogDescription>
           </DialogHeader>
 
@@ -1449,8 +1443,8 @@ export function AdminDashboardView() {
                 ))}
               </div>
               <p className="text-xs text-muted-foreground">
-                Aggregated branch metrics &amp; audit counts only · Zero patient
-                identifiers processed under PDPA 2010.
+                Aggregated branch metrics &amp; audit counts only · No patient
+                identifiers included.
               </p>
             </div>
           ) : (

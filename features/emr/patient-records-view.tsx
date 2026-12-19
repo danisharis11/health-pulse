@@ -6,6 +6,7 @@ import {
   CheckCircleIcon,
   PrinterIcon,
   WarningOctagonIcon,
+  XIcon,
 } from "@phosphor-icons/react"
 import { toast } from "sonner"
 
@@ -13,6 +14,16 @@ import type { PatientRecordExplainerOutput } from "@/lib/groq/clinical-assist-sc
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { NativeSelect } from "@/components/ui/native-select"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useHealthPulse } from "@/hooks/use-healthpulse"
 import {
@@ -20,6 +31,7 @@ import {
   formatFrequencyPatient,
   formatShortTimestamp,
 } from "@/lib/format"
+import type { AllergyEntry } from "@/types/domain"
 
 export function PatientRecordsView() {
   const {
@@ -31,6 +43,7 @@ export function PatientRecordsView() {
     setActiveSection,
     setPendingBookingIntent,
     setPendingMessageIntent,
+    updatePatientAllergies,
     handleSessionExpired,
   } = useHealthPulse()
   const network = clinicSettings.network_profile
@@ -38,6 +51,14 @@ export function PatientRecordsView() {
   const [mobilePane, setMobilePane] = React.useState<"visits" | "prescriptions">(
     "visits"
   )
+  const [allergyDialogOpen, setAllergyDialogOpen] = React.useState(false)
+  const [draftAllergies, setDraftAllergies] = React.useState<AllergyEntry[]>([])
+  const [newAllergen, setNewAllergen] = React.useState("")
+  const [newReaction, setNewReaction] = React.useState("")
+  const [newSeverity, setNewSeverity] =
+    React.useState<AllergyEntry["severity"]>("MODERATE")
+  const [allergyError, setAllergyError] = React.useState<string | null>(null)
+  const [savingAllergies, setSavingAllergies] = React.useState(false)
   const [explainingId, setExplainingId] = React.useState<string | null>(null)
   const [explanationsByRecord, setExplanationsByRecord] = React.useState<
     Record<string, PatientRecordExplainerOutput>
@@ -117,7 +138,7 @@ export function PatientRecordsView() {
             </div>
             <div className="text-right text-xs text-muted-foreground">
               <p className="font-semibold text-foreground">
-                PDPA 2010 protected copy
+                Confidential patient copy
               </p>
               <p>HealthPulse EMR · {network.shortName}</p>
             </div>
@@ -166,7 +187,7 @@ export function PatientRecordsView() {
             Health records
           </h1>
           <p className="text-[13px] text-pretty text-muted-foreground">
-            Synced across all {state.branches.length} Harmoni Care clinics
+            {state.branches.length} clinics
             {activePatient ? (
               <>
                 {" "}
@@ -175,9 +196,7 @@ export function PatientRecordsView() {
                   {activePatient.ic_masked}
                 </span>
               </>
-            ) : (
-              "."
-            )}
+            ) : null}
           </p>
         </div>
         <Button
@@ -202,32 +221,48 @@ export function PatientRecordsView() {
               : "border-clinical-emerald-border bg-clinical-emerald-soft text-clinical-emerald"
           }`}
         >
-          <span className="inline-flex items-center gap-1.5 font-semibold">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="inline-flex items-center gap-1.5 font-semibold">
+              {activePatient.allergies.length > 0 ? (
+                <WarningOctagonIcon className="size-4 shrink-0" weight="fill" />
+              ) : (
+                <CheckCircleIcon className="size-4 shrink-0" weight="fill" />
+              )}
+              Drug allergies:
+            </span>
             {activePatient.allergies.length > 0 ? (
-              <WarningOctagonIcon className="size-4 shrink-0" weight="fill" />
-            ) : (
-              <CheckCircleIcon className="size-4 shrink-0" weight="fill" />
-            )}
-            Drug allergies:
-          </span>
-          {activePatient.allergies.length > 0 ? (
-            activePatient.allergies.map((allergy) => (
-              <span
-                key={allergy.allergen}
-                className="inline-flex flex-wrap items-center gap-x-1 text-[13.5px]"
-              >
-                <strong className="font-medium">{allergy.allergen}</strong>
-                <span className="opacity-85">
-                  ({allergy.reaction} ·{" "}
-                  {allergy.severity.charAt(0) +
-                    allergy.severity.slice(1).toLowerCase()}
-                  )
+              activePatient.allergies.map((allergy) => (
+                <span
+                  key={allergy.allergen}
+                  className="inline-flex flex-wrap items-center gap-x-1 text-[13.5px]"
+                >
+                  <strong className="font-medium">{allergy.allergen}</strong>
+                  <span className="opacity-85">
+                    ({allergy.reaction} ·{" "}
+                    {allergy.severity.charAt(0) +
+                      allergy.severity.slice(1).toLowerCase()}
+                    )
+                  </span>
                 </span>
-              </span>
-            ))
-          ) : (
-            <span>No known drug allergies</span>
-          )}
+              ))
+            ) : (
+              <span>No known drug allergies</span>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setDraftAllergies(activePatient.allergies)
+              setNewAllergen("")
+              setNewReaction("")
+              setNewSeverity("MODERATE")
+              setAllergyError(null)
+              setAllergyDialogOpen(true)
+            }}
+            className="inline-flex min-h-11 shrink-0 cursor-pointer items-center rounded px-2 text-xs font-semibold underline underline-offset-2 opacity-90 hover:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-7"
+          >
+            Edit
+          </button>
         </div>
       )}
 
@@ -334,7 +369,7 @@ export function PatientRecordsView() {
 
                     {plainLabel && (
                       <p className="text-[13px] text-pretty text-muted-foreground">
-                        Plain language: {plainLabel}
+                        {plainLabel}
                       </p>
                     )}
 
@@ -459,8 +494,10 @@ export function PatientRecordsView() {
             <h2 className="text-[15px] font-semibold text-foreground">
               Prescriptions
             </h2>
-            <p className="text-[13px] text-muted-foreground">
-              Live status synced with {network.pharmacyName}.
+            <p className="text-[13px] text-muted-foreground tabular-nums">
+              {prescriptions.length}{" "}
+              {prescriptions.length === 1 ? "prescription" : "prescriptions"} ·{" "}
+              {network.pharmacyName}
             </p>
           </div>
 
@@ -590,6 +627,185 @@ export function PatientRecordsView() {
           )}
         </section>
       </div>
+
+      {/* Patient Drug Allergy Editor Dialog (F6 — Post-Registration Clinical Safety Update) */}
+      {activePatient && (
+        <Dialog open={allergyDialogOpen} onOpenChange={setAllergyDialogOpen}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle className="pr-8">Update drug allergies</DialogTitle>
+              <DialogDescription>
+                Changes update your safety profile across all{" "}
+                {state.branches.length} {network.shortName} clinics immediately.
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-3.5">
+              {draftAllergies.length === 0 ? (
+                <p className="rounded-lg border border-divider bg-surface-subtle px-3 py-2.5 text-[13px] text-muted-foreground">
+                  No drug allergies listed. Add any medication or substance
+                  allergy below.
+                </p>
+              ) : (
+                <div className="divide-y divide-divider rounded-lg border border-border bg-card">
+                  {draftAllergies.map((entry, idx) => (
+                    <div
+                      key={`${entry.allergen}-${idx}`}
+                      className="flex items-center justify-between gap-2 px-3 py-2 text-[13px]"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate font-medium text-foreground">
+                          {entry.allergen}
+                        </p>
+                        <p className="truncate text-xs text-muted-foreground">
+                          {entry.reaction} ·{" "}
+                          {entry.severity.charAt(0) +
+                            entry.severity.slice(1).toLowerCase()}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        aria-label={`Remove ${entry.allergen}`}
+                        onClick={() =>
+                          setDraftAllergies((prev) =>
+                            prev.filter((_, i) => i !== idx)
+                          )
+                        }
+                        className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-clinical-danger-soft hover:text-clinical-danger focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:size-7"
+                      >
+                        <XIcon className="size-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div className="space-y-2.5 border-t border-divider pt-3">
+                <p className="text-[13px] font-medium text-foreground">
+                  Add allergy
+                </p>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <Input
+                    aria-label="Medication or substance"
+                    placeholder="e.g. Penicillin, Aspirin"
+                    value={newAllergen}
+                    onChange={(e) => {
+                      setNewAllergen(e.target.value)
+                      setAllergyError(null)
+                    }}
+                    className="h-10 text-sm sm:h-9"
+                  />
+                  <NativeSelect
+                    aria-label="Allergy severity"
+                    value={newSeverity}
+                    onChange={(e) =>
+                      setNewSeverity(e.target.value as AllergyEntry["severity"])
+                    }
+                    className="h-10 text-[13px] sm:h-9"
+                  >
+                    <option value="MILD">Mild</option>
+                    <option value="MODERATE">Moderate</option>
+                    <option value="SEVERE">Severe</option>
+                  </NativeSelect>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Input
+                    aria-label="Reaction symptoms"
+                    placeholder="Reaction (e.g. Rash, facial swelling)"
+                    value={newReaction}
+                    onChange={(e) => {
+                      setNewReaction(e.target.value)
+                      setAllergyError(null)
+                    }}
+                    className="h-10 flex-1 text-sm sm:h-9"
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="min-h-10 shrink-0 sm:min-h-9"
+                    onClick={() => {
+                      const allergen = newAllergen.trim()
+                      const reaction = newReaction.trim()
+                      if (allergen.length < 2 || reaction.length < 2) {
+                        setAllergyError(
+                          "Enter both the medication name and reaction."
+                        )
+                        return
+                      }
+                      if (
+                        draftAllergies.some(
+                          (a) =>
+                            a.allergen.toLowerCase() === allergen.toLowerCase()
+                        )
+                      ) {
+                        setAllergyError("This allergy is already listed.")
+                        return
+                      }
+                      const todayIso = new Intl.DateTimeFormat("en-CA", {
+                        timeZone: "Asia/Kuala_Lumpur",
+                      }).format(new Date())
+                      setDraftAllergies((prev) => [
+                        ...prev,
+                        {
+                          allergen,
+                          reaction,
+                          severity: newSeverity,
+                          verifiedDate: todayIso,
+                          source: "PATIENT_REPORTED",
+                        },
+                      ])
+                      setNewAllergen("")
+                      setNewReaction("")
+                      setNewSeverity("MODERATE")
+                      setAllergyError(null)
+                    }}
+                  >
+                    Add
+                  </Button>
+                </div>
+                {allergyError && (
+                  <p role="alert" className="text-xs text-clinical-danger">
+                    {allergyError}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <DialogFooter className="flex-col-reverse gap-2 sm:flex-row">
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11 w-full sm:min-h-9 sm:w-auto"
+                disabled={savingAllergies}
+                onClick={() => setAllergyDialogOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="clinical"
+                className="min-h-11 w-full sm:min-h-9 sm:w-auto"
+                disabled={savingAllergies}
+                onClick={async () => {
+                  setSavingAllergies(true)
+                  try {
+                    const ok = await updatePatientAllergies(
+                      activePatient.patient_id,
+                      draftAllergies
+                    )
+                    if (ok) setAllergyDialogOpen(false)
+                  } finally {
+                    setSavingAllergies(false)
+                  }
+                }}
+              >
+                {savingAllergies ? "Saving..." : "Save allergies"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   )
 }

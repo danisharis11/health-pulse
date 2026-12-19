@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 
 import { parseJsonBody } from "@/lib/api/http"
+import { FALLBACK_CLINIC_SETTINGS } from "@/lib/clinic-defaults"
 import { generateClinicalId } from "@/lib/format"
 import { DEFAULT_GROQ_MODEL, runGroqClinicalTriage } from "@/lib/groq/client"
 import { runDeterministicFallbackTriage } from "@/lib/groq/fallback-engine"
@@ -19,8 +20,9 @@ import type { AuditLog, TriageApiResponse, TriageAssessment } from "@/types/doma
 export const dynamic = "force-dynamic"
 export const maxDuration = 30
 
-const CLINICAL_DISCLAIMER =
-  "Decision-support screening only. This pre-triage summary is not a medical diagnosis. A licensed Harmoni Care doctor will review your record and confirm clinical care."
+function buildClinicalDisclaimer(networkShort: string): string {
+  return `Guidance only, not a diagnosis. A licensed ${networkShort} doctor will confirm your care.`
+}
 
 interface PatientConsentRow {
   patient_id: string
@@ -220,11 +222,16 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    const resolvedSettings = settings ?? FALLBACK_CLINIC_SETTINGS
     const emergencyHospitalName =
-      settings?.emergency_contact.hospitalName ?? "Hospital Sultanah Nora Ismail"
-    const emergencyRegion = settings?.emergency_contact.region ?? "Batu Pahat"
+      resolvedSettings.emergency_contact.hospitalName
+    const emergencyRegion = resolvedSettings.emergency_contact.region
+    const emergencyNumber = resolvedSettings.emergency_contact.emergencyNumber
+    const clinicalDisclaimer = buildClinicalDisclaimer(
+      resolvedSettings.network_profile.shortName
+    )
 
-    // STEP 1: PDPA 2010 PII De-Identification BEFORE any external processing
+    // STEP 1: PII De-Identification BEFORE any external processing
     const scrub = scrubClinicalPii(input.symptoms)
 
     // STEP 2: Deterministic Emergency Red-Flag Guard (bypasses LLM completely)
@@ -241,9 +248,9 @@ export async function POST(request: NextRequest) {
         redFlagTriggered: true,
         redFlagReasons: redFlag.matchedFlags,
         recommendedSpecialty: `Emergency Department (${emergencyHospitalName})`,
-        clinicalSummaryForDoctor: `EMERGENCY RED FLAG TRIGGERED (${redFlag.matchedFlags.join(", ")}). Patient directed to call 999 or seek immediate emergency department care.`,
-        patientGuidance: `Stop online booking immediately. Call 999 or go to the nearest Emergency Department (${emergencyHospitalName}, ${emergencyRegion}) right away. Do not drive yourself if you feel faint or short of breath.`,
-        disclaimer: CLINICAL_DISCLAIMER,
+        clinicalSummaryForDoctor: `EMERGENCY RED FLAG TRIGGERED (${redFlag.matchedFlags.join(", ")}). Patient directed to call ${emergencyNumber} or seek immediate emergency department care.`,
+        patientGuidance: `Stop online booking immediately. Call ${emergencyNumber} or go to the nearest Emergency Department (${emergencyHospitalName}, ${emergencyRegion}) right away. Do not drive yourself if you feel faint or short of breath.`,
+        disclaimer: clinicalDisclaimer,
         inferenceMode: "RED_FLAG_GUARD",
         modelUsed: "deterministic-red-flag-v1",
         latencyMs: Math.max(1, Math.round(performance.now() - startedAt)),
@@ -285,6 +292,7 @@ export async function POST(request: NextRequest) {
           durationLabel: input.durationLabel,
           ageBand: input.ageBand,
           gender: input.gender,
+          clinicSettings: resolvedSettings,
         }),
     })
 
@@ -298,7 +306,7 @@ export async function POST(request: NextRequest) {
         recommendedSpecialty: groqResult.recommendedSpecialty,
         clinicalSummaryForDoctor: groqResult.clinicalSummaryForDoctor,
         patientGuidance: groqResult.patientGuidance,
-        disclaimer: CLINICAL_DISCLAIMER,
+        disclaimer: clinicalDisclaimer,
         inferenceMode: "GROQ_LIVE",
         modelUsed: groqResult.modelUsed,
         latencyMs: Math.max(1, Math.round(performance.now() - startedAt)),
@@ -329,6 +337,7 @@ export async function POST(request: NextRequest) {
       symptomChips: input.symptomChips,
       durationLabel: input.durationLabel,
       ageBand: input.ageBand,
+      clinicSettings: resolvedSettings,
     })
 
     const baseResponse: TriageApiResponse = {
@@ -339,7 +348,7 @@ export async function POST(request: NextRequest) {
       recommendedSpecialty: fallback.recommendedSpecialty,
       clinicalSummaryForDoctor: fallback.clinicalSummaryForDoctor,
       patientGuidance: fallback.patientGuidance,
-      disclaimer: CLINICAL_DISCLAIMER,
+      disclaimer: clinicalDisclaimer,
       inferenceMode: "LOCAL_FALLBACK",
       modelUsed: "clinical-fallback-rules-v1",
       latencyMs: Math.max(1, Math.round(performance.now() - startedAt)),

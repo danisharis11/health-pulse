@@ -176,7 +176,10 @@ insert into public.appointments (
   ('apt-091', 'pt-03', 'dr-01', 'br-prj', 'tr-003', 'TELEMEDICINE', '2026-12-10', '11:00 AM', 45.00, 'COMPLETED', 'Type 2 diabetes fasting glucose & Metformin dose check', null, '2026-12-10T10:30:00+08:00'),
   ('apt-092', 'pt-04', 'dr-03', 'br-sgd', 'tr-004', 'TELEMEDICINE', '2026-12-09', '01:30 PM', 50.00, 'COMPLETED', 'Epigastric discomfort and Omeprazole therapy review', null, '2026-12-09T11:45:00+08:00'),
   ('apt-093', 'pt-04', 'dr-03', 'br-sgd', 'tr-006', 'IN_CLINIC', '2026-11-18', '03:00 PM', 50.00, 'COMPLETED', 'Routine maternal & wellness follow-up at Sri Gading', null, '2026-11-18T16:50:00+08:00')
-on conflict (appointment_id) do nothing;
+on conflict (appointment_id) do update
+  set scheduled_date = excluded.scheduled_date
+  where public.appointments.status = 'BOOKED'
+    and public.appointments.scheduled_date < (now() at time zone 'Asia/Kuala_Lumpur')::date;
 
 -- 7. Consultations (Every consultation references a valid appointment_id!)
 insert into public.consultations (

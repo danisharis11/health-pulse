@@ -262,8 +262,8 @@ function runAssistantFallback(params: {
   }
   return {
     reply: isBm
-      ? `Status giliran farmasi semasa: **${queueStats.pendingCount ?? 0} preskripsi pending** dan **${queueStats.dispensedCount ?? 0} sudah didispens**.\n- Semak interaksi kelas alahan, sahkan dos, dan serahkan panduan waktu makan BM/EN (cth. Omeprazole 30 min sebelum sarapan, Metformin selepas makan).`
-      : `Current pharmacy queue: **${queueStats.pendingCount ?? 0} pending** and **${queueStats.dispensedCount ?? 0} dispensed**.\n- Verify allergy class safety, confirm dosing, and provide BM/EN meal timing guidance (e.g. Omeprazole 30 min before breakfast, Metformin after meals).`,
+      ? `Status giliran farmasi semasa: **${queueStats.pendingCount ?? 0} preskripsi pending** dan **${queueStats.dispensedCount ?? 0} sudah didispens**.\n- Semak interaksi kelas alahan, sahkan dos, dan serahkan panduan waktu makan BM/EN mengikut ubat pada preskripsi aktif.`
+      : `Current pharmacy queue: **${queueStats.pendingCount ?? 0} pending** and **${queueStats.dispensedCount ?? 0} dispensed**.\n- Verify allergy class safety, confirm dosing, and provide BM/EN meal timing guidance for the active prescription.`,
     highlights: [
       { label: "Pending Rx", value: String(queueStats.pendingCount ?? 0) },
       { label: "Dispensed", value: String(queueStats.dispensedCount ?? 0) },

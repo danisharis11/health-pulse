@@ -2,8 +2,9 @@ import { NextResponse } from "next/server"
 import { z } from "zod"
 
 import { isDateNotInPastMY, parseJsonBody } from "@/lib/api/http"
-import { generateClinicalId } from "@/lib/format"
-import { insertAuditLog } from "@/lib/supabase/queries"
+import { FALLBACK_CLINIC_SETTINGS } from "@/lib/clinic-defaults"
+import { formatRM, generateClinicalId } from "@/lib/format"
+import { fetchClinicSettings, insertAuditLog } from "@/lib/supabase/queries"
 import { getSupabaseAdmin } from "@/lib/supabase/server"
 import { getServerSession } from "@/lib/supabase/session"
 
@@ -25,8 +26,9 @@ const BookApptSchema = z.object({
   }),
 })
 
-const CancelApptSchema = z.object({
+const PatchApptSchema = z.object({
   appointmentId: z.string().trim().min(1).max(64),
+  status: z.enum(["CANCELLED", "IN_PROGRESS"]).default("CANCELLED"),
 })
 
 const RescheduleApptSchema = z.object({
@@ -98,12 +100,15 @@ export async function POST(req: Request) {
       .maybeSingle()
 
     if (activeEmergency) {
+      const clinicSettings = await fetchClinicSettings(sb).catch(
+        () => FALLBACK_CLINIC_SETTINGS
+      )
+      const emergencyNumber = clinicSettings.emergency_contact.emergencyNumber
       return NextResponse.json(
         {
           ok: false,
           code: "EMERGENCY_RED_FLAG_ACTIVE",
-          error:
-            "Online booking is paused due to an active 999 emergency alert. Call 999 immediately or dismiss the alert after seeking care.",
+          error: `Online booking is paused due to an active ${emergencyNumber} emergency alert. Call ${emergencyNumber} immediately or dismiss the alert after seeking care.`,
         },
         { status: 409 }
       )
@@ -255,10 +260,10 @@ export async function PATCH(req: Request) {
   if (!bodyRes.ok) return bodyRes.response
 
   try {
-    const parsed = CancelApptSchema.safeParse(bodyRes.data)
+    const parsed = PatchApptSchema.safeParse(bodyRes.data)
     if (!parsed.success) {
       return NextResponse.json(
-        { ok: false, error: "Invalid cancellation request." },
+        { ok: false, error: "Invalid appointment update request." },
         { status: 400 }
       )
     }
@@ -276,6 +281,43 @@ export async function PATCH(req: Request) {
         { ok: false, error: "Appointment not found." },
         { status: 404 }
       )
+    }
+
+    if (parsed.data.status === "IN_PROGRESS") {
+      if (session.role !== "DOCTOR" || !session.doctorId) {
+        return NextResponse.json(
+          {
+            ok: false,
+            error: "Only licensed clinic doctors can start a consultation.",
+          },
+          { status: 403 }
+        )
+      }
+      if (target.status === "IN_PROGRESS") {
+        return NextResponse.json({ ok: true, status: "IN_PROGRESS" })
+      }
+      if (target.status !== "BOOKED") {
+        return NextResponse.json(
+          {
+            ok: false,
+            error: "Only booked appointments can be moved to in progress.",
+          },
+          { status: 409 }
+        )
+      }
+      const { error: startErr } = await sb
+        .from("appointments")
+        .update({ status: "IN_PROGRESS" })
+        .eq("appointment_id", target.appointment_id)
+        .eq("status", "BOOKED")
+
+      if (startErr) {
+        return NextResponse.json(
+          { ok: false, error: startErr.message },
+          { status: 500 }
+        )
+      }
+      return NextResponse.json({ ok: true, status: "IN_PROGRESS" })
     }
 
     const isOwner =
@@ -304,6 +346,9 @@ export async function PATCH(req: Request) {
     }
 
     const now = new Date().toISOString()
+    const clinicSettings = await fetchClinicSettings(sb).catch(
+      () => FALLBACK_CLINIC_SETTINGS
+    )
     const { data: cancelled, error } = await sb
       .from("appointments")
       .update({ status: "CANCELLED", cancelled_at: now })
@@ -333,7 +378,7 @@ export async function PATCH(req: Request) {
       action: "CANCEL_APPT",
       target_entity: "APPOINTMENTS",
       target_id: String(target.appointment_id),
-      details: `One-click transparent cancellation for ${target.scheduled_time} slot. Slot released immediately with RM 0.00 penalty.`,
+      details: `One-click transparent cancellation for ${target.scheduled_time} slot. Slot released immediately with ${formatRM(clinicSettings.billing_policy.cancelFeeRm)} penalty.`,
       created_at: now,
     })
 
@@ -399,12 +444,15 @@ export async function PUT(req: Request) {
       .maybeSingle()
 
     if (activeEmergency) {
+      const clinicSettings = await fetchClinicSettings(sb).catch(
+        () => FALLBACK_CLINIC_SETTINGS
+      )
+      const emergencyNumber = clinicSettings.emergency_contact.emergencyNumber
       return NextResponse.json(
         {
           ok: false,
           code: "EMERGENCY_RED_FLAG_ACTIVE",
-          error:
-            "Online booking is paused due to an active 999 emergency alert. Call 999 immediately or dismiss the alert after seeking care.",
+          error: `Online booking is paused due to an active ${emergencyNumber} emergency alert. Call ${emergencyNumber} immediately or dismiss the alert after seeking care.`,
         },
         { status: 409 }
       )
@@ -548,6 +596,9 @@ export async function PUT(req: Request) {
       }
     }
 
+    const clinicSettings = await fetchClinicSettings(sb).catch(
+      () => FALLBACK_CLINIC_SETTINGS
+    )
     const audit = await insertAuditLog(sb, {
       actor_user_id: session.userId,
       actor_name: session.fullName,
@@ -556,7 +607,7 @@ export async function PUT(req: Request) {
       action: "BOOK_APPT",
       target_entity: "APPOINTMENTS",
       target_id: newAppointmentRow.appointment_id,
-      details: `Rescheduled from ${oldAppt.scheduled_date} ${oldAppt.scheduled_time} to ${newAppointmentRow.scheduled_date} ${newAppointmentRow.scheduled_time} (${newAppointmentRow.mode}, RM ${newAppointmentRow.fee_rm.toFixed(2)}, RM 0.00 reschedule fee) with ${doctor.full_name}.`,
+      details: `Rescheduled from ${oldAppt.scheduled_date} ${oldAppt.scheduled_time} to ${newAppointmentRow.scheduled_date} ${newAppointmentRow.scheduled_time} (${newAppointmentRow.mode}, ${formatRM(newAppointmentRow.fee_rm)}, ${formatRM(clinicSettings.billing_policy.rescheduleFeeRm)} reschedule fee) with ${doctor.full_name}.`,
       created_at: now,
     })
 

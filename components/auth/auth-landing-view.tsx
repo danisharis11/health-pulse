@@ -410,18 +410,15 @@ export function AuthLandingView() {
                     ""
                   )}{" "}
                   MYT
-                </span>{" "}
-                · PDPA 2010
-                <span className="hidden sm:inline"> protected</span>
+                </span>
               </span>
             </p>
             <h1 className="text-[28px] leading-[1.12] font-bold tracking-[-0.03em] text-balance text-foreground sm:text-[34px]">
-              Unified care across {network.shortName} {network.regionShort}
+              Care across {network.shortName} {network.regionShort}
             </h1>
             <p className="max-w-[52ch] text-sm leading-relaxed text-pretty text-muted-foreground">
-              Private symptom checks, upfront clinic fees, shared medical
-              records, and pharmacy pickup across {publicBranches.length}{" "}
-              clinics.
+              Symptom checks, clear clinic fees, shared medical records, and
+              pharmacy pickup across {publicBranches.length} clinics.
             </p>
           </div>
         </MotionReveal>
@@ -437,16 +434,16 @@ export function AuthLandingView() {
                 {pendingMfa
                   ? "Two-factor verification"
                   : tab === "login"
-                    ? "Welcome back"
+                    ? "Sign in"
                     : "Create patient account"}
               </h2>
-              <p className="text-[13.5px] text-muted-foreground">
-                {pendingMfa
-                  ? "Single-use 6-digit staff verification code"
-                  : tab === "login"
-                    ? `For patients and ${network.shortName} staff`
-                    : `Step ${regStep} of 2 · ${regStep === 1 ? "Your details" : "Clinic & PDPA 2010 privacy"}`}
-              </p>
+              {(pendingMfa || tab === "register") && (
+                <p className="text-[13.5px] text-muted-foreground">
+                  {pendingMfa
+                    ? "Single-use 6-digit staff verification code"
+                    : `Step ${regStep} of 2 · ${regStep === 1 ? "Your details" : "Clinic & privacy"}`}
+                </p>
+              )}
             </div>
 
             <Tabs

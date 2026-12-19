@@ -3,7 +3,6 @@
 import * as React from "react"
 import {
   CheckCircleIcon,
-  LockKeyIcon,
   PaperPlaneRightIcon,
   PhoneCallIcon,
   ShieldWarningIcon,
@@ -365,7 +364,7 @@ export function SecureMessagingView({
         <div
           role="log"
           aria-live="polite"
-          aria-label="Encrypted clinical message thread"
+          aria-label="Clinical message thread"
           className="max-h-[28dvh] min-h-[140px] flex-1 space-y-3 overflow-y-auto bg-background px-3.5 py-3 sm:px-5 lg:max-h-none lg:min-h-0"
         >
           {thread.length === 0 && !sendingBody ? (
@@ -506,16 +505,9 @@ export function SecureMessagingView({
 
           {perspective === "PATIENT" ? (
             <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-xs text-muted-foreground sm:text-[13px]">
-              <span className="inline-flex items-center gap-1.5">
-                <LockKeyIcon
-                  className="size-3.5 shrink-0 text-clinical-emerald"
-                  aria-hidden="true"
-                />
-                <span>
-                  Encrypted PDPA thread · Routine follow-up only. For
-                  emergencies, call{" "}
-                  {clinicSettings.emergency_contact.emergencyNumber}.
-                </span>
+              <span>
+                Routine follow-up only. For emergencies, call{" "}
+                {clinicSettings.emergency_contact.emergencyNumber}.
               </span>
               <a
                 href={`tel:${clinicSettings.emergency_contact.emergencyNumber}`}
@@ -528,15 +520,8 @@ export function SecureMessagingView({
               </a>
             </div>
           ) : (
-            <p className="inline-flex items-center gap-1.5 pt-0.5 text-xs text-muted-foreground">
-              <LockKeyIcon
-                className="size-3.5 shrink-0 text-clinical-emerald"
-                aria-hidden="true"
-              />
-              <span>
-                TLS &amp; PDPA 2010 encrypted clinician thread ·{" "}
-                {clinicSettings.network_profile.shortName} care logs.
-              </span>
+            <p className="pt-0.5 text-xs text-muted-foreground">
+              Saved to patient care record.
             </p>
           )}
         </div>

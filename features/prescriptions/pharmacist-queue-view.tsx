@@ -120,6 +120,7 @@ export function PharmacistQueueView({
 } = {}) {
   const {
     state,
+    clinicSettings,
     activePrescriptionId,
     setActivePrescriptionId,
     heldPrescriptions,
@@ -127,6 +128,7 @@ export function PharmacistQueueView({
     dispensePrescription,
     handleSessionExpired,
   } = useHealthPulse()
+  const network = clinicSettings.network_profile
 
   const [internalStatusFilter, setInternalStatusFilter] = React.useState<
     "ALL" | PrescriptionStatus
@@ -454,7 +456,7 @@ export function PharmacistQueueView({
           <div className="hidden items-baseline justify-between border-b-2 border-foreground pb-2 print:flex">
             <div>
               <p className="text-base font-semibold text-foreground">
-                Harmoni Care Polyclinic Network (Batu Pahat)
+                {network.name} ({network.regionShort})
               </p>
               <p className="text-xs text-muted-foreground">
                 Official bilingual patient medication &amp; counseling slip ·{" "}
@@ -462,8 +464,8 @@ export function PharmacistQueueView({
               </p>
             </div>
             <p className="text-xs font-semibold text-foreground">
-              <span className="clinical-code">{selectedRx.rx_code}</span> · PDPA
-              protected
+              <span className="clinical-code">{selectedRx.rx_code}</span> ·
+              Confidential
             </p>
           </div>
 
@@ -964,7 +966,7 @@ export function PharmacistQueueView({
                         {selectedRx.dispensed_at
                           ? formatShortTimestamp(selectedRx.dispensed_at)
                           : "and logged"}{" "}
-                        · Synced to patient EMR &amp; PDPA audit trail.
+                        · Saved to patient record.
                       </span>
                     </div>
                     <div className="no-print flex flex-wrap items-center gap-2">
@@ -1015,17 +1017,17 @@ export function PharmacistQueueView({
                 mobilePane === "counseling" ? "flex border-t-0" : "hidden"
               }`}
             >
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-divider px-4 py-3 sm:px-5">
-                <div>
-                  <h2 className="text-[15.5px] font-semibold text-foreground">
-                    Counseling slip (BM / EN)
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-divider px-4 py-3 sm:flex-nowrap sm:px-5">
+                <div className="min-w-0">
+                  <h2 className="truncate text-[15px] font-semibold text-foreground">
+                    Counseling slip
                   </h2>
-                  <p className="no-print text-[13px] text-muted-foreground">
+                  <p className="no-print truncate text-xs text-muted-foreground">
                     {selectedRx.status === "DISPENSED"
-                      ? "Finalized handover slip (read-only)"
+                      ? "Finalized slip"
                       : counselingGuide
-                        ? "Refined bilingual slip ready for handover"
-                        : "Draft — review before printing"}
+                        ? "Refined slip ready"
+                        : "Draft · Review before printing"}
                   </p>
                   <p className="hidden text-[13px] text-muted-foreground print:block">
                     Patient medication guide (BM / EN)
@@ -1033,20 +1035,20 @@ export function PharmacistQueueView({
                 </div>
 
                 {activeCounselingData && (
-                  <div className="no-print flex flex-wrap items-center gap-1.5">
+                  <div className="no-print flex shrink-0 items-center gap-1.5">
                     {selectedRx.status === "PENDING" && (
                       <Button
-                        size="sm"
+                        size="xs"
                         variant="outline"
                         className="min-h-11 sm:min-h-8"
                         disabled={loadingGuide}
                         onClick={handleGenerateCounselingGuide}
                       >
-                        {loadingGuide ? "Refining..." : "Refine slip"}
+                        {loadingGuide ? "Refining..." : "Refine"}
                       </Button>
                     )}
                     <Button
-                      size="sm"
+                      size="xs"
                       variant="outline"
                       className="min-h-11 sm:min-h-8"
                       onClick={() => {
@@ -1073,7 +1075,7 @@ export function PharmacistQueueView({
                     </Button>
                     {selectedRx.status === "PENDING" && (
                       <Button
-                        size="sm"
+                        size="xs"
                         variant="outline"
                         className="min-h-11 sm:min-h-8"
                         onClick={() => {
@@ -1182,7 +1184,7 @@ export function PharmacistQueueView({
             </p>
             <p className="text-sm text-muted-foreground">
               {statusFilter === "PENDING"
-                ? "Every e-prescription across Harmoni Care branches has completed 3-point safety sign-off."
+                ? `All ${network.shortName} prescriptions have completed safety verification.`
                 : "Switch the queue filter above to inspect another prescription."}
             </p>
             {statusFilter !== "ALL" && (
@@ -1244,7 +1246,7 @@ export function PharmacistQueueView({
                 </span>
                 <a
                   href={`tel:${prescriberBranch.phone.replace(/[^0-9+]/g, "")}`}
-                  className="inline-flex shrink-0 items-center gap-1 rounded font-semibold text-primary tabular-nums hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded font-semibold text-primary tabular-nums hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-7"
                 >
                   <PhoneCallIcon className="size-3.5" weight="fill" />
                   {prescriberBranch.phone}
@@ -1318,7 +1320,7 @@ export function PharmacistQueueView({
               <strong className="text-foreground">
                 {selectedRx?.patient_name}
               </strong>{" "}
-              and writes a permanent Harmoni Care dispensing log.
+              and saves a dispensing record.
             </AlertDialogDescription>
           </AlertDialogHeader>
 

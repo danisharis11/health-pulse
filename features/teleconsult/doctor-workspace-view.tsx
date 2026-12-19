@@ -217,12 +217,14 @@ function CallDurationTimer({ active }: { active: boolean }) {
 export function DoctorWorkspaceView() {
   const {
     state,
+    clinicSettings,
     heldPrescriptions,
     activeDoctorId,
     icd10Catalog,
     medicationFormulary,
     ingestAuditLog,
     markTriageImported,
+    startConsultationCall,
     completeConsultationAndPrescribe,
     setActivePatientId,
     setActiveSection,
@@ -1326,6 +1328,7 @@ export function DoctorWorkspaceView() {
                             setVideoExpanded(true)
                             setMicOn(true)
                             setCamOn(true)
+                            startConsultationCall(selectedAppt.appointment_id)
                             void doctorMedia.start({ audio: true, video: true })
                           }}
                         >
@@ -1344,30 +1347,6 @@ export function DoctorWorkspaceView() {
                       )}
                     </div>
                   </div>
-
-                  {!videoExpanded && (
-                    <div className="mt-2.5 flex items-center gap-2.5 text-xs text-muted-foreground">
-                      <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold text-foreground">
-                        {getPersonInitials(patient.full_name)}
-                      </div>
-                      <div className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:gap-2">
-                        <span className="truncate font-medium text-foreground">
-                          {patient.full_name}
-                        </span>
-                        <span
-                          aria-hidden="true"
-                          className="hidden text-input sm:inline"
-                        >
-                          ·
-                        </span>
-                        <span className="truncate">
-                          {callActive
-                            ? "Encrypted video active"
-                            : "Encrypted room ready"}
-                        </span>
-                      </div>
-                    </div>
-                  )}
 
                   {videoExpanded && (
                     <>
@@ -2607,7 +2586,7 @@ export function DoctorWorkspaceView() {
               Signing permanently locks this consultation note for{" "}
               <strong className="text-foreground">{patient.full_name}</strong>
               {draftItems.length > 0
-                ? ` and dispatches ${draftItems.length} ${draftItems.length === 1 ? "medication" : "medications"} to Harmoni Care Pharmacy.`
+                ? ` and dispatches ${draftItems.length} ${draftItems.length === 1 ? "medication" : "medications"} to ${clinicSettings.network_profile.pharmacyName}.`
                 : " without issuing a new prescription."}
             </AlertDialogDescription>
           </AlertDialogHeader>

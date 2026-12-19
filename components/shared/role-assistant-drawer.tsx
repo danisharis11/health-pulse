@@ -370,9 +370,8 @@ export function RoleAssistantDrawer({
               </button>
             )}
           </div>
-          <SheetDescription className="flex items-center gap-1.5 pt-0.5 text-xs font-medium text-clinical-emerald">
-            <ShieldCheckIcon className="size-3.5 shrink-0" weight="fill" />
-            <span>{meta.privacyBadge}</span>
+          <SheetDescription className="pt-0.5 text-xs text-muted-foreground">
+            {meta.privacyBadge}
           </SheetDescription>
           {activeRole === "DOCTOR" && activePatient && (
             <div className="mt-1.5 flex flex-wrap items-center gap-1.5 rounded-md border border-border bg-surface-subtle px-2.5 py-1 text-xs text-muted-foreground">
@@ -420,9 +419,8 @@ export function RoleAssistantDrawer({
                     Optional screening consent is off
                   </p>
                   <p className="text-[13px] leading-relaxed text-muted-foreground">
-                    Under Malaysia PDPA 2010, Care Guide is opt-in only. Turn on
-                    symptom guidance screening in Privacy &amp; consent anytime,
-                    or continue booking doctors directly.
+                    Care Guide is opt-in only. Turn on symptom guidance in
+                    Privacy anytime, or book any doctor directly.
                   </p>
                 </div>
               </div>
@@ -436,7 +434,7 @@ export function RoleAssistantDrawer({
                     onOpenPdpa()
                   }}
                 >
-                  Open Privacy &amp; consent
+                  Open Privacy
                 </Button>
               )}
             </div>
@@ -444,12 +442,12 @@ export function RoleAssistantDrawer({
             <div className="space-y-4 py-1">
               <div className="space-y-2 rounded-xl border border-border bg-card p-4">
                 <p className="text-[13.5px] font-semibold text-foreground">
-                  Ask naturally in Bahasa Melayu or English
+                  Ask in Bahasa Melayu or English
                 </p>
                 <p className="text-xs leading-relaxed text-muted-foreground">
                   {activeRole === "PATIENT"
-                    ? `This is an automated guide using your ${clinicSettings.network_profile.shortName} records with automatic privacy protection — not a live doctor.`
-                    : `Answers use your live ${clinicSettings.network_profile.shortName} workspace context with automatic privacy protection.`}
+                    ? `Uses your ${clinicSettings.network_profile.shortName} visits and prescriptions.`
+                    : `Uses your live ${clinicSettings.network_profile.shortName} workspace context.`}
                 </p>
                 {activeRole === "PATIENT" && (
                   <button
@@ -460,7 +458,7 @@ export function RoleAssistantDrawer({
                     }}
                     className="inline-flex min-h-11 cursor-pointer items-center gap-1 rounded text-[13px] font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-7"
                   >
-                    <span>Need a real doctor? Open Messages</span>
+                    <span>Message your clinic doctor</span>
                     <ArrowUpRightIcon className="size-3.5" aria-hidden="true" />
                   </button>
                 )}
@@ -681,7 +679,9 @@ export function RoleAssistantDrawer({
             </Button>
           </form>
           <p className="text-xs leading-snug text-muted-foreground">
-            {meta.safetyNotice}
+            {activeRole === "PATIENT"
+              ? `Guidance only, not a diagnosis. For emergencies, call ${emergency.emergencyNumber}.`
+              : meta.safetyNotice}
           </p>
         </div>
       </SheetContent>

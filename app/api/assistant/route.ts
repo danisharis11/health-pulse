@@ -259,7 +259,9 @@ export async function POST(req: Request) {
             branchCodeById.get(String(ptRes.data?.primary_branch_id)) ?? "BP-HQ",
         },
         myUpcomingAppointments: (apptRes.data ?? []).map((a) => ({
-          doctor: docNameById.get(String(a.doctor_id)) ?? "Harmoni Care Doctor",
+          doctor:
+            docNameById.get(String(a.doctor_id)) ??
+            `${clinicSettings.network_profile.shortName} Doctor`,
           branchCode: branchCodeById.get(String(a.branch_id)) ?? "BP",
           mode: a.mode,
           date: a.scheduled_date,
@@ -302,7 +304,7 @@ export async function POST(req: Request) {
           hours: b.operating_hours,
         })),
         feeRangeLabel,
-        cancellationPolicy: "Free 1-click cancellation (RM 0.00) before visit",
+        cancellationPolicy: `Free 1-click cancellation (${formatRM(clinicSettings.billing_policy.cancelFeeRm)}) before visit`,
         emergencyContact: clinicSettings.emergency_contact,
       }
       contextUsed = "Your visits, prescriptions & clinic network"

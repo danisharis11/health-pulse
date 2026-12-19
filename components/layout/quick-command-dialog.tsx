@@ -45,6 +45,7 @@ export function QuickCommandDialog({
   roleName,
   activeRole,
   assistantName,
+  networkSummary,
   navItems,
   otherSignedInAccounts,
   onSelectSection,
@@ -62,6 +63,7 @@ export function QuickCommandDialog({
   roleName: string
   activeRole: UserRole
   assistantName: string
+  networkSummary?: string
   navItems: QuickCommandNavItem[]
   otherSignedInAccounts: SignedInAccountSummary[]
   onSelectSection: (section: WorkspaceSection) => void
@@ -158,7 +160,7 @@ export function QuickCommandDialog({
                 }}
               >
                 <ShieldCheckIcon className="size-4 text-clinical-emerald" />
-                <span>Privacy &amp; PDPA consent</span>
+                <span>Privacy</span>
               </CommandItem>
             )}
             <CommandItem
@@ -192,7 +194,7 @@ export function QuickCommandDialog({
         </CommandList>
         <div className="flex items-center justify-between border-t border-border bg-surface-subtle px-3.5 py-2 text-xs text-muted-foreground">
           <span>↑↓ Move · ↵ Open · Esc Close</span>
-          <span>Harmoni Care · Batu Pahat</span>
+          {networkSummary && <span>{networkSummary}</span>}
         </div>
       </Command>
     </CommandDialog>

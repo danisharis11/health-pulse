@@ -1,7 +1,8 @@
 import Groq from "groq-sdk"
 
+import { FALLBACK_CLINIC_SETTINGS } from "@/lib/clinic-defaults"
 import { groqStructuredOutputSchema } from "@/lib/validators/clinical"
-import type { TriageUrgency } from "@/types/domain"
+import type { ClinicSettings, TriageUrgency } from "@/types/domain"
 
 /**
  * Verified active Groq Cloud API production model ID (Dec 2026):
@@ -33,8 +34,11 @@ export interface GroqTriageResult {
   modelUsed: string
 }
 
-const SYSTEM_PROMPT = `You are a clinical pre-triage structuring assistant for Harmoni Care Polyclinic Network in Batu Pahat, Malaysia.
-You DO NOT diagnose patients or prescribe medications. You strictly triage urgency and route patients to one of these exact Harmoni Care specialties:
+function buildTriageSystemPrompt(settings?: ClinicSettings): string {
+  const network =
+    settings?.network_profile ?? FALLBACK_CLINIC_SETTINGS.network_profile
+  return `You are a clinical pre-triage structuring assistant for ${network.name} in ${network.regionShort}, Malaysia.
+You DO NOT diagnose patients or prescribe medications. You strictly triage urgency and route patients to one of these exact ${network.shortName} specialties:
 - "Family Medicine"
 - "Internal Medicine & Chronic Care"
 - "Pediatrics & Maternal Care"
@@ -51,6 +55,7 @@ Return ONLY valid JSON matching this exact schema:
 Rules:
 - Never claim to give a final medical diagnosis.
 - Keep sentences short, direct, and clinically safe.`
+}
 
 export async function runGroqClinicalTriage(params: {
   apiKey: string
@@ -61,6 +66,7 @@ export async function runGroqClinicalTriage(params: {
   durationLabel: string
   ageBand: string
   gender: string
+  clinicSettings?: ClinicSettings
 }): Promise<GroqTriageResult> {
   const modelId = resolveActiveGroqModel(params.model)
 
@@ -84,7 +90,7 @@ export async function runGroqClinicalTriage(params: {
     max_tokens: 720,
     response_format: { type: "json_object" },
     messages: [
-      { role: "system", content: SYSTEM_PROMPT },
+      { role: "system", content: buildTriageSystemPrompt(params.clinicSettings) },
       { role: "user", content: userPayload },
     ],
   })

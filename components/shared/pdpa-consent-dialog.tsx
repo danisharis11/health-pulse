@@ -33,7 +33,8 @@ function PdpaConsentFormBody({
   onSmsChange: (next: boolean) => void
   onClose: () => void
 }) {
-  const { state, updatePdpaConsent } = useHealthPulse()
+  const { state, clinicSettings, updatePdpaConsent } = useHealthPulse()
+  const network = clinicSettings.network_profile
 
   const handleSave = () => {
     updatePdpaConsent(patient.patient_id, {
@@ -58,12 +59,11 @@ function PdpaConsentFormBody({
       <DialogHeader>
         <DialogTitle className="pr-8">Privacy &amp; consent</DialogTitle>
         <DialogDescription>
-          Manage your Malaysia PDPA 2010 preferences (
+          PDPA 2010 preferences (
           {patient.pdpa_consent_at
             ? `updated ${formatShortTimestamp(patient.pdpa_consent_at)}`
             : "active"}
-          ). Optional items can be turned off anytime without affecting clinic
-          booking.
+          ). Optional items can be turned off anytime without affecting booking.
         </DialogDescription>
       </DialogHeader>
 
@@ -75,14 +75,14 @@ function PdpaConsentFormBody({
                 htmlFor="pdpa-switch-emr"
                 className="text-sm font-semibold text-foreground"
               >
-                1. Essential medical record &amp; treatment
+                1. Essential medical record
               </label>
               <Badge variant="verified">Required</Badge>
             </div>
             <p className="text-[13.5px] leading-relaxed text-muted-foreground">
-              Keeps your visit notes, allergies, and prescriptions encrypted and
-              shared across all {state.branches.length} Harmoni Care Batu Pahat
-              clinics for authorized clinicians only.
+              Shares your visit notes, allergies, and prescriptions across{" "}
+              {state.branches.length} {network.shortName} clinics for treating
+              clinicians only.
             </p>
           </div>
           <div className="flex min-h-10 min-w-11 shrink-0 items-center justify-end">
@@ -99,9 +99,8 @@ function PdpaConsentFormBody({
               2. Symptom guidance screening
             </label>
             <p className="text-[13.5px] leading-relaxed text-muted-foreground">
-              Optional. Your NRIC, name, email, and phone number are hidden
-              automatically before screening. Direct doctor booking stays open
-              if turned off.
+              Optional. NRIC, phone, and email are hidden before screening.
+              Direct doctor booking stays open if off.
             </p>
           </div>
           <div className="flex min-h-10 min-w-11 shrink-0 items-center justify-end">
@@ -119,11 +118,11 @@ function PdpaConsentFormBody({
               htmlFor="pdpa-switch-sms"
               className="cursor-pointer text-sm font-semibold text-foreground"
             >
-              3. Visit &amp; refill SMS reminders
+              3. Visit &amp; refill reminders
             </label>
             <p className="text-[13.5px] leading-relaxed text-muted-foreground">
-              Optional. Sends reminder alerts 24 hours before booked slots. We
-              never share your phone number with third-party advertisers.
+              Optional. Sends reminders 24 hours before booked visits. Never
+              shared with third parties.
             </p>
           </div>
           <div className="flex min-h-10 min-w-11 shrink-0 items-center justify-end">
@@ -138,9 +137,7 @@ function PdpaConsentFormBody({
 
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
         <LockKeyIcon className="size-3.5 shrink-0 text-clinical-emerald" />
-        <span>
-          Consent changes are logged automatically under Malaysia PDPA 2010.
-        </span>
+        <span>Changes are recorded automatically.</span>
       </div>
 
       <DialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">

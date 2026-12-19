@@ -214,6 +214,20 @@ export function PatientAppointmentsView() {
   const [audioCheckPassed, setAudioCheckPassed] = React.useState(false)
   const localMedia = useLocalMedia()
   const patientVideoRef = React.useRef<HTMLVideoElement | null>(null)
+  const dateStripRef = React.useRef<HTMLDivElement | null>(null)
+  const [canScrollDatesRight, setCanScrollDatesRight] = React.useState(false)
+
+  const syncDateScrollFade = React.useCallback(() => {
+    const el = dateStripRef.current
+    if (!el) return
+    setCanScrollDatesRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4)
+  }, [])
+
+  React.useEffect(() => {
+    syncDateScrollFade()
+    window.addEventListener("resize", syncDateScrollFade)
+    return () => window.removeEventListener("resize", syncDateScrollFade)
+  }, [syncDateScrollFade])
 
   React.useEffect(() => {
     if (videoRoomAppt) {
@@ -247,10 +261,10 @@ export function PatientAppointmentsView() {
     (a) => a.patient_id === activePatientId
   )
   const activeAppointments = patientAppointments.filter(
-    (a) => a.status === "BOOKED"
+    (a) => a.status === "BOOKED" || a.status === "IN_PROGRESS"
   )
   const pastAppointments = patientAppointments.filter(
-    (a) => a.status !== "BOOKED"
+    (a) => a.status !== "BOOKED" && a.status !== "IN_PROGRESS"
   )
 
   const filteredDoctors = state.doctors.filter((doc) => {
@@ -454,14 +468,9 @@ export function PatientAppointmentsView() {
     >
       {/* Compact Single-Row Header + Editorial Line Tabs */}
       <div className="flex flex-wrap items-end justify-between gap-2.5 border-b border-divider pb-2">
-        <div>
-          <h1 className="text-[19px] leading-tight font-semibold tracking-tight text-foreground">
-            Appointments
-          </h1>
-          <p className="text-[13px] text-muted-foreground">
-            Upfront RM fees · No booking fee · Cancel free anytime
-          </p>
-        </div>
+        <h1 className="text-[19px] leading-tight font-semibold tracking-tight text-foreground">
+          Appointments
+        </h1>
 
         <TabsList variant="line" className="gap-5">
           <TabsTrigger value="book" className="gap-1.5 px-1 text-[13.5px]">
@@ -572,8 +581,20 @@ export function PatientAppointmentsView() {
       {apptViewTab === "book" && nextUpcoming && !rescheduleTarget && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card px-3.5 py-2 shadow-2xs">
           <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px]">
-            <Badge variant={isNextUpcomingPast ? "pending" : "verified"}>
-              {isNextUpcomingPast ? "Date passed" : "Next visit"}
+            <Badge
+              variant={
+                nextUpcoming.status === "IN_PROGRESS"
+                  ? "verified"
+                  : isNextUpcomingPast
+                    ? "pending"
+                    : "verified"
+              }
+            >
+              {nextUpcoming.status === "IN_PROGRESS"
+                ? "In progress"
+                : isNextUpcomingPast
+                  ? "Date passed"
+                  : "Next visit"}
             </Badge>
             <span className="font-semibold text-foreground">
               {getDoctorName(nextUpcoming.doctor_id)}
@@ -641,8 +662,7 @@ export function PatientAppointmentsView() {
             {activeAppointments.length === 0 ? (
               <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 text-sm text-muted-foreground">
                 <span>
-                  No active upcoming visits. Pick a doctor and open time slot
-                  with upfront RM pricing.
+                  No upcoming visits. Pick a doctor and open time slot below.
                 </span>
                 <Button
                   size="sm"
@@ -794,16 +814,18 @@ export function PatientAppointmentsView() {
           </Card>
       </TabsContent>
 
-      {/* TAB 1: MULTI-BRANCH HARMONI CARE DOCTOR DIRECTORY */}
+      {/* TAB 1: MULTI-BRANCH DOCTOR DIRECTORY */}
       <TabsContent value="book" className="mt-0 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 py-2 shadow-2xs sm:px-3.5 sm:py-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-divider pb-2.5">
           {/* Date Picker Strip + Compact Mobile Filter Toggle */}
           <div className="flex w-full min-w-0 items-center gap-2 sm:flex-1">
             <div className="relative min-w-0 flex-1">
               <div
+                ref={dateStripRef}
+                onScroll={syncDateScrollFade}
                 role="group"
                 aria-label="Select appointment date"
-                className="flex items-center gap-1.5 overflow-x-auto pr-6 sm:pr-0"
+                className="flex items-center gap-1.5 overflow-x-auto pr-2 sm:pr-0"
               >
                 <span className="inline-flex shrink-0 items-center text-muted-foreground">
                   <CalendarBlankIcon className="size-3.5" aria-hidden="true" />
@@ -823,7 +845,7 @@ export function PatientAppointmentsView() {
                       className={`min-h-11 shrink-0 cursor-pointer rounded-full border px-2.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:min-h-8 ${
                         active
                           ? "border-primary/45 bg-accent font-semibold text-accent-foreground"
-                          : "border-border bg-surface-subtle text-muted-foreground hover:border-input hover:text-foreground"
+                          : "border-border bg-card text-muted-foreground hover:border-input hover:text-foreground"
                       }`}
                     >
                       {d.shortLabel}
@@ -831,10 +853,12 @@ export function PatientAppointmentsView() {
                   )
                 })}
               </div>
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-y-0 right-0 w-6 bg-gradient-to-l from-card to-transparent sm:hidden"
-              />
+              {canScrollDatesRight && (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-0 right-0 w-4 bg-gradient-to-l from-background to-transparent sm:hidden"
+                />
+              )}
             </div>
 
             <button
@@ -1015,7 +1039,7 @@ export function PatientAppointmentsView() {
               <p className="max-w-md text-xs text-muted-foreground">
                 Telemedicine sessions may currently be paused for this branch.
                 Switch to In-Clinic visits or view all {state.branches.length}{" "}
-                Batu Pahat branches.
+                {clinicSettings.network_profile.regionShort} clinics.
               </p>
               <Button
                 size="sm"
@@ -1104,7 +1128,6 @@ export function PatientAppointmentsView() {
                             {openSlots[0] || "None left"}
                           </strong>
                         </span>
-                        <span className="text-xs">{dateMeta.shortLabel}</span>
                       </div>
                       {openSlots.length === 0 && nextAvailableDate ? (
                         <button
@@ -1185,7 +1208,7 @@ export function PatientAppointmentsView() {
       >
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>Encrypted video consultation room</DialogTitle>
+            <DialogTitle>Video consultation</DialogTitle>
             <DialogDescription>
               {videoRoomAppt
                 ? `${getDoctorName(videoRoomAppt.doctor_id)} · ${getDateMeta(videoRoomAppt.scheduled_date).fullLabel} · ${videoRoomAppt.scheduled_time} · ${getBranchName(videoRoomAppt.branch_id)}`
@@ -1224,7 +1247,7 @@ export function PatientAppointmentsView() {
                           ? localMedia.errorMessage
                           : !patientCamOn
                             ? "Camera turned off · Audio waiting room active"
-                            : "Encrypted waiting room · Your doctor will admit you shortly"}
+                            : "Waiting room · Your doctor will admit you shortly"}
                     </p>
                   </div>
                 )}
@@ -1328,7 +1351,7 @@ export function PatientAppointmentsView() {
             <DialogDescription>
               {rescheduleTarget
                 ? `Your current slot stays protected until you confirm. Free reschedule (${formatRM(clinicSettings.billing_policy.rescheduleFeeRm)} fee).`
-                : `Review your date, mode, and upfront RM fee. Free cancellation anytime (${formatRM(clinicSettings.billing_policy.cancelFeeRm)} fee).`}
+                : `Review your date, mode, and clinic fee. Free cancellation anytime (${formatRM(clinicSettings.billing_policy.cancelFeeRm)} fee).`}
             </DialogDescription>
           </DialogHeader>
 
@@ -1422,7 +1445,7 @@ export function PatientAppointmentsView() {
                       Telemedicine video
                     </p>
                     <p className="mt-0.5 text-xs text-muted-foreground">
-                      Encrypted remote consult
+                      Video call from home
                     </p>
                   </button>
                   <button
@@ -1467,9 +1490,7 @@ export function PatientAppointmentsView() {
                 </div>
                 <div className="flex justify-between text-muted-foreground">
                   <span>
-                    {rescheduleTarget
-                      ? "Reschedule fee"
-                      : "Platform / booking service fee"}
+                    {rescheduleTarget ? "Reschedule fee" : "Booking fee"}
                   </span>
                   <span className="clinical-code font-medium text-clinical-emerald">
                     {formatRM(
@@ -1480,7 +1501,7 @@ export function PatientAppointmentsView() {
                   </span>
                 </div>
                 <div className="flex justify-between border-t border-divider pt-2 text-[15px] font-semibold text-foreground">
-                  <span>Total payable (no hidden fees)</span>
+                  <span>Total</span>
                   <span className="clinical-code">
                     {formatRM(bookingDoctor.consult_fee_rm)}
                   </span>

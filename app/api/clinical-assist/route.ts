@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 
 import { parseJsonBody } from "@/lib/api/http"
-import { ageToBand } from "@/lib/clinic-defaults"
+import { ageToBand, FALLBACK_CLINIC_SETTINGS } from "@/lib/clinic-defaults"
 import { roundPercentagesTo100 } from "@/lib/format"
 import { DEFAULT_GROQ_MODEL } from "@/lib/groq/client"
 import {
@@ -655,11 +655,15 @@ export async function POST(request: NextRequest) {
     const sessionApiKey = request.headers.get("x-groq-api-key")?.trim() || ""
     const requestedModel =
       request.headers.get("x-groq-model")?.trim() || DEFAULT_GROQ_MODEL
+    const resolvedClinicSettings = await fetchClinicSettings(sb).catch(
+      () => FALLBACK_CLINIC_SETTINGS
+    )
 
     const result = await executeClinicalAssist({
       request: resolvedRequest,
       sessionApiKey: sessionApiKey || undefined,
       requestedModel,
+      clinicSettings: resolvedClinicSettings,
     })
 
     let savedAudit: AuditLog | undefined

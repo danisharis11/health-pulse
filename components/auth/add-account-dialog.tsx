@@ -38,7 +38,8 @@ export function AddAccountDialog({
   open,
   onOpenChange,
 }: AddAccountDialogProps) {
-  const { signInWithCredentials } = useHealthPulse()
+  const { signInWithCredentials, clinicSettings } = useHealthPulse()
+  const networkShort = clinicSettings.network_profile.shortName
 
   const [email, setEmail] = React.useState("")
   const [password, setPassword] = React.useState("")
@@ -78,7 +79,9 @@ export function AddAccountDialog({
     const cleanEmail = email.trim().toLowerCase()
     const cleanPwd = password.trim()
     if (!cleanEmail.includes("@") || cleanPwd.length < 6) {
-      setError("Enter a valid Harmoni Care email and password (min. 6 characters).")
+      setError(
+        `Enter a valid ${networkShort} email and password (min. 6 characters).`
+      )
       return
     }
 
@@ -274,7 +277,7 @@ export function AddAccountDialog({
                 id="add-acct-email"
                 type="email"
                 autoComplete="username"
-                placeholder="name@harmonicare.my"
+                placeholder="name@clinic.my"
                 value={email}
                 onChange={(e) => {
                   setEmail(e.target.value)

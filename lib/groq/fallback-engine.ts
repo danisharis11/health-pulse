@@ -1,4 +1,5 @@
-import type { TriageUrgency } from "@/types/domain"
+import { FALLBACK_CLINIC_SETTINGS } from "../clinic-defaults.ts"
+import type { ClinicSettings, TriageUrgency } from "@/types/domain"
 
 export interface DeterministicTriageResult {
   urgencyLevel: Exclude<TriageUrgency, "EMERGENCY">
@@ -18,7 +19,12 @@ export function runDeterministicFallbackTriage(params: {
   symptomChips: string[]
   durationLabel: string
   ageBand: string
+  clinicSettings?: ClinicSettings
 }): DeterministicTriageResult {
+  const settings = params.clinicSettings ?? FALLBACK_CLINIC_SETTINGS
+  const networkShort = settings.network_profile.shortName
+  const regionShort = settings.network_profile.regionShort
+  const emergencyNumber = settings.emergency_contact.emergencyNumber
   const cleanSymptoms = params.sanitizedSymptoms.trim().replace(/\.+$/, "")
   const combined =
     `${cleanSymptoms} ${params.symptomChips.join(" ")}`.toLowerCase()
@@ -38,8 +44,7 @@ export function runDeterministicFallbackTriage(params: {
         ? "Internal Medicine & Chronic Care"
         : "Family Medicine",
       clinicalSummaryForDoctor: `Patient (${params.ageBand}) reports acute symptoms lasting ${params.durationLabel}: ${cleanSymptoms}. Priority clinician evaluation recommended to assess vitals and rule out acute complications.`,
-      patientGuidance:
-        "Book a same-day priority consultation or visit the nearest Harmoni Care branch today. Monitor your temperature and hydration closely. Call 999 immediately if breathing difficulty or chest pain develops.",
+      patientGuidance: `Book a same-day priority consultation or visit the nearest ${networkShort} branch today. Monitor your temperature and hydration closely. Call ${emergencyNumber} immediately if breathing difficulty or chest pain develops.`,
       clarifyingQuestions: [
         "Highest recorded temperature or BP today?",
         "Able to keep fluids down normally?",
@@ -78,7 +83,7 @@ export function runDeterministicFallbackTriage(params: {
     return {
       urgencyLevel: "LOW",
       recommendedSpecialty: "Internal Medicine & Chronic Care",
-      clinicalSummaryForDoctor: `Routine chronic care follow-up (${params.ageBand}, duration: ${params.durationLabel}): ${cleanSymptoms}. Suitable for encrypted telemedicine video consultation and digital e-prescription review.`,
+      clinicalSummaryForDoctor: `Routine chronic care follow-up (${params.ageBand}, duration: ${params.durationLabel}): ${cleanSymptoms}. Suitable for telemedicine video consultation and digital e-prescription review.`,
       patientGuidance:
         "Your symptoms are well suited for a 10-minute telemedicine video follow-up with Internal Medicine & Chronic Care. Please have your recent home blood pressure or glucose log ready.",
       clarifyingQuestions: [
@@ -114,12 +119,11 @@ export function runDeterministicFallbackTriage(params: {
     urgencyLevel: "LOW",
     recommendedSpecialty: "Family Medicine",
     clinicalSummaryForDoctor: `General outpatient inquiry (${params.ageBand}, duration: ${params.durationLabel}): ${cleanSymptoms}. Routine Family Medicine consultation appropriate.`,
-    patientGuidance:
-      "You may schedule a standard Family Medicine telemedicine or in-clinic consultation at your preferred Harmoni Care branch.",
+    patientGuidance: `You may schedule a standard Family Medicine telemedicine or in-clinic consultation at your preferred ${networkShort} branch.`,
     clarifyingQuestions: [
       "When did symptoms first begin?",
       "Any current chronic medications?",
-      "Preferred Harmoni Care Batu Pahat branch?",
+      `Preferred ${networkShort} ${regionShort} branch?`,
     ],
   }
 }

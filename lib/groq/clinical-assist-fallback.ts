@@ -1,4 +1,6 @@
+import { FALLBACK_CLINIC_SETTINGS } from "@/lib/clinic-defaults"
 import { formatFrequencyBm } from "@/lib/format"
+import type { ClinicSettings } from "@/types/domain"
 import type {
   AdminAnomalyScanOutput,
   AdminAnomalyScanRequest,
@@ -25,8 +27,12 @@ import type {
 
 export function runDoctorVisitSummaryFallback(
   req: DoctorVisitSummaryRequest,
-  sanitizedNotes: string
+  sanitizedNotes: string,
+  clinicSettings?: ClinicSettings
 ): DoctorVisitSummaryOutput {
+  const settings = clinicSettings ?? FALLBACK_CLINIC_SETTINGS
+  const emergencyNumber = settings.emergency_contact.emergencyNumber
+  const networkShort = settings.network_profile.shortName
   const medList =
     req.medications.length > 0
       ? req.medications
@@ -39,13 +45,13 @@ export function runDoctorVisitSummaryFallback(
     : `${req.vitals.bloodPressure} mmHg`
 
   return {
-    summaryEn: `Today's review recorded ${req.diagnosisTitle} (${req.icd10Code}) with blood pressure ${bpText}. Continue prescribed care (${medList}) and monitor symptoms closely. Return earlier or call 999 if chest pain, shortness of breath or severe dizziness occurs.`,
-    summaryBm: `Semakan hari ini merekodkan ${req.diagnosisTitle} (${req.icd10Code}) dengan tekanan darah ${bpText}. Teruskan rawatan ditetapkan (${medList}) dan pantau gejala di rumah. Datang semula lebih awal atau hubungi 999 jika mengalami sakit dada, sesak nafas atau pening teruk.`,
+    summaryEn: `Today's review recorded ${req.diagnosisTitle} (${req.icd10Code}) with blood pressure ${bpText}. Continue prescribed care (${medList}) and monitor symptoms closely. Return earlier or call ${emergencyNumber} if chest pain, shortness of breath or severe dizziness occurs.`,
+    summaryBm: `Semakan hari ini merekodkan ${req.diagnosisTitle} (${req.icd10Code}) dengan tekanan darah ${bpText}. Teruskan rawatan ditetapkan (${medList}) dan pantau gejala di rumah. Datang semula lebih awal atau hubungi ${emergencyNumber} jika mengalami sakit dada, sesak nafas atau pening teruk.`,
     soap: {
       subjective: sanitizedNotes.slice(0, 260),
       objective: `BP ${bpText}, HR ${req.vitals.heartRateBpm} bpm, Temp ${req.vitals.temperatureC} C, SpO2 ${req.vitals.spo2Percent}%.`,
       assessment: `${req.icd10Code} - ${req.diagnosisTitle}.`,
-      plan: `${medList}. Lifestyle counseling provided; follow up via Harmoni Care telemedicine or branch visit.`,
+      plan: `${medList}. Lifestyle counseling provided; follow up via ${networkShort} telemedicine or branch visit.`,
     },
   }
 }
@@ -110,8 +116,12 @@ const DRUG_PRECAUTION_HINTS: Record<string, string> = {
 }
 
 export function runPharmacyCounselingFallback(
-  req: PharmacyCounselingRequest
+  req: PharmacyCounselingRequest,
+  clinicSettings?: ClinicSettings
 ): PharmacyCounselingOutput {
+  const networkShort =
+    clinicSettings?.network_profile.shortName ??
+    FALLBACK_CLINIC_SETTINGS.network_profile.shortName
   const enLines = req.items.map(
     (i) =>
       `${i.medicationName} (${i.dosage}, ${i.frequency} for ${i.durationDays} days): ${i.instructions}`
@@ -140,7 +150,7 @@ export function runPharmacyCounselingFallback(
       "Store medications below 30 C away from direct sunlight and out of children's reach."
     )
     precautions.push(
-      "Stop medication and seek prompt Harmoni Care review if rash, facial swelling or breathing trouble occurs."
+      `Stop medication and seek prompt ${networkShort} review if rash, facial swelling or breathing trouble occurs.`
     )
   }
 
@@ -186,19 +196,23 @@ export function runAdminExecutiveBriefFallback(
       },
       {
         category: "Pharmacy & Governance",
-        finding: `${req.dispensedCount} prescription(s) dispensed, ${req.pendingCount} pending verification and ${req.auditEventCount} immutable PDPA audit event(s) logged.`,
+        finding: `${req.dispensedCount} prescription(s) dispensed, ${req.pendingCount} pending verification and ${req.auditEventCount} audit event(s) logged.`,
         action:
           req.pendingCount > 0
-            ? "Prioritize pending pharmacy 3-point safety sign-offs during peak morning changeover."
-            : "Pharmacy queue is clear; export monthly CSV report for clinic management sign-off.",
+            ? "Prioritize pending pharmacy safety checks during peak morning changeover."
+            : "Pharmacy queue is clear; export monthly CSV report for clinic management review.",
       },
     ],
   }
 }
 
 export function runPatientRecordExplainerFallback(
-  req: PatientRecordExplainerRequest
+  req: PatientRecordExplainerRequest,
+  clinicSettings?: ClinicSettings
 ): PatientRecordExplainerOutput {
+  const networkShort =
+    clinicSettings?.network_profile.shortName ??
+    FALLBACK_CLINIC_SETTINGS.network_profile.shortName
   const bp = req.vitals?.bloodPressure
   const vitalsNote = bp
     ? `Recorded blood pressure was ${bp}${req.vitals?.spo2Percent ? ` with oxygen ${req.vitals.spo2Percent}%` : ""}. Tracking home readings in the morning helps your doctor evaluate progress.`
@@ -210,16 +224,15 @@ export function runPatientRecordExplainerFallback(
       : ""
 
   return {
-    plainSummaryEn: `During this Harmoni Care visit, your doctor recorded ${req.diagnosisTitle} (${req.icd10Code}).${medMention} Follow the care plan on your clinic summary and contact your doctor if symptoms worsen.`,
-    plainSummaryBm: `Semasa lawatan Harmoni Care ini, doktor anda merekodkan ${req.diagnosisTitle} (${req.icd10Code}). Sila ikut pelan rawatan dan jadual ubat pada label klinik, serta hubungi doktor jika gejala berubah.`,
+    plainSummaryEn: `During this ${networkShort} visit, your doctor recorded ${req.diagnosisTitle} (${req.icd10Code}).${medMention} Follow the care plan on your clinic summary and contact your doctor if symptoms worsen.`,
+    plainSummaryBm: `Semasa lawatan ${networkShort} ini, doktor anda merekodkan ${req.diagnosisTitle} (${req.icd10Code}). Sila ikut pelan rawatan dan jadual ubat pada label klinik, serta hubungi doktor jika gejala berubah.`,
     vitalsNote,
     nextVisitQuestions: [
       "What target blood pressure or symptom milestone should I monitor at home?",
       "Are there any food timing rules or side effects I should watch for with my medicines?",
       "When should I schedule my next telemedicine or clinic follow-up?",
     ],
-    disclaimer:
-      "Plain-language educational guide only, not a new medical diagnosis. Always confirm treatment changes with your Harmoni Care doctor.",
+    disclaimer: `Plain-language guide only, not a new medical diagnosis. Always confirm treatment changes with your ${networkShort} doctor.`,
   }
 }
 
@@ -434,8 +447,12 @@ export function runPharmacyInteractionCheckFallback(
 }
 
 export function runAdminAnomalyScanFallback(
-  req: AdminAnomalyScanRequest
+  req: AdminAnomalyScanRequest,
+  clinicSettings?: ClinicSettings
 ): AdminAnomalyScanOutput {
+  const settings = clinicSettings ?? FALLBACK_CLINIC_SETTINGS
+  const networkShort = settings.network_profile.shortName
+  const regionShort = settings.network_profile.regionShort
   const anomalies: AdminAnomalyScanOutput["anomalies"] = []
   const totalVisits = req.branches.reduce((s, b) => s + b.activeVisits, 0)
   const totalTele = req.branches.reduce((s, b) => s + b.teleconsultVisits, 0)
@@ -452,9 +469,12 @@ export function runAdminAnomalyScanFallback(
     })
   }
 
-  const targetPct = req.targetTeleconsultPct ?? 35
-  const emergencyNum = req.emergencyNumber || "999"
-  const hospitalShort = req.hospitalShort || "emergency referral hospital"
+  const targetPct =
+    req.targetTeleconsultPct ?? settings.kpi_targets.targetTeleconsultPct
+  const emergencyNum =
+    req.emergencyNumber || settings.emergency_contact.emergencyNumber
+  const hospitalShort =
+    req.hospitalShort || settings.emergency_contact.hospitalShort
 
   if (req.emergencyTriageCount > 0) {
     anomalies.push({
@@ -479,7 +499,7 @@ export function runAdminAnomalyScanFallback(
     anomalies.push({
       severity: "LOW",
       area: "Pharmacy Queue Throughput",
-      observation: `${totalPendingRx} e-prescription(s) are currently awaiting 3-point pharmacist verification.`,
+      observation: `${totalPendingRx} e-prescription(s) are currently awaiting pharmacist verification.`,
       recommendedAction:
         "Prioritize pending pharmacy sign-offs before peak clinic changeover windows.",
     })
@@ -493,23 +513,21 @@ export function runAdminAnomalyScanFallback(
       severity: "LOW",
       area: "Doctor Schedule Coverage",
       observation: `${pausedBranches.map((b) => b.code).join(", ")} currently have paused video consultation slots.`,
-      recommendedAction:
-        "Balance teleconsult switches across Batu Pahat doctors to prevent lobby congestion.",
+      recommendedAction: `Balance teleconsult switches across ${regionShort} doctors to prevent lobby congestion.`,
     })
   }
 
   if (anomalies.length < 2) {
     anomalies.push({
       severity: "LOW",
-      area: "PDPA Audit Continuity",
-      observation: `${Object.values(req.auditActionCounts).reduce((a, b) => a + b, 0)} append-only audit events recorded with zero tampering alerts.`,
-      recommendedAction:
-        "Export the monthly CSV report for Harmoni Care governance archiving.",
+      area: "Audit Continuity",
+      observation: `${Object.values(req.auditActionCounts).reduce((a, b) => a + b, 0)} locked audit events recorded with zero tampering alerts.`,
+      recommendedAction: `Export the monthly CSV report for ${networkShort} governance archiving.`,
     })
     anomalies.push({
       severity: "LOW",
       area: "Network Load Balance",
-      observation: `${req.branches.length} Batu Pahat branch(es) are operating within normal consultation capacity.`,
+      observation: `${req.branches.length} ${regionShort} branch(es) are operating within normal consultation capacity.`,
       recommendedAction:
         "Continue monitoring daily video conversion and cross-branch pickup ratios.",
     })
@@ -528,7 +546,7 @@ export function runAdminAnomalyScanFallback(
       ? `Governance scan flagged ${anomalies.length} operational item(s) requiring management review.`
       : hasMedium
         ? `Network is stable with ${anomalies.length} operational focus area(s) across ${req.branchScopeLabel}.`
-        : `All ${req.branches.length} branch(es) show healthy PDPA compliance and balanced operations.`,
+        : `All ${req.branches.length} branch(es) show healthy governance and balanced operations.`,
     anomalies: anomalies.slice(0, 4),
   }
 }

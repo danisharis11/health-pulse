@@ -19,22 +19,21 @@ export const ROLE_ASSISTANT_META: Record<UserRole, RoleAssistantMetadata> = {
     name: "Care Guide",
     shortLabel: "Care Guide",
     mobileLabel: "Guide",
-    privacyBadge: "Automated guide (not a live doctor) · PDPA protected",
-    safetyNotice:
-      "Automated guidance only, not a live doctor or diagnosis. Call 999 for urgent emergencies.",
+    privacyBadge: "Automated guide · Not a doctor",
+    safetyNotice: "Guidance only, not a diagnosis.",
     starterPrompts: [
       "Explain my latest visit and prescription in simple terms",
-      "Which doctors are available across Batu Pahat and what are the fees?",
+      "Which doctors are available and what are the fees?",
       "How should I prepare for my upcoming video consultation?",
     ],
-    placeholder: "Ask automated guide in English or BM...",
+    placeholder: "Ask in English or Bahasa Melayu...",
   },
   DOCTOR: {
     role: "DOCTOR",
     name: "Clinical Copilot",
     shortLabel: "Clinical Copilot",
     mobileLabel: "Copilot",
-    privacyBadge: "De-identified clinical support · EMR & formulary",
+    privacyBadge: "Clinical support · EMR & formulary",
     safetyNotice:
       "Decision support only. Confirm diagnoses and prescriptions directly.",
     starterPrompts: [
@@ -49,12 +48,12 @@ export const ROLE_ASSISTANT_META: Record<UserRole, RoleAssistantMetadata> = {
     name: "Pharmacy Assistant",
     shortLabel: "Pharmacy Assist",
     mobileLabel: "Rx Help",
-    privacyBadge: "De-identified dispensing support · Formulary & Rx",
+    privacyBadge: "Dispensing support · Formulary & Rx",
     safetyNotice:
-      "Dispensing support only. Complete all 3 pharmacist safety checks before handover.",
+      "Dispensing support only. Complete all safety checks before handover.",
     starterPrompts: [
       "Check the active prescription for allergy conflicts and timing rules",
-      "Give meal-timing guidance for Omeprazole and Metformin",
+      "Give meal-timing guidance for the active prescription",
       "How many prescriptions are pending across branches right now?",
     ],
     placeholder: "Ask about Rx queue, timing, or patient counseling...",
@@ -66,13 +65,13 @@ export const ROLE_ASSISTANT_META: Record<UserRole, RoleAssistantMetadata> = {
     mobileLabel: "Analyst",
     privacyBadge: "Clinic totals only · No individual patient records",
     safetyNotice:
-      "PDPA clinic-totals mode: no individual patient records are accessed.",
+      "Clinic totals only. No individual patient records are accessed.",
     starterPrompts: [
       "How many active staff and doctors are on duty per branch?",
-      "How are we tracking against the 35% telemedicine target?",
-      "Summarize pending prescriptions and PDPA audit activity",
+      "How are we tracking against the telemedicine target?",
+      "Summarize pending prescriptions and recent activity",
     ],
-    placeholder: "Ask about staff, branches, KPIs, or PDPA...",
+    placeholder: "Ask about staff, branches, KPIs, or activity...",
   },
 }
 
@@ -129,7 +128,7 @@ export function getRoleStarterPrompts(
     return [
       "How many active staff and doctors are on duty per branch?",
       `How are we tracking against the ${targetPct}% telemedicine target?`,
-      "Summarize pending prescriptions and PDPA audit activity",
+      "Summarize pending prescriptions and recent activity",
     ]
   }
   return ROLE_ASSISTANT_META[role].starterPrompts

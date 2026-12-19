@@ -3,8 +3,9 @@
 import * as React from "react"
 import { toast } from "sonner"
 
-import { generateClinicalId } from "@/lib/format"
+import { formatRM, generateClinicalId } from "@/lib/format"
 import type {
+  AllergyEntry,
   Appointment,
   AuditLog,
   AuthenticatedUser,
@@ -216,6 +217,10 @@ interface HealthPulseContextValue {
     patientId: string,
     prefs: { consentTriageAi: boolean; consentSmsReminders: boolean }
   ) => void
+  updatePatientAllergies: (
+    patientId: string,
+    allergies: AllergyEntry[]
+  ) => Promise<boolean>
   isSlotAvailable: (
     doctorId: string,
     scheduledDate: string,
@@ -249,6 +254,7 @@ interface HealthPulseContextValue {
     reason: string
   }) => Promise<Appointment | null>
   cancelAppointment: (appointmentId: string) => void
+  startConsultationCall: (appointmentId: string) => void
   completeConsultationAndPrescribe: (input: {
     appointmentId: string
     doctorId: string
@@ -1272,8 +1278,10 @@ export function HealthPulseProvider({
           }
         })
 
+        const rescheduleFee =
+          stateRef.current.clinicSettings?.billing_policy.rescheduleFeeRm ?? 0
         toast.success(
-          `Visit rescheduled to ${savedAppt.scheduled_date} at ${savedAppt.scheduled_time} (RM 0.00 reschedule fee).`
+          `Visit rescheduled to ${savedAppt.scheduled_date} at ${savedAppt.scheduled_time} (${formatRM(rescheduleFee)} reschedule fee).`
         )
         return savedAppt
       } catch {
@@ -1282,6 +1290,77 @@ export function HealthPulseProvider({
       }
     },
     [commit, handleUnauthorized, refreshFromRemote]
+  )
+
+  const updatePatientAllergies = React.useCallback(
+    async (patientId: string, allergies: AllergyEntry[]): Promise<boolean> => {
+      try {
+        const res = await fetch("/api/healthpulse/patients/allergies", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ allergies }),
+        })
+        if (res.status === 401) {
+          handleUnauthorized()
+          return false
+        }
+        const json = (await res.json()) as {
+          ok?: boolean
+          error?: string
+          allergies?: AllergyEntry[]
+          audit?: AuditLog
+        }
+        if (!res.ok || !json.ok || !json.allergies) {
+          toast.error(json.error || "Could not update drug allergies.")
+          return false
+        }
+        const savedAllergies = json.allergies
+        commit((prev) => ({
+          ...prev,
+          patients: prev.patients.map((p) =>
+            p.patient_id === patientId
+              ? { ...p, allergies: savedAllergies }
+              : p
+          ),
+          auditLogs: json.audit
+            ? [json.audit, ...prev.auditLogs]
+            : prev.auditLogs,
+        }))
+        toast.success("Drug allergies updated.")
+        return true
+      } catch {
+        toast.error("Network error while updating drug allergies.")
+        return false
+      }
+    },
+    [commit, handleUnauthorized]
+  )
+
+  const startConsultationCall = React.useCallback(
+    (appointmentId: string) => {
+      const target = stateRef.current.appointments.find(
+        (a) => a.appointment_id === appointmentId
+      )
+      if (!target || target.status !== "BOOKED") return
+
+      commit((prev) => ({
+        ...prev,
+        appointments: prev.appointments.map((a) =>
+          a.appointment_id === appointmentId
+            ? { ...a, status: "IN_PROGRESS" as const }
+            : a
+        ),
+      }))
+
+      void fetch("/api/healthpulse/appointments", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ appointmentId, status: "IN_PROGRESS" }),
+      }).then((res) => {
+        if (res.status === 401) handleUnauthorized()
+      })
+    },
+    [commit, handleUnauthorized]
   )
 
   const cancelAppointment = React.useCallback(
@@ -1329,8 +1408,10 @@ export function HealthPulseProvider({
             toast.error(err.error || "Could not cancel appointment.")
             return
           }
+          const cancelFee =
+            stateRef.current.clinicSettings?.billing_policy.cancelFeeRm ?? 0
           toast.info(
-            "Appointment cancelled. Slot released immediately with RM 0.00 fee."
+            `Appointment cancelled. Slot released immediately with ${formatRM(cancelFee)} fee.`
           )
         })
         .catch(() => {
@@ -1715,6 +1796,7 @@ export function HealthPulseProvider({
       signOut,
       handleSessionExpired: handleUnauthorized,
       updatePdpaConsent,
+      updatePatientAllergies,
       isSlotAvailable,
       recordTriageAssessment,
       ingestAuditLog,
@@ -1723,6 +1805,7 @@ export function HealthPulseProvider({
       bookAppointment,
       rescheduleAppointment,
       cancelAppointment,
+      startConsultationCall,
       completeConsultationAndPrescribe,
       sendSecureMessage,
       markThreadRead,
@@ -1760,6 +1843,7 @@ export function HealthPulseProvider({
       signOut,
       handleUnauthorized,
       updatePdpaConsent,
+      updatePatientAllergies,
       isSlotAvailable,
       recordTriageAssessment,
       ingestAuditLog,
@@ -1768,6 +1852,7 @@ export function HealthPulseProvider({
       bookAppointment,
       rescheduleAppointment,
       cancelAppointment,
+      startConsultationCall,
       completeConsultationAndPrescribe,
       sendSecureMessage,
       markThreadRead,

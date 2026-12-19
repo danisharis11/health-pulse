@@ -1,6 +1,8 @@
 import Groq from "groq-sdk"
 
+import { FALLBACK_CLINIC_SETTINGS } from "@/lib/clinic-defaults"
 import { resolveActiveGroqModel } from "@/lib/groq/client"
+import type { ClinicSettings } from "@/types/domain"
 import {
   runAdminAnomalyScanFallback,
   runAdminExecutiveBriefFallback,
@@ -118,14 +120,17 @@ export async function executeClinicalAssist(params: {
   request: ClinicalAssistRequest
   sessionApiKey?: string
   requestedModel?: string
+  clinicSettings?: ClinicSettings
 }): Promise<ClinicalAssistResponse> {
   const startedAt = performance.now()
   const model = resolveActiveGroqModel(params.requestedModel)
   const req = params.request
+  const settings = params.clinicSettings ?? FALLBACK_CLINIC_SETTINGS
+  const network = settings.network_profile
 
   if (req.action === "doctor-visit-summary") {
     const scrub = scrubClinicalPii(req.clinicalNotes)
-    const systemPrompt = `You assist a licensed Malaysian clinic doctor at Harmoni Care Polyclinic (Batu Pahat) by drafting a plain-language bilingual visit summary (English and Bahasa Melayu) and structured SOAP note from anonymized consultation notes.
+    const systemPrompt = `You assist a licensed Malaysian clinic doctor at ${network.name} (${network.regionShort}) by drafting a plain-language bilingual visit summary (English and Bahasa Melayu) and structured SOAP note from anonymized consultation notes.
 Rules:
 - Never diagnose beyond the doctor's stated ICD-10 diagnosis.
 - Keep sentences short, direct and free of em dashes.
@@ -180,7 +185,7 @@ Rules:
 
     return {
       action: "doctor-visit-summary",
-      data: runDoctorVisitSummaryFallback(req, scrub.sanitizedText),
+      data: runDoctorVisitSummaryFallback(req, scrub.sanitizedText, settings),
       telemetry: {
         inferenceMode: "LOCAL_FALLBACK",
         modelUsed: "clinical-fallback-rules-v1",
@@ -202,7 +207,7 @@ Rules:
       return { ...rec, clinicalNotes: s.sanitizedText }
     })
 
-    const systemPrompt = `You summarize anonymized cross-branch outpatient EMR records for a Harmoni Care doctor in 5 seconds before a consultation.
+    const systemPrompt = `You summarize anonymized cross-branch outpatient EMR records for a ${network.shortName} doctor in 5 seconds before a consultation.
 Rules:
 - Highlight clinical trends across branches and allergy watchouts clearly.
 - Keep wording concise, objective and free of em dashes.
@@ -266,7 +271,7 @@ Rules:
   }
 
   if (req.action === "pharmacy-counseling") {
-    const systemPrompt = `You assist a licensed Malaysian pharmacist (RPh) at Harmoni Care Polyclinic by generating a clear, bilingual (English and Bahasa Melayu) patient medication counseling guide strictly from medication names and drug classes (zero patient PII).
+    const systemPrompt = `You assist a licensed Malaysian pharmacist (RPh) at ${network.name} by generating a clear, bilingual (English and Bahasa Melayu) patient medication counseling guide strictly from medication names and drug classes (zero patient PII).
 Rules:
 - Never change the prescribed dosage; only explain timing, food guidance, precautions and missed-dose rules clearly for outpatient patients.
 - Keep sentences short, plain and free of em dashes.
@@ -316,7 +321,7 @@ Rules:
 
     return {
       action: "pharmacy-counseling",
-      data: runPharmacyCounselingFallback(req),
+      data: runPharmacyCounselingFallback(req, settings),
       telemetry: {
         inferenceMode: "LOCAL_FALLBACK",
         modelUsed: "clinical-fallback-rules-v1",
@@ -380,10 +385,13 @@ Rules:
     }
     return {
       action: "patient-record-explainer",
-      data: runPatientRecordExplainerFallback({
-        ...req,
-        summaryForPatient: scrub.sanitizedText,
-      }),
+      data: runPatientRecordExplainerFallback(
+        {
+          ...req,
+          summaryForPatient: scrub.sanitizedText,
+        },
+        settings
+      ),
       telemetry: {
         inferenceMode: "LOCAL_FALLBACK",
         modelUsed: "clinical-fallback-rules-v1",
@@ -526,7 +534,7 @@ Rules:
   }
 
   if (req.action === "admin-anomaly-scan") {
-    const systemPrompt = `You scan aggregated, zero-PHI clinic operations and PDPA audit counts for Harmoni Care Polyclinic Network (3 Batu Pahat branches) to surface operational bottlenecks and clinical governance watchouts.
+    const systemPrompt = `You scan aggregated, zero-PHI clinic operations and audit counts for ${network.name} (${network.regionShort}) to surface operational bottlenecks and clinical governance watchouts.
 Rules:
 - Strictly zero patient identities or PHI.
 - Write natural executive English: NEVER use camelCase/PascalCase identifiers (such as DoctorCapacity, openVideoDoctors, or totalDoctors) in area names or prose.
@@ -575,7 +583,7 @@ Rules:
     }
     return {
       action: "admin-anomaly-scan",
-      data: runAdminAnomalyScanFallback(req),
+      data: runAdminAnomalyScanFallback(req, settings),
       telemetry: {
         inferenceMode: "LOCAL_FALLBACK",
         modelUsed: "clinical-fallback-rules-v1",
@@ -590,7 +598,7 @@ Rules:
   }
 
   // Action: admin-executive-brief (Zero PII — aggregate numbers only)
-  const systemPrompt = `You generate a crisp, executive clinic operations brief for Harmoni Care Polyclinic Network (3 Batu Pahat branches) strictly from aggregated daily volume and KPI percentages (zero patient PII).
+  const systemPrompt = `You generate a crisp, executive clinic operations brief for ${network.name} (${network.regionShort}) strictly from aggregated daily volume and KPI percentages (zero patient PII).
 Rules:
 - Focus on practical staffing, branch queue balancing and telemedicine KPI tracking.
 - Keep sentences short, direct and free of em dashes.

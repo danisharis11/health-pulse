@@ -178,6 +178,7 @@ export function ClinicalTriagePanel({
     return saved?.ageBand ?? defaultAgeBand
   })
   const [submitting, setSubmitting] = React.useState(false)
+  const [showAllSymptoms, setShowAllSymptoms] = React.useState(false)
   const [detailsOpen, setDetailsOpen] = React.useState(false)
   const [ageOverrideOpen, setAgeOverrideOpen] = React.useState(false)
   const [mobileEditDuringEmergency, setMobileEditDuringEmergency] =
@@ -190,6 +191,27 @@ export function ClinicalTriagePanel({
   const [lastScreenedKey, setLastScreenedKey] = React.useState("")
   const resultPaneRef = React.useRef<HTMLElement | null>(null)
   const symptomInputRef = React.useRef<HTMLTextAreaElement | null>(null)
+
+  const nonUrgentChips = React.useMemo(
+    () => symptomGroups.filter((g) => !g.urgent).flatMap((g) => g.chips),
+    [symptomGroups]
+  )
+  const urgentGroup = React.useMemo(
+    () => symptomGroups.find((g) => g.urgent) ?? null,
+    [symptomGroups]
+  )
+  const visibleCommonChips = React.useMemo(() => {
+    if (showAllSymptoms || nonUrgentChips.length <= 6) return nonUrgentChips
+    const core = nonUrgentChips.slice(0, 6)
+    const extraSelected = nonUrgentChips
+      .slice(6)
+      .filter((chip) => selectedChips.includes(chip))
+    return [...core, ...extraSelected]
+  }, [nonUrgentChips, selectedChips, showAllSymptoms])
+  const hiddenCommonCount = Math.max(
+    0,
+    nonUrgentChips.length - visibleCommonChips.length
+  )
 
   const urgentChipSet = React.useMemo(
     () =>
@@ -413,15 +435,10 @@ export function ClinicalTriagePanel({
         }`}
       >
         <div className="space-y-2.5">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-foreground">
-                What are you experiencing?
-              </h2>
-              <p className="text-[13px] text-pretty text-muted-foreground">
-                Select any that apply, or describe your symptoms&nbsp;below.
-              </p>
-            </div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-foreground">
+              What are you experiencing?
+            </h2>
             {hasUserInput && (
               <button
                 type="button"
@@ -446,43 +463,69 @@ export function ClinicalTriagePanel({
             </div>
           )}
 
-          {/* 3 Compact Scannable Symptom Clusters (Urgent 999 chips ALWAYS active even when AI consent is off) */}
-          <div className="space-y-2">
-            {symptomGroups.map((group) => (
-              <div key={group.key} className="space-y-1">
-                <p
-                  className={`text-[13px] font-medium ${
-                    group.urgent
-                      ? "text-clinical-danger"
-                      : "text-muted-foreground"
-                  }`}
-                >
-                  {group.title.replace(
-                    " (999)",
-                    ` · Call ${emergencyNumber}`
-                  )}
-                </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {group.chips.map((chip) => {
+          {/* Distilled Symptom Picker (<= 6 Core Chips + Quiet Expand + Separated Urgent 999 Strip) */}
+          <div className="space-y-2.5">
+            {visibleCommonChips.length > 0 && (
+              <div className="space-y-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {visibleCommonChips.map((chip) => {
                     const active = selectedChips.includes(chip)
-                    const isRedFlagChip = Boolean(group.urgent)
-                    const chipDisabled =
-                      !isRedFlagChip && !patient.consent_triage_ai
                     return (
                       <button
                         key={chip}
                         type="button"
                         aria-pressed={active}
-                        disabled={chipDisabled}
+                        disabled={!patient.consent_triage_ai}
                         onClick={() => toggleChip(chip)}
-                        className={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-[13px] transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-8.5 sm:px-2.5 sm:text-[13px] ${
+                        className={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-[13px] transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-8.5 sm:px-2.5 ${
                           active
-                            ? isRedFlagChip
-                              ? "border-destructive bg-destructive font-semibold text-white"
-                              : "border-primary bg-accent font-semibold text-accent-foreground"
-                            : isRedFlagChip
-                              ? "border-clinical-danger-border bg-clinical-danger-soft/65 font-normal text-clinical-danger hover:bg-clinical-danger-soft"
-                              : "border-border bg-surface-subtle font-normal text-foreground hover:border-input hover:bg-secondary"
+                            ? "border-primary bg-accent font-semibold text-accent-foreground"
+                            : "border-border bg-surface-subtle font-normal text-foreground hover:border-input hover:bg-secondary"
+                        }`}
+                      >
+                        {active && (
+                          <CheckIcon
+                            className="size-3.5 shrink-0"
+                            weight="bold"
+                          />
+                        )}
+                        <span>{chip}</span>
+                      </button>
+                    )
+                  })}
+                  {nonUrgentChips.length > 6 && (
+                    <button
+                      type="button"
+                      onClick={() => setShowAllSymptoms((v) => !v)}
+                      className="inline-flex min-h-11 cursor-pointer items-center rounded-md px-2 text-[13px] font-medium text-primary hover:bg-accent/50 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-8.5"
+                    >
+                      {showAllSymptoms
+                        ? "Fewer"
+                        : `+${hiddenCommonCount} more`}
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {urgentGroup && (
+              <div className="space-y-1.5 border-t border-divider pt-2">
+                <p className="text-[13px] font-medium text-clinical-danger">
+                  Emergency signs · Call {emergencyNumber}
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {urgentGroup.chips.map((chip) => {
+                    const active = selectedChips.includes(chip)
+                    return (
+                      <button
+                        key={chip}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => toggleChip(chip)}
+                        className={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-[13px] transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:min-h-8.5 sm:px-2.5 ${
+                          active
+                            ? "border-destructive bg-destructive font-semibold text-white"
+                            : "border-clinical-danger-border bg-clinical-danger-soft/65 font-normal text-clinical-danger hover:bg-clinical-danger-soft"
                         }`}
                       >
                         {active && (
@@ -497,7 +540,7 @@ export function ClinicalTriagePanel({
                   })}
                 </div>
               </div>
-            ))}
+            )}
           </div>
 
           {/* Symptom Description + Inline Validation (F15) */}
@@ -557,26 +600,28 @@ export function ClinicalTriagePanel({
             <div
               role="group"
               aria-label="Symptom duration"
-              className="flex flex-wrap gap-1.5"
+              className="grid grid-cols-2 gap-0.5 rounded-lg bg-secondary p-0.5 sm:grid-cols-4"
             >
               {[
                 { value: "Less than 24 hours", label: "< 24 hours" },
                 { value: "1-2 days", label: "1–2 days" },
                 { value: "3-5 days", label: "3–5 days" },
-                { value: "Over 1 week", label: "> 1 week" },
-                { value: "Ongoing chronic care", label: "Ongoing / chronic" },
+                { value: "Over 1 week", label: "1+ week / ongoing" },
               ].map((opt) => {
-                const active = durationLabel === opt.value
+                const active =
+                  durationLabel === opt.value ||
+                  (opt.value === "Over 1 week" &&
+                    durationLabel === "Ongoing chronic care")
                 return (
                   <button
                     key={opt.value}
                     type="button"
                     aria-pressed={active}
                     onClick={() => setDurationLabel(opt.value)}
-                    className={`min-h-11 cursor-pointer rounded-md border px-2.5 text-[13px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:min-h-8 ${
+                    className={`min-h-11 cursor-pointer rounded-md border px-2 text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:min-h-8 ${
                       active
-                        ? "border-primary bg-accent font-semibold text-accent-foreground"
-                        : "border-border bg-surface-subtle text-muted-foreground hover:border-input hover:text-foreground"
+                        ? "border-surface-elevated-border bg-surface-elevated font-semibold text-foreground shadow-2xs"
+                        : "border-transparent text-muted-foreground hover:text-foreground"
                     }`}
                   >
                     {opt.label}
@@ -608,22 +653,22 @@ export function ClinicalTriagePanel({
             )}
           </div>
 
-          {/* Quiet Inline PDPA Privacy Protection Preview */}
-          <div className="border-t border-divider pt-2">
-            <div className="flex items-center gap-1.5 text-[13px] font-medium text-clinical-emerald">
-              <ShieldCheckIcon className="size-4 shrink-0" weight="fill" />
-              <span>
-                {livePiiPreview.scrubbedCount > 0
-                  ? `${livePiiPreview.scrubbedCount} personal ${livePiiPreview.scrubbedCount === 1 ? "detail" : "details"} hidden automatically`
-                  : "NRIC and phone details are hidden automatically"}
-              </span>
-            </div>
-            {livePiiPreview.scrubbedCount > 0 && symptoms.trim() && (
+          {/* Conditional Privacy Redaction Notice (Visible Only When Personal Details Are Detected) */}
+          {livePiiPreview.scrubbedCount > 0 && symptoms.trim() && (
+            <div className="border-t border-divider pt-2">
+              <div className="flex items-center gap-1.5 text-[13px] font-medium text-clinical-emerald">
+                <ShieldCheckIcon className="size-4 shrink-0" weight="fill" />
+                <span>
+                  {livePiiPreview.scrubbedCount} personal{" "}
+                  {livePiiPreview.scrubbedCount === 1 ? "detail" : "details"}{" "}
+                  hidden automatically
+                </span>
+              </div>
               <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
                 {renderHighlightedRedactions(livePiiPreview.sanitizedText)}
               </p>
-            )}
-          </div>
+            </div>
+          )}
         </div>
 
         {/* Clean Action Row — Visible Above Fold on 1280x800 */}
@@ -798,8 +843,8 @@ export function ClinicalTriagePanel({
               Care guidance
             </h2>
             <p className="mx-auto mt-1.5 max-w-xs text-sm text-pretty text-muted-foreground">
-              Select symptoms on the left to see recommended urgency and upfront
-              clinic fees.
+              Select symptoms on the left to see recommended care and clinic
+              fees.
             </p>
             <div className="mt-4">
               <Button
@@ -811,7 +856,7 @@ export function ClinicalTriagePanel({
                   setActiveSection("patient-booking")
                 }}
               >
-                Browse all {state.branches.length} clinics directly
+                Browse all clinics
               </Button>
             </div>
           </div>
@@ -885,7 +930,7 @@ export function ClinicalTriagePanel({
                 {nearestRecommendedDoctor && (
                   <div className="flex items-baseline justify-between gap-4">
                     <dt className="text-muted-foreground">
-                      Upfront fee (
+                      Consultation fee (
                       {formatShortName(nearestRecommendedDoctor.full_name)})
                     </dt>
                     <dd className="clinical-code font-medium text-foreground">
@@ -907,10 +952,9 @@ export function ClinicalTriagePanel({
                   {latestAssessment.patient_guidance}
                 </p>
                 <p className="text-[13px] leading-relaxed text-pretty text-muted-foreground">
-                  {latestAssessment.disclaimer.replace(
-                    /(\S+)\s+(\S+)$/,
-                    "$1\u00A0$2"
-                  )}
+                  Guidance only, not a diagnosis. A{" "}
+                  {clinicSettings.network_profile.shortName} doctor will confirm
+                  your&nbsp;care.
                 </p>
               </div>
             </div>

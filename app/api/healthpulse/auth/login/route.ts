@@ -53,7 +53,7 @@ const LoginSchema = z.object({
     .string()
     .trim()
     .max(160)
-    .email("Enter a valid Harmoni Care email address."),
+    .email("Enter a valid email address."),
   password: z
     .string()
     .trim()
