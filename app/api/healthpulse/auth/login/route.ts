@@ -162,6 +162,18 @@ export async function POST(req: Request) {
           otp,
         })
 
+        // Fail-closed by default: never expose the 6-digit OTP in the HTTP JSON payload
+        // unless an explicit test harness enables HEALTHPULSE_ALLOW_SANDBOX_OTP_RESPONSE=true.
+        const allowSandboxOtpResponse =
+          !emailDelivered &&
+          process.env.HEALTHPULSE_ALLOW_SANDBOX_OTP_RESPONSE === "true"
+
+        if (!emailDelivered && process.env.NODE_ENV !== "production") {
+          console.info(
+            `[HealthPulse 2FA Dev OTP] ${String(userRow.email)} -> ${otp} (expires in ${Math.round(MFA_TTL_MS / 1000)}s)`
+          )
+        }
+
         return NextResponse.json(
           {
             ok: true,
@@ -172,7 +184,7 @@ export async function POST(req: Request) {
             deliveryChannel: emailDelivered
               ? "Registered clinic email"
               : "HealthPulse Authenticator",
-            authenticatorCode: emailDelivered ? undefined : otp,
+            ...(allowSandboxOtpResponse ? { authenticatorCode: otp } : {}),
             user: {
               userId: userRow.user_id,
               fullName: userRow.full_name,

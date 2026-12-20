@@ -125,10 +125,10 @@ export function AuthLandingView() {
     challengeId: string
     expiresInSec: number
     deliveryChannel: string
-    authenticatorCode?: string
   } | null>(null)
   const [mfaCode, setMfaCode] = React.useState("")
   const [mfaError, setMfaError] = React.useState<string | null>(null)
+  const [showMfaHelp, setShowMfaHelp] = React.useState(false)
 
   // Patient registration state (PDPA 2010 — zero pre-checked toggles, NHS 3-field DOB)
   const [regName, setRegName] = React.useState("")
@@ -232,10 +232,10 @@ export function AuthLandingView() {
           challengeId: result.challengeId,
           expiresInSec: result.expiresInSec,
           deliveryChannel: result.deliveryChannel,
-          authenticatorCode: result.authenticatorCode,
         })
         setMfaCode("")
         setMfaError(null)
+        setShowMfaHelp(false)
         return
       }
       toast.success(
@@ -480,47 +480,36 @@ export function AuthLandingView() {
                     noValidate
                     className="space-y-4"
                   >
-                    <div className="space-y-2 rounded-lg bg-surface-subtle p-3.5 text-[13.5px]">
+                    <div className="space-y-1.5 rounded-lg bg-surface-subtle p-3.5 text-[13.5px]">
                       <p className="font-semibold text-foreground">
                         Staff verification required ({pendingMfa.label})
                       </p>
                       <p className="text-muted-foreground">
-                        Enter the 6-digit code for{" "}
+                        Enter the 6-digit verification code sent to{" "}
                         <span className="font-medium text-foreground">
                           {formatShortName(pendingMfa.personName)}
-                        </span>{" "}
-                        via {pendingMfa.deliveryChannel}. Valid for{" "}
+                        </span>
+                        &apos;s staff email or authenticator. Valid for{" "}
                         {Math.round(pendingMfa.expiresInSec / 60)} minutes.
                       </p>
-                      {pendingMfa.authenticatorCode && (
-                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-card px-3 py-2 text-[13px]">
-                          <span className="text-muted-foreground">
-                            One-time code:{" "}
-                            <strong className="clinical-code text-sm font-semibold tracking-widest text-primary">
-                              {pendingMfa.authenticatorCode}
-                            </strong>
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setMfaCode(pendingMfa.authenticatorCode ?? "")
-                              setMfaError(null)
-                            }}
-                            className="inline-flex min-h-10 cursor-pointer items-center rounded px-2 text-[13px] font-medium text-primary hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-7"
-                          >
-                            Fill code
-                          </button>
-                        </div>
-                      )}
                     </div>
 
                     <div className="space-y-1.5">
-                      <label
-                        htmlFor="landing-mfa-code"
-                        className="text-[13.5px] font-medium text-foreground"
-                      >
-                        6-digit verification code
-                      </label>
+                      <div className="flex items-center justify-between gap-2">
+                        <label
+                          htmlFor="landing-mfa-code"
+                          className="text-[13.5px] font-medium text-foreground"
+                        >
+                          6-digit verification code
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => setShowMfaHelp((prev) => !prev)}
+                          className="cursor-pointer text-xs font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                        >
+                          Didn&apos;t receive a code?
+                        </button>
+                      </div>
                       <Input
                         id="landing-mfa-code"
                         inputMode="numeric"
@@ -539,6 +528,12 @@ export function AuthLandingView() {
                         }
                         className="clinical-code h-11 text-base tracking-[0.25em]"
                       />
+                      {showMfaHelp && (
+                        <p className="rounded-md bg-surface-subtle px-3 py-2 text-xs text-muted-foreground">
+                          Check your clinic email inbox or spam folder, or click
+                          Back to request a new 6-digit code.
+                        </p>
+                      )}
                     </div>
 
                     {mfaError && (

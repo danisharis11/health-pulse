@@ -64,7 +64,6 @@ export type SignInResult =
       challengeId: string
       expiresInSec: number
       deliveryChannel: string
-      authenticatorCode?: string
       user: {
         userId: string
         fullName: string
@@ -628,8 +627,6 @@ export function HealthPulseProvider({
           challengeId?: string
           expiresInSec?: number
           deliveryChannel?: string
-          authenticatorCode?: string
-          localOtpPreview?: string
           error?: string
           user?: AuthenticatedUser & {
             userId: string
@@ -649,9 +646,7 @@ export function HealthPulseProvider({
               challengeId: json.challengeId,
               expiresInSec: json.expiresInSec ?? 300,
               deliveryChannel:
-                json.deliveryChannel || "HealthPulse Authenticator",
-              authenticatorCode:
-                json.authenticatorCode ?? json.localOtpPreview,
+                json.deliveryChannel || "Registered clinic email",
               user: {
                 userId: json.user.userId,
                 fullName: json.user.fullName,

@@ -53,10 +53,10 @@ export function AddAccountDialog({
     personName: string
     challengeId: string
     deliveryChannel: string
-    authenticatorCode?: string
   } | null>(null)
   const [mfaCode, setMfaCode] = React.useState("")
   const [mfaError, setMfaError] = React.useState<string | null>(null)
+  const [showMfaHelp, setShowMfaHelp] = React.useState(false)
 
   const resetForm = React.useCallback(() => {
     setEmail("")
@@ -66,6 +66,7 @@ export function AddAccountDialog({
     setPendingMfa(null)
     setMfaCode("")
     setMfaError(null)
+    setShowMfaHelp(false)
     setSubmitting(false)
   }, [])
 
@@ -103,10 +104,10 @@ export function AddAccountDialog({
           personName: result.user.fullName,
           challengeId: result.challengeId,
           deliveryChannel: result.deliveryChannel,
-          authenticatorCode: result.authenticatorCode,
         })
         setMfaCode("")
         setMfaError(null)
+        setShowMfaHelp(false)
         return
       }
       toast.success(
@@ -165,56 +166,39 @@ export function AddAccountDialog({
 
         {pendingMfa ? (
           <form onSubmit={handleVerifyMfa} className="space-y-4">
-            <div className="divide-y divide-divider rounded-lg border border-border bg-surface-subtle text-[13px]">
-              <div className="space-y-1 px-3.5 py-3">
-                <p className="font-semibold text-foreground">
-                  Staff verification required ({pendingMfa.label})
-                </p>
-                <p className="leading-relaxed text-muted-foreground">
-                  Delivered via {pendingMfa.deliveryChannel}. Valid for 5 minutes.
-                </p>
-              </div>
-              {pendingMfa.authenticatorCode && (
-                <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5">
-                  <span className="text-muted-foreground">
-                    One-time code:{" "}
-                    <strong className="clinical-code text-sm tracking-wider text-primary">
-                      {pendingMfa.authenticatorCode}
-                    </strong>
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs text-muted-foreground">
-                      Single-use · 5 min
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMfaCode(pendingMfa.authenticatorCode ?? "")
-                        setMfaError(null)
-                      }}
-                      className="inline-flex min-h-11 cursor-pointer items-center rounded border border-border bg-card px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-7 sm:px-2"
-                    >
-                      Fill code
-                    </button>
-                  </div>
-                </div>
-              )}
+            <div className="rounded-lg border border-border bg-surface-subtle px-3.5 py-3 text-[13px]">
+              <p className="font-semibold text-foreground">
+                Staff verification required ({pendingMfa.label})
+              </p>
+              <p className="mt-1 leading-relaxed text-muted-foreground">
+                Enter the 6-digit verification code sent to your staff email or
+                authenticator. Valid for 5 minutes.
+              </p>
             </div>
 
             <div className="space-y-1.5">
-              <label
-                htmlFor="add-acct-mfa"
-                className="block text-[13.5px] font-medium text-foreground"
-              >
-                6-digit verification code
-              </label>
+              <div className="flex items-center justify-between gap-2">
+                <label
+                  htmlFor="add-acct-mfa"
+                  className="block text-[13.5px] font-medium text-foreground"
+                >
+                  6-digit verification code
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setShowMfaHelp((prev) => !prev)}
+                  className="cursor-pointer text-xs font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                >
+                  Didn&apos;t receive a code?
+                </button>
+              </div>
               <Input
                 id="add-acct-mfa"
                 type="text"
                 inputMode="numeric"
                 autoComplete="one-time-code"
                 maxLength={6}
-                placeholder="Enter 6-digit code"
+                placeholder="000000"
                 value={mfaCode}
                 onChange={(e) => {
                   setMfaCode(e.target.value.replace(/[^0-9]/g, ""))
@@ -224,6 +208,12 @@ export function AddAccountDialog({
                 aria-describedby={mfaError ? "add-acct-mfa-error" : undefined}
                 className="clinical-code min-h-11 tracking-widest sm:min-h-9"
               />
+              {showMfaHelp && (
+                <p className="rounded-md bg-surface-subtle px-3 py-2 text-xs text-muted-foreground">
+                  Check your clinic email inbox or spam folder, or click Back to
+                  request a new 6-digit code.
+                </p>
+              )}
             </div>
 
             {mfaError && (
