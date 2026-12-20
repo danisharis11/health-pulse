@@ -3,9 +3,8 @@ import { z } from "zod"
 
 import { parseJsonBody } from "@/lib/api/http"
 import {
-  fetchPrescriptionHolds,
   insertAuditLog,
-  savePrescriptionHolds,
+  updatePrescriptionHoldRecord,
 } from "@/lib/supabase/queries"
 import { getSupabaseAdmin } from "@/lib/supabase/server"
 import { getServerSession } from "@/lib/supabase/session"
@@ -83,22 +82,14 @@ export async function POST(req: Request) {
       )
     }
 
-    const holds = await fetchPrescriptionHolds(sb)
-    const nextHolds = { ...holds }
     const now = new Date().toISOString()
-
-    if (reason === null) {
-      delete nextHolds[prescriptionId]
-    } else {
-      nextHolds[prescriptionId] = {
-        reason,
-        heldAt: now,
-        heldBy: session.fullName,
-        heldByUserId: session.userId,
-      }
-    }
-
-    await savePrescriptionHolds(sb, nextHolds)
+    const nextHolds = await updatePrescriptionHoldRecord(sb, {
+      prescriptionId,
+      reason,
+      heldBy: session.fullName,
+      heldByUserId: session.userId,
+      heldAt: now,
+    })
 
     const audit = await insertAuditLog(sb, {
       actor_user_id: session.userId,

@@ -1,6 +1,6 @@
 /**
  * HealthPulse Server-Side Groq API Key Pool (Round-Robin + Auto-Failover)
- * VitaSync Consultancy (Group 18) | Lab 2 DevSecOps Secret Policy Compliant
+ * VitaSync Consultancy (Group 22) | Lab 2 DevSecOps Secret Policy Compliant
  *
  * - Discovers numbered keys GROQ_API1, GROQ_API2, GROQ_API3, ... (sorted numerically)
  *   plus backwards-compatible GROQ_API_KEY if unique.

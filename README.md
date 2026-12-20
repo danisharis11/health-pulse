@@ -1,13 +1,13 @@
 # HealthPulse — Integrated Telemedicine, Clinical Pre-Triage & EMR Platform
 
 **BIT10103 Software Engineering Final Project (Deliverable 2: Functional Proof of Concept)**  
-**Consultancy Team:** VitaSync Consultancy (Group 18) — FSKTM, Universiti Tun Hussein Onn Malaysia (UTHM)  
+**Consultancy Team:** VitaSync Consultancy (Group 22) — FSKTM, Universiti Tun Hussein Onn Malaysia (UTHM)  
 **Target Organization:** Harmoni Care Polyclinic Network (Poliklinik Harmoni Batu Pahat — 3 Branches)
 
 ## Tech Stack & Production Architecture
-- **Frontend & Responsive UI System:** Next.js 16 (App Router, Turbopack), React 19, TypeScript (`.tsx`), Tailwind CSS v4, customized `shadcn/ui` (`@base-ui/react`) primitives, `@phosphor-icons/react` — audited for WCAG 2.1 AA, zero horizontal overflow across `360px`–`1440px`, and Lab 1 Zero Dark Patterns.
+- **Frontend & Responsive UI System:** Next.js 16 (App Router, Turbopack), React 19, TypeScript (`.tsx`), Tailwind CSS v4, customized `shadcn/ui` (`@base-ui/react`) primitives, `@phosphor-icons/react` — audited for WCAG 2.1 AA, zero horizontal overflow across `375px`–`1440px`, and Lab 1 Zero Dark Patterns.
 - **Database & Persistence (Supabase PostgreSQL 17 · `ap-southeast-1` Singapore):**
-  - **18 normalized relational tables** (`supabase/migrations/001`–`004` + `supabase/seed.sql`): `branches`, `users`, `patients`, `doctors`, `triage_assessments`, `appointments`, `consultations`, `medical_records`, `messages`, `prescriptions`, `prescription_items`, `audit_logs`, `icd10_catalog`, `medication_formulary`, `symptom_catalog`, `clinic_settings`, `mfa_challenges`, `user_sessions`.
+  - **18 normalized relational tables** (`supabase/migrations/001`–`005` + `supabase/seed.sql`): `branches`, `users`, `patients`, `doctors`, `triage_assessments`, `appointments`, `consultations`, `medical_records`, `messages`, `prescriptions`, `prescription_items`, `audit_logs`, `icd10_catalog`, `medication_formulary`, `symptom_catalog`, `clinic_settings`, `mfa_challenges`, `user_sessions`.
   - Strict Row-Level Security (zero anonymous access), server-side `SUPABASE_SECRET_KEY` queries only, and an append-only immutable PDPA 2010 `audit_logs` ledger.
 - **Authentication, Staff 2FA & Strict Role-Based Access Control (RBAC):**
   - Real `scrypt` salted password hashing, `HttpOnly` / `SameSite=Lax` / `Secure` (`VERCEL=1`) session cookies (`hp_session` + multi-account `hp_session_vault` via `POST /api/healthpulse/auth/switch` for 1-click switching among already-verified sessions), and single-use 6-digit staff 2FA OTP (`mfa_challenges`, 5-minute expiry, 5-attempt brute-force lockout, optional Resend email delivery or built-in HealthPulse Authenticator).
@@ -38,7 +38,7 @@
    GROQ_API2=gsk_...
    GROQ_MODEL=openai/gpt-oss-120b
    ```
-   - Apply SQL migrations in `supabase/migrations/` (`001` through `004`) and seed synthetic Batu Pahat clinic records via `supabase/seed.sql`.
+   - Apply SQL migrations in `supabase/migrations/` (`001` through `005`) and seed synthetic Batu Pahat clinic records via `supabase/seed.sql`.
    - If Groq keys are omitted or rate-limited (`429`/`5xx`), HealthPulse automatically fails over across healthy keys or switches seamlessly to its deterministic clinical fallback engine.
 3. Run quality checks and start the server:
    ```bash

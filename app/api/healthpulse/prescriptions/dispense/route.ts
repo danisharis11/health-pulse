@@ -5,7 +5,7 @@ import { parseJsonBody } from "@/lib/api/http"
 import {
   fetchPrescriptionHolds,
   insertAuditLog,
-  savePrescriptionHolds,
+  updatePrescriptionHoldRecord,
 } from "@/lib/supabase/queries"
 import { getSupabaseAdmin } from "@/lib/supabase/server"
 import { getServerSession } from "@/lib/supabase/session"
@@ -106,9 +106,13 @@ export async function POST(req: Request) {
 
     // Ensure any stale hold record is removed after dispensing
     if (activeHolds[parsed.data.prescriptionId]) {
-      const cleaned = { ...activeHolds }
-      delete cleaned[parsed.data.prescriptionId]
-      await savePrescriptionHolds(sb, cleaned).catch(() => {})
+      await updatePrescriptionHoldRecord(sb, {
+        prescriptionId: parsed.data.prescriptionId,
+        reason: null,
+        heldBy: session.fullName,
+        heldByUserId: session.userId,
+        heldAt: now,
+      }).catch(() => {})
     }
 
     const audit = await insertAuditLog(sb, {

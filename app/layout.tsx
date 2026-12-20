@@ -30,9 +30,9 @@ export const viewport: Viewport = {
 }
 
 export const metadata: Metadata = {
-  title: "HealthPulse | Harmoni Care Polyclinic Network (Group 18)",
+  title: "HealthPulse | Harmoni Care Polyclinic Network (Group 22)",
   description:
-    "Integrated Telemedicine, Clinical Pre-Triage and Electronic Medical Record (EMR) Proof-of-Concept by VitaSync Consultancy (Group 18) for Harmoni Care Polyclinic Network.",
+    "Integrated Telemedicine, Clinical Pre-Triage and Electronic Medical Record (EMR) Proof-of-Concept by VitaSync Consultancy (Group 22) for Harmoni Care Polyclinic Network.",
 }
 
 export default function RootLayout({

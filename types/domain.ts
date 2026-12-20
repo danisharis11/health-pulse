@@ -1,6 +1,6 @@
 /**
- * HealthPulse Domain Types — 1:1 Aligned with Normalized 12-Table Database ERD
- * VitaSync Consultancy (Group 18) | Harmoni Care Polyclinic Network
+ * HealthPulse Domain Types — 1:1 Aligned with Normalized 18-Table Database ERD (Migrations 001 to 005)
+ * VitaSync Consultancy (Group 22) | Harmoni Care Polyclinic Network
  */
 
 export type UserRole = "PATIENT" | "DOCTOR" | "PHARMACIST" | "ADMIN"
@@ -297,6 +297,9 @@ export interface Prescription {
   status: PrescriptionStatus
   allergy_checked: boolean
   allergy_override_reason: string | null
+  hold_reason?: string | null
+  held_by?: string | null
+  held_at?: string | null
   items: PrescriptionItem[]
   issued_at: string
   dispensed_at: string | null

@@ -169,7 +169,18 @@ export async function fetchClinicSettings(
   return parseClinicSettingsRows(data as DbClinicSettingRow[] | null)
 }
 
-export async function fetchPrescriptionHolds(
+function isMissingHoldColumnsError(err: { code?: string; message?: string } | null): boolean {
+  if (!err) return false
+  if (err.code === "42703" || err.code === "PGRST204") return true
+  const msg = (err.message ?? "").toLowerCase()
+  return (
+    msg.includes("hold_reason") ||
+    msg.includes("held_by") ||
+    msg.includes("held_at")
+  )
+}
+
+async function fetchLegacySettingsHolds(
   sb: SupabaseClient
 ): Promise<Record<string, HeldPrescriptionRecord>> {
   const { data, error } = await sb
@@ -206,6 +217,44 @@ export async function fetchPrescriptionHolds(
   return out
 }
 
+/**
+ * Primary hold reader backed by Migration 005 columns on `public.prescriptions`
+ * (`hold_reason`, `held_by`, `held_at`). Gracefully falls back to legacy
+ * `clinic_settings` JSON storage if Migration 005 has not been applied yet.
+ */
+export async function fetchPrescriptionHolds(
+  sb: SupabaseClient
+): Promise<Record<string, HeldPrescriptionRecord>> {
+  const { data, error } = await sb
+    .from("prescriptions")
+    .select("prescription_id, hold_reason, held_by, held_at")
+    .not("hold_reason", "is", null)
+
+  if (error) {
+    if (isMissingHoldColumnsError(error)) {
+      return fetchLegacySettingsHolds(sb)
+    }
+    return {}
+  }
+
+  const out: Record<string, HeldPrescriptionRecord> = {}
+  for (const row of (data ?? []) as Array<{
+    prescription_id: string
+    hold_reason: string | null
+    held_by: string | null
+    held_at: string | null
+  }>) {
+    if (row.hold_reason && row.prescription_id) {
+      out[row.prescription_id] = {
+        reason: row.hold_reason,
+        heldBy: row.held_by || "Clinic Pharmacist",
+        heldAt: row.held_at || new Date().toISOString(),
+      }
+    }
+  }
+  return out
+}
+
 export async function savePrescriptionHolds(
   sb: SupabaseClient,
   holds: Record<string, HeldPrescriptionRecord>
@@ -221,6 +270,60 @@ export async function savePrescriptionHolds(
   if (error) {
     throw new Error(`Failed to persist prescription hold state: ${error.message}`)
   }
+}
+
+/**
+ * Persists or clears a pharmacist clinical hold directly on `public.prescriptions`
+ * (`hold_reason`, `held_by`, `held_at` from Migration 005), returning the updated
+ * active holds map. Falls back to `clinic_settings` only if Migration 005 columns
+ * are absent in an unmigrated database.
+ */
+export async function updatePrescriptionHoldRecord(
+  sb: SupabaseClient,
+  params: {
+    prescriptionId: string
+    reason: string | null
+    heldBy: string
+    heldByUserId: string
+    heldAt: string
+  }
+): Promise<Record<string, HeldPrescriptionRecord>> {
+  const payload =
+    params.reason === null
+      ? { hold_reason: null, held_by: null, held_at: null }
+      : {
+          hold_reason: params.reason,
+          held_by: params.heldBy,
+          held_at: params.heldAt,
+        }
+
+  const { error } = await sb
+    .from("prescriptions")
+    .update(payload)
+    .eq("prescription_id", params.prescriptionId)
+
+  if (!error) {
+    return fetchPrescriptionHolds(sb)
+  }
+
+  if (isMissingHoldColumnsError(error)) {
+    const legacy = await fetchLegacySettingsHolds(sb)
+    const nextHolds = { ...legacy }
+    if (params.reason === null) {
+      delete nextHolds[params.prescriptionId]
+    } else {
+      nextHolds[params.prescriptionId] = {
+        reason: params.reason,
+        heldAt: params.heldAt,
+        heldBy: params.heldBy,
+        heldByUserId: params.heldByUserId,
+      }
+    }
+    await savePrescriptionHolds(sb, nextHolds)
+    return nextHolds
+  }
+
+  throw new Error(`Failed to update prescription hold state: ${error.message}`)
 }
 
 /**

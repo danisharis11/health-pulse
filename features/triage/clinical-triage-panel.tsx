@@ -948,7 +948,7 @@ export function ClinicalTriagePanel({
                 </p>
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
                   <p className="text-[13px] leading-relaxed text-pretty text-muted-foreground">
-                    Guidance only — not a medical&nbsp;diagnosis.
+                    Guidance only, not a medical&nbsp;diagnosis.
                   </p>
                   <button
                     type="button"
