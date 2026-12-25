@@ -183,7 +183,7 @@ export async function POST(req: Request) {
             expiresInSec: Math.round(MFA_TTL_MS / 1000),
             deliveryChannel: emailDelivered
               ? "Registered clinic email"
-              : "HealthPulse Authenticator",
+              : "Server-side sandbox OTP",
             ...(allowSandboxOtpResponse ? { authenticatorCode: otp } : {}),
             user: {
               userId: userRow.user_id,

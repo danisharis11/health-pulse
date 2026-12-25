@@ -1,0 +1,32 @@
+name: Supabase Database Keep-Alive
+
+on:
+  schedule:
+    # Runs every 3 days at 03:00 UTC (11:00 AM MYT) to prevent Supabase Free Tier 7-day auto-pause.
+    - cron: "0 3 */3 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase-keepalive
+  cancel-in-progress: true
+
+jobs:
+  keepalive:
+    name: Ping Live SSR Deployment (Read-Only Supabase Hydration)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Trigger force-dynamic SSR query against Supabase PostgreSQL 17
+        run: |
+          set -euo pipefail
+          URL="https://health-pulse-ochre.vercel.app/"
+          BODY=$(curl -fsSL --retry 2 --retry-delay 5 --max-time 30 "$URL")
+          if echo "$BODY" | grep -q "Parit Raja"; then
+            echo "Keep-alive OK: HTTP 200 and live Supabase branch hydration verified."
+          else
+            echo "ERROR: Deployment responded but expected Supabase branch data was not found."
+            exit 1
+          fi
