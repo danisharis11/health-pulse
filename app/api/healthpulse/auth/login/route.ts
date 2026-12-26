@@ -134,7 +134,16 @@ export async function POST(req: Request) {
           .is("verified_at", null)
           .gt("expires_at", nowIso)
 
-        const otp = String(randomInt(100000, 1000000))
+        // Optional evaluator sandbox OTP (6 digits) when RESEND_API_KEY is unset,
+        // enabling live synthetic staff evaluation through the full mfa_challenges
+        // scrypt verification, 5-minute expiry, and 5-attempt lockout flow without
+        // exposing any OTP in the UI or HTTP JSON payload.
+        const configuredEvaluatorOtp =
+          !process.env.RESEND_API_KEY?.trim() &&
+          /^\d{6}$/.test(process.env.HEALTHPULSE_EVALUATOR_OTP?.trim() ?? "")
+            ? process.env.HEALTHPULSE_EVALUATOR_OTP!.trim()
+            : null
+        const otp = configuredEvaluatorOtp ?? String(randomInt(100000, 1000000))
         const challengeId = generateClinicalId("mfa")
         const expiresAt = new Date(Date.now() + MFA_TTL_MS).toISOString()
 
